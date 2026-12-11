@@ -12,6 +12,8 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - Hosting-aware tailoring: set where each system (HES, MDMS, CIS, data platform, NAN, etc.) is hosted, and threats, controls, owners and consequences adapt
 - Application tags on every box (HES, MDMS, CIS, NAN, IAM, EMAIL, ...) with a key at the bottom; auto-assigned in templates and editable per box; add your own applications (saved in the browser and in diagram files)
 - Markdown descriptions with framework mapping (CIS v8, NIST CSF 2.0, NERC CIP, NISTIR 7628, IEC 62351, ANSI C12)
+- Threat likelihood (with best-guess defaults) alongside consequence severity
+- View-mode filters: likelihood, severity, application, owner, barrier status, effectiveness, text search
 - Edit, View and Present modes; collapsible side panel (`\`)
 - Presentation export to paginated PDF (via the browser's print dialog)
 - Save/open JSON; export SVG and PNG; autosave in browser local storage

@@ -162,6 +162,11 @@ code.code{font-size:11px;margin-left:auto}
 .myapps{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}.myapp{display:flex;align-items:center;gap:8px;font-size:13px}
 .myapp span:nth-child(2){flex:1}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
 .ownerren{flex:1;padding:4px 8px;font-size:13px}.myapp span.cnt{flex:0 0 auto;color:var(--muted);font-size:12px}.addowner{display:flex;gap:8px;margin-top:6px}.addowner>div:first-child{flex:1}
+.filters{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 12px;background:var(--soft)}
+.filters summary{cursor:pointer;font-weight:600;font-size:13px}.filters #fltQ{width:100%;margin:8px 0 2px;box-sizing:border-box}
+.filters .chips{gap:4px}.filters .chip{font-size:12px;padding:3px 8px}
+.fltsum{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fltsum.warn{color:#b45309}
+.fltsum button{font-size:12px;padding:2px 8px}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -227,6 +232,14 @@ const SEV = {
   high:    {label:'High',     color:'#f08a24'},
   critical:{label:'Critical', color:'#c4262e'}
 };
+const LIKE = {
+  '':            {label:'Not set',        color:'#a3aab8'},
+  rare:          {label:'Rare',           color:'#2fb170'},
+  unlikely:      {label:'Unlikely',       color:'#8cc63f'},
+  possible:      {label:'Possible',       color:'#f2b62d'},
+  likely:        {label:'Likely',         color:'#f08a24'},
+  almost_certain:{label:'Almost certain', color:'#c4262e'}
+};
 const STATUS = {
   implemented:    {label:'Implemented',     color:'#2fb170'},
   in_progress:    {label:'In progress',     color:'#3b82f6'},
@@ -289,7 +302,7 @@ const mkBarrier = (label='New barrier', eff='unknown', type='', owner='', withEs
   return b;
 };
 const mkEF = (label='New escalation factor') => ({id:uid(), label, desc:'', barriers:[]});
-const mkThreat = (label='New threat') => ({id:uid(), label, desc:'', barriers:[]});
+const mkThreat = (label='New threat', likelihood='') => ({id:uid(), label, desc:'', likelihood, barriers:[]});
 const mkCons = (label='New consequence', severity='') => ({id:uid(), label, desc:'', severity, barriers:[]});
 const defaultSettings = () => ({theme:'light', showDesc:false, showType:true, showOwner:true, showRef:false, showStatus:true, legend:true, showApps:true});
 
@@ -369,7 +382,7 @@ function normalize(d){
     topEvent: {id:'top', apps:apps(d.topEvent && d.topEvent.apps), label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
     hosting: safeMap(d.hosting, k => own(SYS, k), v => own(HOSTING_OPTS, v)),
     scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
-    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
+    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
     consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
   };
 }
@@ -1158,7 +1171,17 @@ function libEF(key, withBarriers){
   if (v && withBarriers) for (const [l, t] of v[2]) e.barriers.push(mkBarrier(l, 'unknown', TY[t] || '', '', false));
   return e;
 }
-function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key); if (v) t.desc = describe('threats', key); return t; }
+// Best-guess likelihood for library threats (typical utility / enterprise experience; adjust per assessment).
+const LIKELY = {
+  phishing:'almost_certain', cred_attack:'almost_certain', u_rf_coverage:'almost_certain',
+  bec:'likely', vuln_exploit:'likely', misconfig:'likely', third_party:'likely', insider_error:'likely', exposed_remote:'likely', drive_by:'likely', lost_device:'likely',
+  u_carrier_outage:'likely', u_cell_site_power:'likely', u_comms_site_power:'likely', u_weather:'likely', u_collector_hw:'likely', u_nic_failure:'likely', u_install_error:'likely',
+  u_manual_read_error:'likely', u_reader_shortage:'likely', u_di_false_analytics:'likely', u_meter_tamper:'likely', u_config:'likely', u_net_change:'likely', u_deenergized:'likely', u_billing_flag_error:'likely',
+  zero_day:'unlikely', physical:'unlikely', u_ami_ransomware:'unlikely', u_fw_supply:'unlikely', u_insider_site:'unlikely', u_jamming:'unlikely', u_mesh_attack:'unlikely', u_scada_cyber:'unlikely',
+  u_di_malicious_app:'unlikely', u_di_marketplace_supply:'unlikely', u_di_app_manager:'unlikely', u_di_control_action:'unlikely', u_di_p2p:'unlikely', u_han_attack:'unlikely',
+  u_ballistic:'rare'
+};
+function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key, v ? (LIKELY[key] || 'possible') : ''); if (v) t.desc = describe('threats', key); return t; }
 function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) c.desc = describe('cons', key); return c; }
 
 function buildFromSpec(spec){
@@ -1186,6 +1209,7 @@ function buildFromSpec(spec){
   }
   fillDescriptions(d);
   tagApps(d, spec.id);
+  for (const t of d.threats) if (!t.likelihood) t.likelihood = 'possible';   // template default where no better guess exists
   return d;
 }
 
@@ -1652,6 +1676,7 @@ function measureNode(kind, it){
   let meta = '';
   if (kind === 'barrier' || kind === 'efb') meta = [S.showType !== false && it.type, S.showOwner !== false && it.owner].filter(Boolean).join(' · ');
   if (kind === 'cons' && it.severity) meta = 'sev';
+  if (kind === 'threat' && it.likelihood && LIKE[it.likelihood]) meta = 'like';
   let h = PADY*2 + lines.length*LH;
   if (CAPTION[kind]) h += 15;  // caption line (hosting rows add a suffix on the same line)
   if (kind === 'hazard') h += 10;
@@ -1705,9 +1730,9 @@ function drawNode(kind, it, m, cx, cy, T, isSel){
   ty += m.lines.length * LH;
   if (m.desc.length) { s += textBlock(m.desc, tcx, ty + 4 + 11, 11, 400, T.muted, 14); ty += 4 + m.desc.length*14; }
   if (m.meta) {
-    if (kind === 'cons') {
-      const sv = SEV[it.severity];
-      const label = 'Severity: ' + sv.label;
+    if (kind === 'cons' || kind === 'threat') {
+      const sv = kind === 'cons' ? SEV[it.severity] : LIKE[it.likelihood];
+      const label = (kind === 'cons' ? 'Severity: ' : 'Likelihood: ') + sv.label;
       const pw = tw(label, 10, 700) + 16;
       s += `<rect x="${tcx - pw/2}" y="${ty+4}" width="${pw}" height="16" rx="8" fill="${sv.color}"/>`;
       s += `<text x="${tcx}" y="${ty+15.5}" text-anchor="middle" font-family='${FONT}' font-size="10" font-weight="700" fill="#fff">${esc(label)}</text>`;
@@ -1980,7 +2005,7 @@ let lastBBox = null;
 function render(){
   tagApps(D);
   if (D !== render.lastD) { render.lastD = D; mergeDiagramOwners(D); }
-  const out = buildSVG({ui:true, codes: D.settings.showCodes ? computeCodes(D) : null});
+  const out = buildCurrent({ui:true, codes: D.settings.showCodes ? computeCodes(D) : null});
   lastBBox = out.bbox;
   const T = out.theme;
   stage.style.background = T.bg;
@@ -2103,6 +2128,7 @@ function renderPanel(){
     h += fText('Framework reference (e.g. CIS 6 · PR.AA)', it.id, 'ref', it.ref);
   }
   if (k === 'cons') h += fSelect('Severity', it.id, 'severity', it.severity, Object.entries(SEV).map(([v, s]) => [v, s.label]));
+  if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
   h += appPicker(it);
   h += `<div class="actions">`;
   if (k === 'threat') h += `<button data-act="add-barrier">+ Preventive barrier</button><button data-act="add-sibling">+ Threat below</button>`;
@@ -2427,11 +2453,78 @@ function badgesHTML(f){
     if (it.type) out.push(`<span class="badge plain">${esc(it.type)}</span>`);
     if (it.owner) out.push(`<span class="badge plain">Owner: ${esc(it.owner)}</span>`);
   }
+  if (k === 'threat' && it.likelihood && LIKE[it.likelihood]) out.push(`<span class="badge" style="--c:${LIKE[it.likelihood].color}">Likelihood: ${LIKE[it.likelihood].label}</span>`);
   if (k === 'cons' && it.severity) out.push(`<span class="badge" style="--c:${SEV[it.severity].color}">Severity: ${SEV[it.severity].label}</span>`);
   return out.join('') + appBadges(it);
 }
 function kindTitle(f){ return f.kind === 'barrier' ? (f.side === 'L' ? 'Preventive barrier' : 'Mitigating barrier') : KIND_INFO[f.kind].title; }
-function viewPanel(){
+/* ============================== View-mode filters ============================== */
+const FLT = {like:new Set(), sev:new Set(), apps:new Set(), owners:new Set(), status:new Set(), eff:new Set(), q:''};
+const fltItemActive = () => FLT.apps.size || FLT.owners.size || FLT.status.size || FLT.eff.size || FLT.q;
+const fltActive = () => mode === 'view' && (FLT.like.size || FLT.sev.size || fltItemActive());
+function fltClear(){ for (const k of ['like','sev','apps','owners','status','eff']) FLT[k].clear(); FLT.q = ''; }
+function itemMatches(it, isBarrier){
+  if (FLT.apps.size && !(it.apps || []).some(a => FLT.apps.has(a))) return false;
+  if (FLT.owners.size && !(isBarrier && FLT.owners.has(it.owner || ''))) return false;
+  if (FLT.status.size && !(isBarrier && FLT.status.has(it.status || ''))) return false;
+  if (FLT.eff.size && !(isBarrier && FLT.eff.has(it.eff || 'unknown'))) return false;
+  if (FLT.q) { const q = FLT.q.toLowerCase(); if (!((it.label || '') + ' ' + (it.desc || '') + ' ' + (it.owner || '') + ' ' + (it.ref || '')).toLowerCase().includes(q)) return false; }
+  return true;
+}
+// Returns a copy of D with non-matching rows removed, plus the ids to highlight (others dimmed).
+function filteredDiagram(){
+  const focus = new Set(['hazard', 'top']);
+  const itemsOn = fltItemActive();
+  const keep = (r, side) => {
+    if (side === 'L' && FLT.like.size && !FLT.like.has(r.likelihood || '')) return false;
+    if (side === 'R' && FLT.sev.size && !FLT.sev.has(r.severity || '')) return false;
+    if (!itemsOn) { focus.add(r.id); for (const b of r.barriers) { focus.add(b.id); for (const e of b.escalations) { focus.add(e.id); e.barriers.forEach(x => focus.add(x.id)); } } return true; }
+    let any = false;
+    if (itemMatches(r, false)) { any = true; focus.add(r.id); }
+    for (const b of r.barriers) {
+      if (itemMatches(b, true)) { any = true; focus.add(b.id); focus.add(r.id); }
+      for (const e of b.escalations) {
+        if (itemMatches(e, false)) { any = true; focus.add(e.id); focus.add(b.id); focus.add(r.id); }
+        for (const x of e.barriers) if (itemMatches(x, true)) { any = true; focus.add(x.id); focus.add(e.id); focus.add(b.id); focus.add(r.id); }
+      }
+    }
+    return any;
+  };
+  const d = Object.assign({}, D, {threats: D.threats.filter(r => keep(r, 'L')), consequences: D.consequences.filter(r => keep(r, 'R'))});
+  return {d, focus: itemsOn ? focus : null};
+}
+// Build the SVG for what is currently shown (the whole diagram, or the filtered view in View mode).
+function buildCurrent(opts){
+  if (!fltActive()) return buildSVG(opts);
+  const {d, focus} = filteredDiagram();
+  if (!d.threats.length && !d.consequences.length) return buildSVG(opts);
+  const saved = D; D = d;
+  try { return buildSVG(Object.assign({}, opts, focus ? {focus} : {})); } finally { D = saved; }
+}
+function filterHTML(){
+  const chip = (grp, v, label, color, title) => `<span class="chip${FLT[grp].has(v) ? ' on' : ''}" data-flt="${grp}" data-v="${esc(v)}"${title ? ` title="${esc(title)}"` : ''}>${color ? `<i style="background:${color}"></i>` : ''}${esc(label)}</span>`;
+  const used = new Set(); D.threats.forEach(t => used.add(t.likelihood || ''));
+  const usedS = new Set(); D.consequences.forEach(c => usedS.add(c.severity || ''));
+  const apps = appsUsed(D), owners = ownersInDiagram(D).sort((a, b) => a.localeCompare(b));
+  const grp = (title, body) => body ? `<div class="appgrp">${title}</div><div class="chips">${body}</div>` : '';
+  let h = grp('Threat likelihood', Object.entries(LIKE).filter(([v]) => used.has(v)).map(([v, o]) => chip('like', v, o.label, o.color)).join(''));
+  h += grp('Consequence severity', Object.entries(SEV).filter(([v]) => usedS.has(v)).map(([v, o]) => chip('sev', v, o.label, o.color)).join(''));
+  h += grp('Application', apps.map(a => chip('apps', a, APP[a].code, APP[a].c, APP[a].name)).join(''));
+  h += grp('Barrier owner', owners.map(o => chip('owners', o, o)).join(''));
+  h += grp('Barrier status', [['', {label:'Not set', color:'#c3c8d3'}], ...Object.entries(STATUS)].map(([v, o]) => chip('status', v, o.label, o.color)).join(''));
+  h += grp('Barrier effectiveness', Object.entries(EFF).map(([v, o]) => chip('eff', v, o.label, o.color)).join(''));
+  let summary = '';
+  if (fltActive()) {
+    const {d} = filteredDiagram();
+    summary = `<div class="fltsum">Showing ${d.threats.length} of ${D.threats.length} threats and ${d.consequences.length} of ${D.consequences.length} consequences <button data-fltclear="1">Clear</button></div>`;
+    if (!d.threats.length && !d.consequences.length) summary = `<div class="fltsum warn">Nothing matches every filter, so the whole diagram is shown. <button data-fltclear="1">Clear</button></div>`;
+  }
+  const n = FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
+  return `<details class="filters"${fltActive() || render.fltOpen ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
+    <input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}">${h}</details>${summary}`;
+}
+function viewPanel(){ viewPanelBody(); $('#panel').insertAdjacentHTML('afterbegin', filterHTML()); }
+function viewPanelBody(){
   const p = $('#panel'), f = findNode(sel), codes = computeCodes(D);
   if (!f) {
     const all = []; for (const r of [...D.threats, ...D.consequences]) for (const b of r.barriers) { all.push(b); for (const e of b.escalations) all.push(...e.barriers); }
@@ -2630,6 +2723,7 @@ function bindTarget(el){
 function onField(e){
   const el = e.target, key = el.dataset.bind;
   if (el.id === 'libq') { libQuery = el.value; filterLib(); return; }
+  if (el.id === 'fltQ') { FLT.q = el.value.trim(); render.fltOpen = true; render(); clearTimeout(onField.ft); onField.ft = setTimeout(() => { const pos = el.selectionStart; renderPanel(); const n = $('#fltQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } fit(); }, 350); return; }
   if (el.id === 'libRec') { libWithRec = el.checked; return; }
   if (el.id === 'libDom') { if (e.type === 'change') { libDomain = el.value; renderPanel(); } return; }
   if (!key) return;
@@ -2657,6 +2751,9 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
+  const fl = e.target.closest('[data-flt]');
+  if (fl) { const set = FLT[fl.dataset.flt]; const v = fl.dataset.v; set.has(v) ? set.delete(v) : set.add(v); render.fltOpen = true; render(); renderPanel(); setTimeout(fit, 0); return; }
+  if (e.target.closest('[data-fltclear]')) { fltClear(); render(); renderPanel(); setTimeout(fit, 0); return; }
   const dow = e.target.closest('[data-delowner]');
   if (dow) { const o = dow.dataset.delowner; OWNERS = ownersList().filter(x => x !== o); saveOwners(); mutate(() => eachBarrier(D, b => { if (b.owner === o) b.owner = ''; })); return; }
   const da = e.target.closest('[data-delapp]');
@@ -2778,7 +2875,7 @@ function saveJSON(){
   toast('Saved ' + fileBase() + '.bowtie.json');
 }
 function exportSVGString(){
-  const out = buildSVG({ui:false});
+  const out = buildCurrent({ui:false});
   const b = out.bbox;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(b.w)}" height="${Math.ceil(b.h)}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">` +
     out.defs + `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${out.theme.bg}"/>` + out.body + `</svg>`;
