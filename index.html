@@ -45,6 +45,10 @@ textarea{resize:vertical;min-height:58px}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .actions button{border-color:var(--line);background:#fff}
 .actions button:hover{background:var(--soft)}
+button.add-t,.actions button.add-t{background:#eaf1ff;border-color:#9db7fb;color:#1e45b8;font-weight:600}button.add-t:hover,.actions button.add-t:hover{background:#d8e5ff}
+button.add-c,.actions button.add-c{background:#ffeeee;border-color:#f0a3a6;color:#a3262b;font-weight:600}button.add-c:hover,.actions button.add-c:hover{background:#ffdede}
+button.add-b,.actions button.add-b{background:#e8f7ef;border-color:#8fd3ad;color:#14683d;font-weight:600}button.add-b:hover,.actions button.add-b:hover{background:#d3f0e0}
+button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color:#7a5300;font-weight:600}button.add-e:hover,.actions button.add-e:hover{background:#ffedb8}
 .hint{font-size:12px;color:var(--muted);line-height:1.55}
 .hint kbd{font:11px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
@@ -210,8 +214,8 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
   <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶ Undo</button>
   <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
   <div class="sep edit-only"></div>
-  <button id="bAddThreat" class="edit-only" title="Add a threat">+ Threat</button>
-  <button id="bAddCons" class="edit-only" title="Add a consequence">+ Consequence</button>
+  <button id="bAddThreat" class="edit-only add-t" title="Add a threat">+ Threat</button>
+  <button id="bAddCons" class="edit-only add-c" title="Add a consequence">+ Consequence</button>
   <div class="spacer"></div>
   <button id="bZoomOut" title="Zoom out">−</button>
   <span id="zoomLabel">100%</span>
@@ -2589,11 +2593,11 @@ function renderPanel(){
   if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
   h += appPicker(it);
   h += `<div class="actions addrow">`;
-  if (k === 'threat') h += `<button data-act="add-barrier">+ Preventive barrier</button><button data-act="add-sibling">+ Threat below</button>`;
-  if (k === 'cons') h += `<button data-act="add-barrier">+ Mitigating barrier</button><button data-act="add-sibling">+ Consequence below</button>`;
-  if (k === 'barrier') h += `<button data-act="add-sibling">+ Barrier after</button><button data-act="add-ef">+ Escalation factor</button>`;
-  if (k === 'ef') h += `<button data-act="add-efb">+ Escalation barrier</button><button data-act="add-sibling">+ Another factor</button>`;
-  if (k === 'efb') h += `<button data-act="add-sibling">+ Barrier below</button>`;
+  if (k === 'threat') h += `<button class="add-b" data-act="add-barrier">+ Preventive barrier</button><button class="add-t" data-act="add-sibling">+ Threat below</button>`;
+  if (k === 'cons') h += `<button class="add-b" data-act="add-barrier">+ Mitigating barrier</button><button class="add-c" data-act="add-sibling">+ Consequence below</button>`;
+  if (k === 'barrier') h += `<button class="add-b" data-act="add-sibling">+ Barrier after</button><button class="add-e" data-act="add-ef">+ Escalation factor</button>`;
+  if (k === 'ef') h += `<button class="add-b" data-act="add-efb">+ Escalation barrier</button><button class="add-e" data-act="add-sibling">+ Another factor</button>`;
+  if (k === 'efb') h += `<button class="add-b" data-act="add-sibling">+ Barrier below</button>`;
   h += `</div>`;
   if (f.list) {
     h += `<div class="actions editrow">`;
