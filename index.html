@@ -898,7 +898,12 @@ const SYSTEMS = [
   {id:'marketplace', short:'app marketplace', name:'Vendor app marketplace', opts:['vendor_dc','vendor_azure','vendor_aws'], def:'vendor_azure'},
   {id:'partner', short:'app partner SaaS', name:'App partner analytics (third-party SaaS)', opts:['vendor_dc','vendor_azure','vendor_aws'], def:'vendor_aws'},
   {id:'field_tools', short:'field tools', name:'Field tools & handhelds', opts:['utility_managed','contractor_devices','vendor_field_cloud'], def:'utility_managed'},
-  {id:'scada', short:'SCADA / EMS', name:'SCADA / EMS', opts:['onprem','corp_azure','vendor_dc'], def:'onprem'}
+  {id:'scada', short:'SCADA / EMS', name:'SCADA / EMS', opts:['onprem','corp_azure','vendor_dc'], def:'onprem'},
+  {id:'derms', short:'DERMS', name:'DER management system (DERMS)', opts:SERVER_OPTS, def:'onprem'},
+  {id:'aggregator', short:'aggregators', name:'DER aggregators & device-maker clouds', opts:['saas','vendor_azure','vendor_aws'], def:'saas'},
+  {id:'drms', short:'DRMS', name:'Demand response management system (DRMS)', opts:[...SERVER_OPTS,'saas'], def:'saas'},
+  {id:'settlement', short:'settlement / EDI', name:'Market settlement & EDI interface', opts:[...SERVER_OPTS,'saas'], def:'onprem'},
+  {id:'lr', short:'load research', name:'Load research system', opts:['onprem','corp_azure','corp_aws','saas'], def:'corp_azure'}
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
 const HOSTING_OPTS = {
@@ -954,6 +959,8 @@ const H_RULES = {
     vendor_dc:[['Vendor data-center outage affecting the {S}',['h_contract_rto','h_raci']],['Loss of circuits to the vendor data center ({S})',['h_private_circuit']]],
     vendor_azure:[['Vendor’s Azure environment outage affecting the {S}',['h_contract_rto','h_cloud_evidence']],['Loss of connectivity to the vendor cloud ({S})',['h_private_link']]],
     vendor_aws:[['Vendor’s AWS environment outage affecting the {S}',['h_aws_multiaz','h_contract_rto']],['Loss of connectivity to the vendor cloud ({S})',['h_private_link']]],
+    saas:[['SaaS provider outage affecting the {S}',['h_contract_rto','h_cloud_evidence']],['Loss of connectivity to the SaaS provider ({S})',['h_private_link']]],
+    corp_aws:[['AWS region or service outage affecting the {S}',['h_aws_multiaz']]],
     vendor_net:[['Vendor-managed NAN service degradation',['h_nan_sla','h_nan_visibility']]],
     private_lte:[['Private LTE core or radio failure',['u_dual_carrier','u_backhaul_monitor']]],
     utility_fiber:[['Fiber cut or microwave fade on backhaul',['u_redundant_paths','u_diverse_routes']]],
@@ -965,6 +972,8 @@ const H_RULES = {
     vendor_dc:[['Vendor staff or network compromise reaches the {S}',['h_vendor_access_ctl','h_vendor_segmentation','h_log_export']]],
     vendor_azure:[['Vendor cloud tenant compromise or misconfiguration ({S})',['h_cloud_evidence','h_az_cmk','h_vendor_segmentation']],['Vendor administrator access misuse ({S})',['h_vendor_access_ctl','h_log_export']]],
     vendor_aws:[['Vendor cloud tenant compromise or misconfiguration ({S})',['h_cloud_evidence','h_aws_cmk','h_vendor_segmentation']],['Vendor administrator access misuse ({S})',['h_vendor_access_ctl','h_log_export']]],
+    saas:[['SaaS provider compromise or misconfiguration ({S})',['h_cloud_evidence','h_vendor_access_ctl','h_log_export']]],
+    corp_aws:[['AWS account misconfiguration exposes the {S}',['h_aws_cmk']],['Compromise of AWS admin identities ({S})',['pam']]],
     vendor_net:[['Vendor network-operations access misused',['h_vendor_access_ctl','h_log_export']]],
     contractor_devices:[['Contractor device compromise exposes meter credentials',['u_field_creds','mdm']]],
     vendor_field_cloud:[['Vendor field-app cloud compromise exposes meter credentials',['h_cloud_evidence','u_field_creds']]]
@@ -973,6 +982,7 @@ const H_RULES = {
     vendor_dc:[['Vendor changes the {S} without utility testing',['h_change_notice']]],
     vendor_azure:[['Vendor changes the {S} without utility testing',['h_change_notice']]],
     vendor_aws:[['Vendor changes the {S} without utility testing',['h_change_notice']]],
+    saas:[['SaaS provider changes the {S} without utility testing',['h_change_notice']]],
     vendor_net:[['Vendor network change disrupts meter communications',['h_change_notice']]]
   }
 };
@@ -1076,6 +1086,217 @@ const LIB_PRESETS = [
   ['Meters read manually (opt-outs, non-comm meters, legacy AMR)','Inaccurate or missed manual read','util']
 ]);
 
+/* ---------- Grid modernization (keys u_gm_) ----------
+   Transformer load management, Volt/VAR optimization & CVR, energy efficiency M&V, demand response,
+   DERMS, revenue assurance, retail choice / load settlement, load research. Informed by DOE OE smart-grid
+   experience reports, NREL / DOE DER cybersecurity work, the NERC/NATF DER-aggregator white paper,
+   ERCOT Protocols Section 11 (data acquisition & aggregation) and the NRECA/DOE AMI-based load research demo. */
+const GM = {
+  threats:{
+    u_gm_connectivity:['Meter-to-transformer connectivity errors','GIS / CIS links meters to the wrong transformer or phase, so aggregated load is wrong',['u_gm_conn_validation','u_gm_gis_feedback','u_gm_field_verify']],
+    u_gm_missing_interval:['Missing or estimated interval data feeds the analytics','Gaps from non-comm meters are filled with estimates that hide peaks',['u_gm_data_quality_flags','u_vee_est','u_gm_min_coverage']],
+    u_gm_ev_solar_growth:['Unplanned EV, heat-pump or solar growth on a transformer','New load or backfeed the utility did not know about',['u_gm_der_detection','u_gm_interconnect_reg','u_gm_tlm_alerts']],
+    u_gm_model_ratings:['Wrong transformer ratings or thermal model','Nameplate, cooling or ambient assumptions in the model are wrong',['u_gm_asset_data','u_gm_model_calibration']],
+    u_gm_voltage_data:['Missing or inaccurate end-of-line voltage data','AMI voltage reads or line sensors drop out or drift',['u_gm_bellwether','u_gm_voltage_qc','u_gm_vvo_fallback']],
+    u_gm_ltc_cap_failure:['Regulator, LTC or capacitor bank fails to operate','Field device stuck, failed or out of position',['u_gm_device_health','u_gm_maintenance','u_gm_vvo_fallback']],
+    u_gm_vvo_model:['Stale or wrong network model in ADMS / VVO','Switching, phase or impedance data out of date after field changes',['u_gm_model_mgmt','u_gm_as_built','u_gm_conn_validation']],
+    u_gm_vvo_cyber:['Malicious setpoint or control commands to volt/VAR devices','Attacker changes regulator, capacitor or inverter settings',['u_ami_segmentation','u_gm_setpoint_limits','u_gm_cmd_auth','siem']],
+    u_gm_der_growth_vvo:['High DER penetration disturbs feeder voltage','Solar output swings defeat the VVO plan',['u_gm_smart_inverter','u_gm_der_visibility','u_gm_vvo_fallback']],
+    u_gm_mv_baseline:['Wrong baseline or savings calculation (M&V)','Weather normalization, baseline period or method errors',['u_gm_mv_protocol','u_gm_independent_eval','u_gm_mv_data_qc']],
+    u_gm_ee_data_gap:['Program participant data missing or mismatched','Enrollments, premises and meters do not line up across systems',['u_gm_enrollment_recon','u_hes_mdms_recon']],
+    u_gm_ee_vendor:['EE program implementer or vendor platform failure','Third-party program platform outage, error or breach',['vendor_risk','u_gm_vendor_kpis','u_gm_data_sharing_agreement']],
+    u_gm_dr_dispatch:['DR event dispatch fails to reach devices','DRMS, aggregator or device cloud does not deliver the signal',['u_gm_dispatch_ack','u_gm_multi_path','u_gm_dr_test_events']],
+    u_gm_dr_optout:['High customer opt-out or override during events','Comfort overrides and fatigue cut delivered load reduction',['u_gm_event_design','u_gm_customer_engagement','u_gm_dr_portfolio']],
+    u_gm_device_cloud:['Device-maker cloud outage or API change (thermostats, EV chargers)','Utility depends on third-party OEM clouds to reach devices',['u_gm_multi_path','vendor_risk','u_gm_api_monitor']],
+    u_gm_dr_mass_cmd:['Malicious mass load switching through the DR platform','Attacker drops or restores large load blocks at once',['mfa_phish','u_cmd_approval','u_gm_ramp_limits','u_gm_cmd_auth']],
+    u_gm_dr_baseline:['Inaccurate DR baseline or settlement','Customer baseline method over- or under-credits load reduction',['u_gm_baseline_method','u_gm_mv_data_qc','u_gm_independent_eval']],
+    u_gm_der_comms:['Loss of communications to DER (inverters, batteries, aggregators)','Telemetry or control path unavailable when needed',['u_gm_der_fallback_settings','u_gm_multi_path','u_gm_der_visibility']],
+    u_gm_der_aggregator:['Compromised DER aggregator or OEM cloud','Attacker controls many inverters or batteries through a third party',['u_gm_aggregator_reqs','u_gm_cmd_auth','u_gm_ramp_limits','vendor_risk']],
+    u_gm_inverter_settings:['Wrong or changed inverter settings (IEEE 1547)','Ride-through, volt/VAR or trip settings not as required',['u_gm_settings_verify','u_gm_interconnect_reg','u_gm_smart_inverter']],
+    u_gm_derms_model:['DERMS dispatches on a wrong grid or DER model','Hosting capacity, phase or DER registration errors',['u_gm_model_mgmt','u_gm_interconnect_reg','u_gm_der_visibility']],
+    u_gm_2030_5_pki:['IEEE 2030.5 certificate or key problems','Expired, revoked or shared device certificates break or weaken DER control',['u_gm_der_pki','u_cert_lifecycle']],
+    u_gm_theft_bypass:['Meter bypass, tampering or diversion','Energy used without being measured',['u_seals','u_tamper_alarms','u_theft_analytics','u_gm_feeder_balance']],
+    u_gm_billing_setup:['Wrong billing setup (multiplier, rate, account status)','CT/PT ratio, rate code or vacant-premise errors',['u_gm_billing_audit','u_gm_ratio_check','u_billing_hold']],
+    u_gm_unbilled_premise:['Consumption on inactive or unbilled premises','Energy used at accounts marked vacant or not set up',['u_gm_inactive_use_report','u_premise_sync']],
+    u_gm_analytics_fp:['Revenue analytics miss losses or flag the wrong customers','Model tuning, data gaps or bias in theft scoring',['u_gm_case_feedback','u_gm_model_calibration','u_gm_field_verify']],
+    u_gm_settlement_data:['Late, missing or estimated settlement interval data','Meter data not delivered by the market deadline',['u_gm_settlement_monitor','u_vee_est','u_gm_true_up']],
+    u_gm_switch_error:['Customer switching or enrollment error','Wrong REP / supplier assignment, dates or move-in / move-out mismatch',['u_gm_edi_validation','u_gm_switch_recon','u_customer_comms']],
+    u_gm_edi_failure:['EDI / market transaction interface failure','Transactions to suppliers or the market operator rejected or lost',['u_gm_edi_validation','u_gm_settlement_monitor','u_gm_interface_monitor']],
+    u_gm_profile_error:['Wrong load profile assignment or profile model','Customers mapped to the wrong profile, or profiles out of date',['u_gm_profile_review','u_gm_lr_sample_design']],
+    u_gm_supplier_data_breach:['Customer data exposed through supplier data exchange','Over-shared usage data to suppliers or third parties',['least_priv','u_gm_data_sharing_agreement','u_di_consent']],
+    u_gm_lr_sample:['Biased or outdated load research sample','Sample no longer represents the rate class',['u_gm_lr_sample_design','u_gm_census_ami']],
+    u_gm_lr_data:['Load research meter data gaps or errors','Sample meters non-communicating, swapped or mis-assigned',['u_gm_data_quality_flags','u_gm_lr_meter_audit','u_vee_est']],
+    u_gm_lr_method:['Expansion or weather-normalization method error','Statistical method or weather data wrong for the study',['u_gm_lr_peer_review','u_gm_independent_eval']]
+  },
+  prev:{
+    u_gm_conn_validation:['AMI-based connectivity validation (voltage correlation)','T','IEEE 1547 · ID.AM'],
+    u_gm_gis_feedback:['Field-to-GIS correction workflow','P','ID.AM'],
+    u_gm_field_verify:['Targeted field verification of flagged meters','P',''],
+    u_gm_data_quality_flags:['Data-quality flags carried into analytics','T','PR.DS'],
+    u_gm_min_coverage:['Minimum data-coverage rule before acting','P',''],
+    u_gm_der_detection:['EV / solar / heat-pump detection from AMI data','T',''],
+    u_gm_interconnect_reg:['DER interconnection & registration process','P','IEEE 1547 · ID.AM'],
+    u_gm_tlm_alerts:['Transformer overload alerts & planning queue','T',''],
+    u_gm_asset_data:['Transformer nameplate & asset data governance','O','ID.AM'],
+    u_gm_model_calibration:['Model calibration against measured outcomes','P',''],
+    u_gm_bellwether:['Bellwether / end-of-line voltage meters','H',''],
+    u_gm_voltage_qc:['Voltage-read quality checks','T',''],
+    u_gm_device_health:['Field device health monitoring (cap banks, regulators, LTCs)','T','DE.CM'],
+    u_gm_maintenance:['Preventive maintenance of volt/VAR devices','P',''],
+    u_gm_model_mgmt:['Network-model management & as-switched updates','P','ID.AM'],
+    u_gm_as_built:['As-built / as-operated update process','P',''],
+    u_gm_setpoint_limits:['Hard limits on setpoints and voltage bands','T','PR.PS'],
+    u_gm_cmd_auth:['Authenticated, signed control commands','T','IEC 62351 · PR.DS'],
+    u_gm_smart_inverter:['Smart-inverter autonomous settings (volt-VAR / volt-watt)','T','IEEE 1547'],
+    u_gm_der_visibility:['DER telemetry & visibility in ADMS / DERMS','T','DE.CM'],
+    u_gm_mv_protocol:['Documented M&V protocol (e.g. IPMVP / UMP)','P','GV.PO'],
+    u_gm_independent_eval:['Independent evaluation (EM&V) review','O','GV.OV'],
+    u_gm_mv_data_qc:['Interval data QC for M&V and baselines','P','PR.DS'],
+    u_gm_enrollment_recon:['Enrollment-to-premise-to-meter reconciliation','P',''],
+    u_gm_vendor_kpis:['Program vendor KPIs & SLA reporting','O','GV.SC'],
+    u_gm_data_sharing_agreement:['Data-sharing agreement & minimum necessary data','O','GV.SC · PR.DS'],
+    u_gm_dispatch_ack:['Dispatch acknowledgment & device telemetry check','T','DE.CM'],
+    u_gm_multi_path:['Multiple dispatch paths (AMI, cellular, OEM cloud)','H',''],
+    u_gm_dr_test_events:['Regular test events before peak season','P',''],
+    u_gm_event_design:['Event design to limit fatigue (duration, frequency, pre-cooling)','P',''],
+    u_gm_customer_engagement:['Customer notifications & incentives','O',''],
+    u_gm_api_monitor:['Third-party API monitoring & change notices','T','DE.CM'],
+    u_gm_ramp_limits:['Ramp-rate and block-size limits on load control','T','PR.PS'],
+    u_gm_baseline_method:['Approved baseline methodology & audit','P',''],
+    u_gm_der_fallback_settings:['Safe default / fallback DER settings on comms loss','T','IEEE 1547'],
+    u_gm_aggregator_reqs:['Cybersecurity requirements for aggregators & OEMs','O','GV.SC · CIP-013'],
+    u_gm_settings_verify:['Inverter settings verification at commissioning & periodically','P','IEEE 1547.1'],
+    u_gm_der_pki:['DER PKI with certificate lifecycle (IEEE 2030.5)','T','IEEE 2030.5 · PR.AA'],
+    u_gm_feeder_balance:['Feeder / transformer energy balance analysis','T',''],
+    u_gm_billing_audit:['Billing exception & setup audits','P',''],
+    u_gm_ratio_check:['CT/PT ratio and multiplier verification','P','ANSI C12'],
+    u_gm_inactive_use_report:['Consumption-on-inactive-premise report','T',''],
+    u_gm_case_feedback:['Investigation outcomes fed back into scoring','P',''],
+    u_gm_settlement_monitor:['Settlement data delivery monitoring vs. market deadlines','T','DE.CM'],
+    u_gm_edi_validation:['EDI transaction validation & rejection handling','T',''],
+    u_gm_switch_recon:['Switching / enrollment reconciliation with suppliers','P',''],
+    u_gm_interface_monitor:['Market interface availability monitoring','T','DE.CM'],
+    u_gm_profile_review:['Annual load profile review & reassignment','P',''],
+    u_gm_lr_sample_design:['Statistically designed, refreshed sample','P',''],
+    u_gm_census_ami:['Use full AMI census data where available','T',''],
+    u_gm_lr_meter_audit:['Load research meter audit & replacement tracking','P',''],
+    u_gm_lr_peer_review:['Peer review of methods & assumptions','O','']
+  },
+  mit:{
+    u_gm_load_transfer:['Load transfer / switching to relieve overloaded transformers','P',''],
+    u_gm_transformer_replace:['Proactive transformer replacement program','O',''],
+    u_gm_vvo_fallback:['Revert to conventional voltage control (fallback mode)','T',''],
+    u_gm_voltage_complaints:['Voltage complaint response process','P',''],
+    u_gm_savings_restate:['Restate savings & regulatory filing correction','P',''],
+    u_gm_dr_portfolio:['Diversified DR portfolio & reserve margin','O',''],
+    u_gm_emergency_ops:['Emergency operating procedures (load shed, reserves)','P','EOP-011'],
+    u_gm_settlement_correction:['Settlement correction / resettlement process','P',''],
+    u_gm_true_up:['True-up and final settlement with actuals','P',''],
+    u_gm_der_curtail:['Curtail or disconnect DER group','T',''],
+    u_gm_backbill:['Back-billing & recovery process','P',''],
+    u_gm_disputes:['Customer dispute & complaint handling','P',''],
+    u_gm_rate_case_review:['Rate case / cost-of-service review','O',''],
+    u_gm_corrective_plan:['Corrective action plan & regulator communication','P','GV.OV'],
+    u_gm_make_safe:['Make-safe response for hazardous tampering','P','']
+  },
+  cons:{
+    u_gm_transformer_failure:['Transformer overload failure or fire','high',['u_gm_load_transfer','u_gm_transformer_replace']],
+    u_gm_outage_customers:['Customer outages from equipment failure','medium',['u_gm_load_transfer','u_customer_comms']],
+    u_gm_voltage_violation:['Customer voltage outside ANSI C84.1 limits','medium',['u_gm_vvo_fallback','u_gm_voltage_complaints']],
+    u_gm_equipment_damage:['Damage to customer or utility equipment','high',['u_gm_vvo_fallback','u_gm_der_curtail']],
+    u_gm_lost_savings:['Lost energy / demand savings (CVR, EE, DR)','medium',['u_gm_savings_restate','u_gm_dr_portfolio']],
+    u_gm_reg_savings:['Missed regulatory savings targets or incentive penalties','high',['u_gm_savings_restate','u_reg_report']],
+    u_gm_peak_shortfall:['Peak not reduced when needed (capacity shortfall)','high',['u_gm_dr_portfolio','u_gm_emergency_ops']],
+    u_gm_rebound:['Load rebound or sudden swing at event end','medium',['u_gm_ramp_limits','u_grid_coord']],
+    u_gm_der_trip:['Mass DER trip or uncontrolled export','high',['u_gm_der_curtail','u_gm_emergency_ops']],
+    u_gm_revenue_leak:['Revenue leakage (unbilled or under-billed energy)','high',['u_gm_backbill','u_revenue_recovery']],
+    u_gm_wrong_customer:['Wrong customer accused or back-billed','high',['u_gm_disputes','u_gm_field_verify']],
+    u_gm_settlement_error:['Market settlement errors & resettlement costs','high',['u_gm_settlement_correction','u_gm_true_up']],
+    u_gm_supplier_disputes:['Supplier / REP disputes & penalties','medium',['u_gm_settlement_correction','u_gm_disputes']],
+    u_gm_cost_alloc:['Wrong cost allocation or rate design','high',['u_gm_rate_case_review','u_gm_lr_peer_review']],
+    u_gm_reg_finding:['Regulatory finding or penalty (PUC or market operator)','high',['u_reg_report','u_gm_corrective_plan']],
+    u_gm_tamper_hazard:['Fire or shock hazard at a tampered meter','high',['u_gm_make_safe','u_gm_field_verify']]
+  },
+  esc:{
+    u_gm_mapping_backlog:['Backlog of unresolved GIS corrections',['u_gm_gis_feedback','u_gm_conn_validation'],[['GIS correction SLA & tracking','P']]],
+    u_gm_heat_wave:['Extended heat wave beyond design assumptions',['u_gm_tlm_alerts','u_gm_dr_portfolio'],[['Seasonal readiness review','P']]],
+    u_gm_comms_latency:['AMI read latency too slow for operations',['u_gm_bellwether','u_gm_dispatch_ack'],[['Dedicated fast-read schedule for key meters','T']]],
+    u_gm_oem_change:['OEM changes API or terms without notice',['u_gm_multi_path','u_gm_api_monitor'],[['Contract change-notice clause','O']]],
+    u_gm_aggregator_visibility:['Limited visibility into aggregator fleet',['u_gm_aggregator_reqs','u_gm_der_visibility'],[['Aggregator telemetry requirements','O']]],
+    u_gm_staff_turnover:['Loss of specialist analysts',['u_gm_case_feedback','u_gm_lr_peer_review','u_gm_mv_protocol'],[['Documented methods & cross-training','O']]],
+    u_gm_market_rule_change:['Market rule or deadline change',['u_gm_settlement_monitor','u_gm_edi_validation'],[['Market rule change tracking','P']]]
+  }
+};
+for (const g of Object.keys(GM)) Object.assign(LIB[g], GM[g]);
+LIB_PRESETS.push(
+  ['Distribution transformers loaded from AMI-based analytics','Transformer overload not detected or acted on','util'],
+  ['Feeder voltage managed by Volt/VAR optimization (VVO / CVR)','Voltage control acts on wrong or missing data','util'],
+  ['Energy efficiency programs measured with AMI data','Reported savings are wrong','util'],
+  ['Demand response programs dispatched at peak','DR event fails to deliver the load reduction','util'],
+  ['Distributed energy resources managed through DERMS','Unsafe or failed DER dispatch','util'],
+  ['Metered energy billed to customers','Energy delivered but not billed correctly','util'],
+  ['Retail choice market transactions and settlement','Wrong or late load settlement','util'],
+  ['Load research used for cost of service and rate design','Load research results are biased or wrong','util']
+);
+const GM_TEMPLATES = (() => {
+  const P = i => LIB_PRESETS.length - 8 + i;
+  const cat = 'Electric utility – grid modernization';
+  return [
+    {id:'gm_tlm', systems:{mdms:'I',edp:'AI',oms:'I'}, cat, name:'Transformer load management', source:'AMI-based transformer analytics practice; DOE OE smart-grid experience', preset:P(0),
+      threats:[['u_gm_connectivity',['u_gm_conn_validation','u_gm_gis_feedback']],['u_gm_missing_interval',['u_gm_data_quality_flags','u_gm_min_coverage']],['u_gm_ev_solar_growth',['u_gm_der_detection','u_gm_interconnect_reg','u_gm_tlm_alerts']],['u_gm_model_ratings',['u_gm_asset_data','u_gm_model_calibration']],['u_di_false_analytics',['u_di_validation','u_gm_field_verify']]],
+      cons:[['u_gm_transformer_failure',['u_gm_load_transfer','u_gm_transformer_replace']],['u_gm_outage_customers',['u_gm_load_transfer','u_customer_comms']],['u_gm_voltage_violation',['u_gm_voltage_complaints']],['u_field_cost',['u_gm_field_verify']]],
+      esc:{u_gm_gis_feedback:['u_gm_mapping_backlog'],u_gm_tlm_alerts:['u_gm_heat_wave']}},
+    {id:'gm_vvo', systems:{oms:'AIC',scada:'AC',hes:'I',mdms:'I'}, cat, name:'Volt/VAR optimization & CVR', source:'DOE OE volt/VAR session reports; EPRI and NREL VVO studies', preset:P(1),
+      threats:[['u_gm_voltage_data',['u_gm_bellwether','u_gm_voltage_qc']],['u_gm_ltc_cap_failure',['u_gm_device_health','u_gm_maintenance']],['u_gm_vvo_model',['u_gm_model_mgmt','u_gm_as_built']],['u_gm_der_growth_vvo',['u_gm_smart_inverter','u_gm_der_visibility']],['u_gm_vvo_cyber',['u_ami_segmentation','u_gm_setpoint_limits','u_gm_cmd_auth']],['u_scada_comms',['u_redundant_paths']]],
+      cons:[['u_gm_voltage_violation',['u_gm_vvo_fallback','u_gm_voltage_complaints']],['u_gm_equipment_damage',['u_gm_vvo_fallback']],['u_gm_lost_savings',['u_gm_savings_restate']],['u_gm_reg_savings',['u_reg_report']]],
+      esc:{u_gm_bellwether:['u_gm_comms_latency'],u_gm_model_mgmt:['u_gm_mapping_backlog']}},
+    {id:'gm_ee', systems:{mdms:'I',edp:'I',cis:'I'}, cat, name:'Energy efficiency savings measurement', source:'Common EM&V practice (IPMVP / UMP style)', preset:P(2),
+      threats:[['u_gm_mv_baseline',['u_gm_mv_protocol','u_gm_independent_eval']],['u_gm_ee_data_gap',['u_gm_enrollment_recon','u_hes_mdms_recon']],['u_gm_missing_interval',['u_gm_mv_data_qc','u_gm_data_quality_flags']],['u_gm_ee_vendor',['vendor_risk','u_gm_vendor_kpis','u_gm_data_sharing_agreement']]],
+      cons:[['u_gm_reg_savings',['u_gm_savings_restate','u_reg_report']],['u_gm_lost_savings',['u_gm_savings_restate']],['reputation',['comms_plan']]],
+      esc:{u_gm_mv_protocol:['u_gm_staff_turnover']}},
+    {id:'gm_dr', systems:{drms:'AIC',hes:'A',cis:'I'}, cat, name:'Demand response event failure', source:'Common utility DR practice; NERC/NATF DER-aggregator white paper themes', preset:P(3),
+      threats:[['u_gm_dr_dispatch',['u_gm_dispatch_ack','u_gm_multi_path','u_gm_dr_test_events']],['u_gm_dr_optout',['u_gm_event_design','u_gm_customer_engagement']],['u_gm_device_cloud',['u_gm_multi_path','u_gm_api_monitor']],['u_gm_dr_mass_cmd',['mfa_phish','u_cmd_approval','u_gm_ramp_limits']],['u_gm_dr_baseline',['u_gm_baseline_method','u_gm_mv_data_qc']]],
+      cons:[['u_gm_peak_shortfall',['u_gm_dr_portfolio','u_gm_emergency_ops']],['u_gm_rebound',['u_gm_ramp_limits','u_grid_coord']],['u_gm_lost_savings',['u_gm_savings_restate']],['u_estimated_bills',['u_billing_hold','u_customer_comms']]],
+      esc:{u_gm_multi_path:['u_gm_oem_change'],u_gm_dr_portfolio:['u_gm_heat_wave']}},
+    {id:'gm_derms', systems:{derms:'AIC',aggregator:'AC',oms:'I',scada:'I'}, cat, name:'DERMS dispatch & DER control', source:'NREL / DOE DER cybersecurity reports; NERC/NATF DER-aggregator white paper; IEEE 1547 & 2030.5', preset:P(4),
+      threats:[['u_gm_der_comms',['u_gm_der_fallback_settings','u_gm_multi_path']],['u_gm_der_aggregator',['u_gm_aggregator_reqs','u_gm_cmd_auth','u_gm_ramp_limits']],['u_gm_inverter_settings',['u_gm_settings_verify','u_gm_interconnect_reg']],['u_gm_derms_model',['u_gm_model_mgmt','u_gm_interconnect_reg']],['u_gm_2030_5_pki',['u_gm_der_pki','u_cert_lifecycle']]],
+      cons:[['u_gm_der_trip',['u_gm_der_curtail','u_gm_emergency_ops']],['u_gm_voltage_violation',['u_gm_smart_inverter','u_gm_vvo_fallback']],['u_gm_equipment_damage',['u_gm_der_curtail']],['u_grid_instability',['u_grid_coord','u_gm_emergency_ops']],['u_gm_reg_finding',['u_reg_report','u_gm_corrective_plan']]],
+      esc:{u_gm_aggregator_reqs:['u_gm_aggregator_visibility'],u_gm_multi_path:['u_gm_oem_change']}},
+    {id:'gm_revenue', systems:{mdms:'I',cis:'I',edp:'I'}, cat, name:'Revenue assurance', source:'Utility revenue protection practice (AMI analytics, feeder balance)', preset:P(5),
+      threats:[['u_gm_theft_bypass',['u_tamper_alarms','u_theft_analytics','u_gm_feeder_balance']],['u_gm_billing_setup',['u_gm_billing_audit','u_gm_ratio_check']],['u_gm_unbilled_premise',['u_gm_inactive_use_report','u_premise_sync']],['u_gm_analytics_fp',['u_gm_case_feedback','u_gm_model_calibration']],['u_nic_failure',['u_vee_est']]],
+      cons:[['u_gm_revenue_leak',['u_gm_backbill','u_revenue_recovery']],['u_gm_wrong_customer',['u_gm_field_verify','u_gm_disputes']],['u_gm_tamper_hazard',['u_gm_make_safe','u_gm_field_verify']],['u_gm_reg_finding',['u_reg_report','u_gm_corrective_plan']]],
+      esc:{u_gm_case_feedback:['u_gm_staff_turnover']}},
+    {id:'gm_settlement', systems:{mdms:'AI',settlement:'AIC',cis:'I'}, cat, name:'Retail choice & load settlement', source:'ERCOT Protocols Section 11 (data acquisition & aggregation); common retail-choice practice', preset:P(6),
+      threats:[['u_gm_settlement_data',['u_gm_settlement_monitor','u_vee_est']],['u_gm_switch_error',['u_gm_edi_validation','u_gm_switch_recon']],['u_gm_edi_failure',['u_gm_interface_monitor','u_gm_edi_validation']],['u_gm_profile_error',['u_gm_profile_review']],['u_gm_supplier_data_breach',['least_priv','u_gm_data_sharing_agreement']]],
+      cons:[['u_gm_settlement_error',['u_gm_settlement_correction','u_gm_true_up']],['u_gm_supplier_disputes',['u_gm_disputes']],['u_estimated_bills',['u_customer_comms']],['u_gm_reg_finding',['u_reg_report','u_gm_corrective_plan']]],
+      esc:{u_gm_settlement_monitor:['u_gm_market_rule_change'],u_gm_edi_validation:['u_gm_market_rule_change']}},
+    {id:'gm_load_research', systems:{lr:'I',mdms:'I',edp:'I'}, cat, name:'Load research & load survey', source:'NRECA / DOE AMI-based load research demonstration; utility cost-of-service practice', preset:P(7),
+      threats:[['u_gm_lr_sample',['u_gm_lr_sample_design','u_gm_census_ami']],['u_gm_lr_data',['u_gm_lr_meter_audit','u_gm_data_quality_flags']],['u_gm_lr_method',['u_gm_lr_peer_review','u_gm_independent_eval']],['u_gm_connectivity',['u_gm_conn_validation']]],
+      cons:[['u_gm_cost_alloc',['u_gm_rate_case_review','u_gm_lr_peer_review']],['u_gm_reg_finding',['u_reg_report','u_gm_corrective_plan']],['u_gm_settlement_error',['u_gm_profile_review']]],
+      esc:{u_gm_lr_peer_review:['u_gm_staff_turnover']}}
+  ];
+})();
+const GM_TCAT = {u_gm_connectivity:'process', u_gm_missing_interval:'software', u_gm_ev_solar_growth:'environment', u_gm_model_ratings:'process',
+  u_gm_voltage_data:'hardware', u_gm_ltc_cap_failure:'hardware', u_gm_vvo_model:'process', u_gm_vvo_cyber:'people', u_gm_der_growth_vvo:'environment',
+  u_gm_mv_baseline:'process', u_gm_ee_data_gap:'process', u_gm_ee_vendor:'third_party', u_gm_dr_dispatch:'software', u_gm_dr_optout:'people',
+  u_gm_device_cloud:'third_party', u_gm_dr_mass_cmd:'people', u_gm_dr_baseline:'process', u_gm_der_comms:'hardware', u_gm_der_aggregator:'third_party',
+  u_gm_inverter_settings:'process', u_gm_derms_model:'process', u_gm_2030_5_pki:'process', u_gm_theft_bypass:'people', u_gm_billing_setup:'process',
+  u_gm_unbilled_premise:'process', u_gm_analytics_fp:'software', u_gm_settlement_data:'process', u_gm_switch_error:'process', u_gm_edi_failure:'software',
+  u_gm_profile_error:'process', u_gm_supplier_data_breach:'third_party', u_gm_lr_sample:'process', u_gm_lr_data:'hardware', u_gm_lr_method:'process'};
+const GM_CCAT = {u_gm_reg_finding:'legal', u_gm_tamper_hazard:'safety', u_gm_cost_alloc:'financial', u_gm_settlement_error:'financial', u_gm_supplier_disputes:'legal',
+  u_gm_transformer_failure:'safety', u_gm_outage_customers:'customer', u_gm_voltage_violation:'customer', u_gm_equipment_damage:'operational',
+  u_gm_lost_savings:'financial', u_gm_reg_savings:'legal', u_gm_peak_shortfall:'operational', u_gm_rebound:'operational', u_gm_der_trip:'operational',
+  u_gm_revenue_leak:'financial', u_gm_wrong_customer:'customer'};
+const LABEL_CAT = {L:{}, R:{}};
+for (const [k,c] of Object.entries(GM_TCAT)) LABEL_CAT.L[GM.threats[k][0]] = c;
+for (const [k,c] of Object.entries(GM_CCAT)) LABEL_CAT.R[GM.cons[k][0]] = c;
+const GM_LIKELY = {u_gm_connectivity:'likely', u_gm_missing_interval:'likely', u_gm_ev_solar_growth:'likely', u_gm_model_ratings:'possible', u_gm_voltage_data:'possible',
+  u_gm_ltc_cap_failure:'likely', u_gm_vvo_model:'likely', u_gm_vvo_cyber:'unlikely', u_gm_der_growth_vvo:'possible', u_gm_mv_baseline:'possible', u_gm_ee_data_gap:'likely',
+  u_gm_ee_vendor:'possible', u_gm_dr_dispatch:'possible', u_gm_dr_optout:'likely', u_gm_device_cloud:'possible', u_gm_dr_mass_cmd:'unlikely', u_gm_dr_baseline:'possible',
+  u_gm_der_comms:'likely', u_gm_der_aggregator:'unlikely', u_gm_inverter_settings:'likely', u_gm_derms_model:'possible', u_gm_2030_5_pki:'possible',
+  u_gm_theft_bypass:'likely', u_gm_billing_setup:'likely', u_gm_unbilled_premise:'likely', u_gm_analytics_fp:'possible', u_gm_settlement_data:'possible',
+  u_gm_switch_error:'likely', u_gm_edi_failure:'possible', u_gm_profile_error:'possible', u_gm_supplier_data_breach:'unlikely', u_gm_lr_sample:'possible', u_gm_lr_data:'likely', u_gm_lr_method:'unlikely'};
+
 const TEMPLATES = [
   {id:'ransomware', cat:'Cybersecurity', name:'Ransomware', source:'Common practice; consequences after the OSIsoft/Dragos bow-tie white paper',
     title:'Ransomware attack on corporate IT', hazard:LIB_PRESETS[0][0], top:LIB_PRESETS[0][1],
@@ -1176,6 +1397,7 @@ const TEMPLATES = [
     esc:{u_intrusion_detect:['u_alarm_flood'],u_spare_transformer:['u_vendor_lockin']}},
   {id:'pipeline', cat:'Process safety', name:'Pipeline loss of containment', source:'Generic process-safety example', builtin:'example'}
 ];
+TEMPLATES.push(...GM_TEMPLATES);
 
 const libLabel = {};  // "group:label" -> key, to recognize library items already in a diagram
 for (const g of ['threats','prev','mit','cons','esc']) for (const [k, v] of Object.entries(LIB[g])) libLabel[g + ':' + v[0]] = k;
@@ -1203,6 +1425,7 @@ const LIKELY = {
   u_di_malicious_app:'unlikely', u_di_marketplace_supply:'unlikely', u_di_app_manager:'unlikely', u_di_control_action:'unlikely', u_di_p2p:'unlikely', u_han_attack:'unlikely',
   u_ballistic:'rare'
 };
+Object.assign(LIKELY, GM_LIKELY);
 function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key, v ? (LIKELY[key] || 'possible') : ''); if (v) t.desc = describe('threats', key); return t; }
 function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) c.desc = describe('cons', key); return c; }
 
@@ -1362,6 +1585,45 @@ const TEMPLATE_NOTES = {
   grid_scada:'SCADA telecommunications carry telemetry and control between the control center and substations. NERC EOP-008 requires utilities to plan for loss of control-center functionality.\n\nSource: ' + SRC.nerc,
   grid_substation:'Physical attacks on substations (trespass, copper theft, ballistic attacks) can damage long-lead equipment. NERC CIP-014 addresses physical security of critical transmission stations.\n\nSource: ' + SRC.nerc
 };
+Object.assign(SRC, {
+  nrel_der:'[NREL, Cybersecurity of Distributed Energy Resources (2024)](https://www.nrel.gov/docs/fy24osti/85649.pdf)',
+  doe_der:'[DOE, Cybersecurity Considerations for Distributed Energy Resources on the U.S. Electric Grid (2022)](https://www.energy.gov/sites/default/files/2022-10/Cybersecurity%20Considerations%20for%20Distributed%20Energy%20Resources%20on%20the%20U.S.%20Electric%20Grid.pdf)',
+  nerc_agg:'[NERC/NATF, Privacy and Security Impacts of DER Aggregators white paper](https://nerc.com/comm/RSTC_Reliability_Guidelines/JointWhitePaper_PrivacyAndSecurityImpactsOfDERAggregators.pdf)',
+  doe_vvo:'[DOE OE, Conservation and Optimization via Volt/VAR Control](https://www.energy.gov/sites/prod/files/2016/12/f34/Session_2_Conservation_and_Optimization_via_Volt-Var_Control_0.pdf)',
+  nrel_vvo:'[NREL, Volt/VAR optimization study (2017)](https://www.nrel.gov/docs/fy17osti/67296.pdf)',
+  ercot11:'[ERCOT Nodal Protocols Section 11, Data Acquisition and Aggregation](https://ercot.com/files/docs/2024/07/01/11-092724_Nodal.docx)',
+  nreca_lr:'[NRECA / DOE, AMI-Based Load Research demonstration (KIUC, 2014)](https://www.energy.gov/sites/prod/files/2016/10/f34/NRECA_DOE_AMI-Based_Load_Research-KIUC_Demo_May_2014.pdf)',
+  itron_ra:'[Itron, Revenue assurance](https://br.itron.com/what-we-offer/revenue-assurance)'
+});
+Object.assign(TEMPLATE_NOTES, {
+  gm_tlm:'Transformer load management (TLM) adds up interval data from the meters connected to each distribution transformer to spot overloads before they fail. It is only as good as the meter-to-transformer connectivity in GIS and the completeness of interval data. EV, heat-pump and rooftop solar growth is making overloads more frequent and less predictable.\n\nSources: ' + SRC.nreca_lr + '; ' + SRC.doe_vvo,
+  gm_vvo:'Volt/VAR optimization (VVO) and conservation voltage reduction (CVR) coordinate load tap changers, regulators, capacitor banks and smart inverters to keep customer voltage low but within ANSI C84.1 limits. It depends on end-of-line voltage data (often from AMI), an accurate network model and healthy field devices. Utilities that deployed VVO report typical CVR energy savings of 1 to 4%.\n\nSources: ' + SRC.doe_vvo + '; ' + SRC.nrel_vvo,
+  gm_ee:'Energy efficiency programs claim savings that regulators use for targets, incentives and cost recovery. AMI interval data enables measurement and verification (M&V) at scale, but savings estimates are sensitive to baselines, weather normalization and participant data quality.',
+  gm_dr:'Demand response (DR) programs reduce load at system peak through direct load control, smart thermostats, EV chargers and behavioral programs. Many devices are now reached through device-maker clouds rather than utility networks, so dispatch depends on third parties. A malicious mass on/off command is a grid-stability concern as well as a program one.\n\nSources: ' + SRC.nerc_agg + '; ' + SRC.doe_der,
+  gm_derms:'A distributed energy resource management system (DERMS) monitors and dispatches inverters, batteries and EV chargers, directly or through aggregators and device-maker clouds using protocols such as IEEE 2030.5. DOE and NREL highlight that a compromise of an aggregator or vendor cloud could control many DER at once, and NERC/NATF note that aggregators are often outside current reliability standards.\n\nSources: ' + SRC.nrel_der + '; ' + SRC.doe_der + '; ' + SRC.nerc_agg,
+  gm_revenue:'Revenue assurance finds energy that is delivered but not billed: theft and bypass, billing setup errors (multipliers, rate codes), consumption on inactive premises and non-registering meters. AMI tamper events, interval analytics and transformer or feeder energy balance are the main tools.\n\nSource: ' + SRC.itron_ra,
+  gm_settlement:'In retail choice markets the distribution utility (TDSP) collects meter data and sends it to the market operator and competitive retailers for load settlement. ERCOT Protocols Section 11 sets the data acquisition and aggregation rules and deadlines. Late or wrong data, switching errors and profile errors flow straight into settlement charges between market participants.\n\nSource: ' + SRC.ercot11,
+  gm_load_research:'Load research measures how each rate class uses energy across the day and year, using a statistical sample or full AMI data. Results feed cost-of-service studies, rate design, load profiles for settlement and forecasting. AMI makes large or census samples possible but brings its own data-quality issues.\n\nSource: ' + SRC.nreca_lr
+});
+Object.assign(DESC, {
+  u_gm_connectivity:'Meter-to-transformer and phase connectivity in GIS is often 5 to 15% wrong after years of field changes. Transformer load management sums the wrong meters, so real overloads are missed and healthy units are flagged.',
+  u_gm_ev_solar_growth:'Level 2 EV chargers and heat pumps can double the peak on a residential transformer. Unregistered rooftop solar can cause reverse flow and high voltage. AMI interval patterns can reveal both before interconnection records catch up.',
+  u_gm_vvo_cyber:'DOE and NREL note that volt/VAR devices and smart inverters are increasingly controlled over networks. Changed setpoints could push voltage outside limits or defeat CVR savings. Hard limits in the field device are the last line of defense. Sources: ' + SRC.nrel_der + '; ' + SRC.doe_der,
+  u_gm_device_cloud:'Smart thermostats, EV chargers and batteries are often reached through the manufacturer’s cloud API. An outage, API change or commercial dispute can make a whole DR resource unavailable on the day it is needed. Source: ' + SRC.nerc_agg,
+  u_gm_dr_mass_cmd:'Switching many controllable loads on or off at once can cause frequency or voltage excursions. Research cited by DOE shows coordinated manipulation of high-wattage loads is a credible grid-stability attack path. Source: ' + SRC.doe_der,
+  u_gm_der_aggregator:'Aggregators and device-maker clouds can command large fleets of inverters and batteries. NERC/NATF note many aggregators are outside existing reliability and CIP requirements, so contract terms and interconnection rules carry the security requirements. Sources: ' + SRC.nerc_agg + '; ' + SRC.nrel_der,
+  u_gm_inverter_settings:'IEEE 1547-2018 requires ride-through and voltage-support functions, but settings can be wrong at commissioning or changed later through firmware or remote updates. A common wrong setting across a fleet can cause a mass trip during a disturbance. Source: ' + SRC.doe_der,
+  u_gm_2030_5_pki:'IEEE 2030.5 (used for California Rule 21 and other DER programs) relies on device certificates. Shared, long-lived or unrevoked certificates weaken authentication; expired certificates can stop control. Source: ' + SRC.nrel_der,
+  u_gm_theft_bypass:'Theft and diversion range from meter bypass and jumpers to tampered seals. AMI tamper flags, tilt and cover-open events, and transformer energy balance are the main detection tools. Source: ' + SRC.itron_ra,
+  u_gm_settlement_data:'Market rules set strict deadlines for delivering interval data for initial, final and true-up settlement. Missing data is replaced with estimates or profiles, which shifts costs between market participants. Source: ' + SRC.ercot11,
+  u_gm_profile_error:'Customers without interval data are settled on load profiles. A wrong profile type or an outdated profile model misallocates energy and costs among retailers. Source: ' + SRC.ercot11,
+  u_gm_lr_sample:'Classic load research uses a stratified sample of interval meters per rate class. Samples drift as customers change (solar, EVs, new construction) and must be refreshed. Full AMI data reduces sampling error but not every meter is reliable. Source: ' + SRC.nreca_lr,
+  u_gm_transformer_failure:'Overloaded transformers age quickly and can fail suddenly, sometimes with oil fires, causing outages and safety risk.',
+  u_gm_voltage_violation:'ANSI C84.1 Range A sets normal service voltage (114 to 126 V on a 120 V base). Under- or over-voltage can damage equipment and trigger complaints and regulatory findings.',
+  u_gm_der_trip:'A common-mode trip or uncontrolled change in many DER can cause a sudden loss of generation or load. DOE identifies this as the main bulk-system risk of DER at high penetration. Source: ' + SRC.doe_der,
+  u_gm_settlement_error:'Settlement errors are corrected through resettlement and true-up runs, but the costs, disputes and reporting fall on the utility that supplied the data. Source: ' + SRC.ercot11
+});
+
 
 let _idx = null;
 function libIndex(){
@@ -1467,6 +1729,14 @@ const APPS = [
   {id:'scada', code:'SCADA', name:'SCADA / EMS & substations', c:'#b45309', dom:'util'},
   {id:'field_tools', code:'FLD', name:'Field tools, handhelds & optical probes', c:'#65a30d', dom:'util'},
   {id:'wfm', code:'WFM', name:'Work & asset management', c:'#4d7c0f', dom:'util'},
+  {id:'gis', code:'GIS', name:'GIS & network connectivity model', c:'#0f766e', dom:'util'},
+  {id:'griddev', code:'GRID', name:'Grid field devices (regulators, cap banks, LTCs, sensors)', c:'#a16207', dom:'util'},
+  {id:'derms', code:'DERMS', name:'DER management system (DERMS)', c:'#ea580c', dom:'util'},
+  {id:'aggregator', code:'AGG', name:'DER aggregators & device-maker clouds', c:'#f97316', dom:'util'},
+  {id:'drms', code:'DRMS', name:'Demand response management system', c:'#d97706', dom:'util'},
+  {id:'eem', code:'EE', name:'Energy efficiency program platform', c:'#84cc16', dom:'util'},
+  {id:'settlement', code:'SETL', name:'Market settlement & EDI interface', c:'#0369a1', dom:'util'},
+  {id:'lr', code:'LR', name:'Load research system', c:'#6366f1', dom:'util'},
   {id:'portal', code:'PORTAL', name:'Customer portal & notifications', c:'#16a34a', dom:'util'},
   // Enterprise IT / security
   {id:'iam', code:'IAM', name:'Identity & access (AD / Entra ID, MFA, PAM)', c:'#dc2626', dom:'it'},
@@ -1524,6 +1794,14 @@ function diagramCustomApps(d){ return appsUsed(d).filter(id => APP[id].dom === '
 
 // Best-guess tagging by keywords in a box's label. Order does not matter; all matches apply.
 const APP_RULES = [
+  [/connectivity (error|model|validation)|\bGIS\b|as.built|network model|meter.to.transformer|phase (data|assignment)/i, ['gis']],
+  [/\bregulators?\b|capacitor|cap bank|\bLTC\b|tap changer|line sensor|setpoint|volt.?\/?.?VAR|\bVVO\b|\bCVR\b|end.of.line voltage|bellwether/i, ['griddev']],
+  [/DERMS|\bDERs?\b|inverter|2030\.5|1547|batter(y|ies)|hosting capacity|curtail/i, ['derms']],
+  [/aggregator|\bOEM\b|device.maker|thermostat|EV charger|device cloud/i, ['aggregator']],
+  [/demand response|\bDR\b|\bDRMS\b|load control|dispatch|opt.out|peak (shortfall|not reduced)|rebound/i, ['drms']],
+  [/energy efficiency|\bEE\b|\bM&V\b|\bEM&V\b|savings|program (vendor|implementer|participant|enrollment)/i, ['eem']],
+  [/settlement|retail choice|\bREP\b|supplier|\bEDI\b|customer switching|market (transaction|interface|rule|deadline)|true.up/i, ['settlement']],
+  [/load research|load survey|sample|load profile|profile (assignment|model)|cost (of service|allocation)|rate design|weather.normali/i, ['lr']],
   [/\bmeters?\b|metrology|firmware|register|meter tamper|tamper (detection|seal|alarm|event)|remote (dis)?connect|disconnect switch|meter program|meter config|optical port|last.gasp|\bC12\b/i, ['meter']],
   [/edge app|meter app|\bapps?\b.*meter|distributed intelligence|\bDI\b|edge (compute|analytics)|app (manager|management|platform|sandbox|signing|permission|resource|update)|local control action|on.meter/i, ['apps']],
   [/marketplace|app store|third.party app|app vendor|app developer|app certification|app review/i, ['marketplace']],
@@ -1535,18 +1813,18 @@ const APP_RULES = [
   [/\bCIS\b|billing|\bbills?\b|customer account|\brates?\b|tariff|move.in|service order|customer (communication|call|contact)|IVR|call.?cent/i, ['cis']],
   [/data (lake|platform)|\bEDP\b|analytics|reporting|data (warehouse|pipeline|science)|machine learning/i, ['edp']],
   [/\bOMS\b|\bADMS\b|outage (management|detection|notification|map)|restoration|crew|storm/i, ['oms']],
-  [/SCADA|\bEMS\b|substation|\bRTU\b|relay|\bICS\b|\bOT\b|control (room|center|system)|grid control|feeder|DERMS|\bDER\b|load control|demand response|switching/i, ['scada']],
+  [/SCADA|\bEMS\b|substation|\bRTU\b|relay|\bICS\b|\bOT\b|control (room|center|system)|grid control|feeder|DERMS|\bDER\b|load control|demand response|(?<!customer )switching/i, ['scada']],
   [/field|handheld|drive.by|manual read|optical|probe|technician|truck|meter shop|walk.?route|contractor|installer/i, ['field_tools']],
   [/work order|work management|asset registry|\bWFM\b|\bWMS\b|\bEAM\b|spare (meter|equipment)/i, ['wfm']],
   [/portal|customer notification|customer app|green button|customer.facing|web self/i, ['portal']],
   [/identit|\bMFA\b|authenticat|password|credential|privileg|\bPAM\b|admin account|service account|account (takeover|compromise|lockout)|\bSSO\b|single sign|active directory|\bAD\b|entra|\bIAM\b|role.based|least privilege|access review|joiner|leaver|mover|\btokens?\b|session|conditional access|phishing.resistant/i, ['iam']],
   [/e.?mail|phish|BEC|business email|mailbox|impersonat|invoice|\bDMARC\b|\bSPF\b|teams|collaboration/i, ['email']],
-  [/endpoint|\bEDR\b|\bXDR\b|workstation|laptop|server|\bhosts?\b|malware|ransomware|antivirus|patch|vulnerab|hardening|application (allow|control)|macro|USB|removable/i, ['endpoint']],
+  [/endpoint|\bEDR\b|\bXDR\b|workstation|laptop|server|\bhosts?\b|malware|ransomware|antivirus|\bpatch|vulnerab|hardening|application (allow|control)|macro|USB|removable/i, ['endpoint']],
   [/network (segment|security|access|zone|perimeter|scan)|corporate network|enterprise network|firewall|segment|\bDMZ\b|\bVLAN\b|lateral|egress|\bIDS\b|\bIPS\b|zero.trust|micro.?segment|traffic|\bDNS\b|DDoS|scrubbing|rate.limit/i, ['net']],
   [/\bVPN\b|\bRDP\b|remote access|vendor access|jump (host|server)|bastion|remote support|third.party access/i, ['remote']],
   [/cloud|tenant|bucket|blob|storage account|\bS3\b|azure|\bAWS\b|\bIaaS\b|\bCSPM\b|misconfig|region|subscription|landing zone/i, ['cloud']],
   [/website|web (app|server|application|site)|\bAPIs?\b|\bWAF\b|\bCDN\b|L7|application.layer|online service|customer.facing service|e.?commerce/i, ['web']],
-  [/\bERP\b|payment|wire transfer|\bwire\b|financ|fraud|vendor master|bank|accounts payable|treasury|purchase/i, ['erp']],
+  [/\bERP\b|payment|wire transfer|\bwire\b|financ|fraud|vendor master|(?<!(cap|capacitor) )\bbanks?\b|accounts payable|treasury|purchase/i, ['erp']],
   [/personal data|\bPII\b|customer (data|record|database)|privacy|data breach|exfiltrat|\bDLP\b|tokeni|pseudonym|data minimi|consent|data subject|encryption at rest|database/i, ['custdb']],
   [/file share|document (store|management|librar)|sharepoint|onedrive|confidential (data|file)|intellectual property/i, ['files']],
   [/backup|restore|\bRTO\b|\bRPO\b|recovery|immutable|air.gap|offline cop/i, ['backup']],
@@ -1582,7 +1860,9 @@ const TEMPLATE_APPS = {
   ransomware:['endpoint','iam','backup','net','siem','email','files'], pii:['custdb','web','cloud','iam','siem'],
   bec:['email','iam','erp'], priv:['iam','cloud','siem'], cloud:['cloud','custdb','iam'], ddos:['web','net','saas'],
   supply:['saas','dev','remote','endpoint'], insider:['files','custdb','iam','siem'], ot:['hist','net','remote','scada','endpoint'],
-  pipeline:[]
+  pipeline:[],
+  gm_tlm:['mdms','gis','edp','oms'], gm_vvo:['oms','griddev','scada','mdms'], gm_ee:['eem','mdms','edp','cis'], gm_dr:['drms','aggregator','cis'],
+  gm_derms:['derms','aggregator','oms','scada'], gm_revenue:['mdms','cis','edp','meter'], gm_settlement:['settlement','mdms','cis'], gm_load_research:['lr','mdms','edp']
 };
 // Fill in tags for boxes that have none yet (apps undefined). Barriers inherit their row's tags when their own label says nothing.
 function tagApps(d, tplId){
@@ -1712,8 +1992,8 @@ function catFor(side, label){
 }
 // Fill a category where none is set yet (cat undefined); an explicitly cleared category ('') is kept.
 function tagCats(d){
-  for (const t of d.threats) if (t.cat === undefined) t.cat = catFor('L', t.label);
-  for (const c of d.consequences) if (c.cat === undefined) c.cat = catFor('R', c.label);
+  for (const t of d.threats) if (t.cat === undefined) t.cat = LABEL_CAT.L[t.label] || catFor('L', t.label);
+  for (const c of d.consequences) if (c.cat === undefined) c.cat = LABEL_CAT.R[c.label] || catFor('R', c.label);
 }
 function catIcon(side, k, x, y, size, color){
   if (!k || !ICONS[k] || !catsFor(side)[k]) return '';

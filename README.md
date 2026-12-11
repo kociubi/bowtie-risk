@@ -9,6 +9,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
   - Cybersecurity (ransomware, data breach, BEC, privileged account takeover, cloud exposure, DDoS, supply chain, insider, OT historian)
   - Electric utility / AMI (cellular backhaul loss, meter non-communication, remote disconnect, firmware, head-end outage, data integrity)
   - AMI 2.0 / distributed intelligence (meter apps and app stores, edge compute, privacy) and field operations (optical port reprogramming, manual reads)
+  - Grid modernization (transformer load management, Volt/VAR optimization & CVR, energy efficiency M&V, demand response, DERMS & DER aggregators, revenue assurance, retail choice & load settlement, load research), with descriptions citing DOE, NREL, NERC/NATF, ERCOT and NRECA sources
 - Hosting-aware tailoring: set where each system (HES, MDMS, CIS, data platform, NAN, etc.) is hosted, and threats, controls, owners and consequences adapt. Hosting is shown on the application tags (dashed = vendor / third-party operated, cloud mark = cloud-hosted) and can be changed per app in the Applications panel
 - Application tags on every box (HES, MDMS, CIS, NAN, IAM, EMAIL, ...) with a key at the bottom; auto-assigned in templates and editable per box; add your own applications (saved in the browser and in diagram files)
 - Markdown descriptions with framework mapping (CIS v8, NIST CSF 2.0, NERC CIP, NISTIR 7628, IEC 62351, ANSI C12)
