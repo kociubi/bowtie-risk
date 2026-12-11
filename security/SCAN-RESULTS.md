@@ -6,7 +6,7 @@ Three kinds of checks were run: a static scan of the code, automated browser sec
 
 ## 1. Static scan (ESLint security rules)
 
-Tools: ESLint 9.39.5 with [eslint-plugin-no-unsanitized](https://github.com/mozilla/eslint-plugin-no-unsanitized) 4.1.5 (Mozilla, flags unsafe HTML insertion) and [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security) 4.2.1, plus the core `no-eval`, `no-implied-eval`, `no-new-func` and `no-script-url` rules. Reproduce with `cd security && npm ci && sh run-scan.sh`. Raw output: [eslint-report.json](eslint-report.json).
+Tools: ESLint 9.39.5 with [eslint-plugin-no-unsanitized](https://github.com/mozilla/eslint-plugin-no-unsanitized) 4.1.5 (Mozilla, flags unsafe HTML insertion) and [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security) 4.2.1, plus the core `no-eval`, `no-implied-eval`, `no-new-func` and `no-script-url` rules. Reproduce with `cd security && npm ci && sh run-scan.sh`. Raw output: [eslint-report.json](eslint-report.json). The scan covers both pages; the table below is for `index.html`, and the decision tree page has its own section further down.
 
 | Rule | Findings | Triage |
 |---|---|---|
@@ -16,7 +16,7 @@ Tools: ESLint 9.39.5 with [eslint-plugin-no-unsanitized](https://github.com/mozi
 
 ## 2. Automated security tests (in `tests/`)
 
-All 26 tests pass, including these security tests:
+All 28 tests pass, including these security tests:
 
 | Test | Result |
 |---|---|
@@ -24,6 +24,7 @@ All 26 tests pass, including these security tests:
 | test_security_csp_and_bad_files | The Content Security Policy blocks all network requests; malformed JSON, wrong types and hostile ids or settings are rejected or cleaned. **Pass.** |
 | test_security_tampered_storage | Hostile values written to the browser's saved settings (mode, table view, sections) are ignored. **Pass.** |
 | test_custom_apps_and_malicious_file | Custom apps with hostile names, codes, colors and ids are cleaned before use. **Pass.** |
+| test_dtree_security | Decision tree page: 962 hostile strings in every field of all four starter trees, plus hostile ids, then every tree in every mode (Edit, View, Table, Walk through), Templates and Help. **0 scripts executed**; ids are replaced; SVG export contains no live markup. Tampered saved settings, a file with `__proto__` keys, bad ratings and 200-level nesting, and invalid JSON are all rejected or cleaned. **Pass.** |
 
 ## 3. Manual review
 
@@ -32,6 +33,16 @@ All 26 tests pass, including these security tests:
 - **Data stays local:** diagrams live in the browser's local storage and in JSON files the user saves. Nothing is uploaded.
 - **Opening files:** every field is type-checked, length-limited and whitelisted (ids, settings, categories, likelihood, severity, effectiveness, status, hosting, apps) before use.
 - **Exports:** SVG and PNG exports are built from escaped text. The PDF is printed by the browser.
+
+## 4. Decision tree page (`decision-tree.html`)
+
+Same design as `index.html`: one file, the same Content Security Policy (no network access), no third-party code, data kept in local storage and saved JSON files.
+
+| Rule | Findings | Triage |
+|---|---|---|
+| no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution. |
+| no-unsanitized/property (innerHTML) | 11 | Every value from a file or the user goes through `esc()` or `md()`; the rest is fixed markup. Confirmed by test_dtree_security. **No issue.** |
+| security/detect-object-injection | 25 | Lookups into the page's constant tables (rating scales, phases, node types). Ratings, ids and settings from opened files are checked with `own()` and an id pattern; panel and table edits only write to an allow-list of field names. **No issue.** |
 
 ### Residual notes (accepted)
 

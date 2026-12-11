@@ -1,8 +1,8 @@
-// Static security rules for the app's inline script (extracted to build/app.js by run-scan.sh).
+// Static security rules for the pages' inline scripts (extracted to build/*.js by run-scan.sh).
 import nounsan from "eslint-plugin-no-unsanitized";
 import security from "eslint-plugin-security";
 export default [{
-  files: ["build/app.js"],
+  files: ["build/*.js"],
   languageOptions: { ecmaVersion: 2023, sourceType: "script",
     globals: { window: "readonly", document: "readonly", localStorage: "readonly", CSS: "readonly" } },
   plugins: { "no-unsanitized": nounsan, security },

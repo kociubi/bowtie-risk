@@ -21,8 +21,19 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - Presentation export to paginated PDF (via the browser's print dialog)
 - Save/open JSON; export SVG and PNG; autosave in browser local storage
 
+## Decision trees (incident response)
+
+`decision-tree.html` is a companion page, opened from the **Decision trees** link in the toolbar, for deciding which response measures to take during an incident and in what order. Some measures are more drastic, slower or harder to undo than others, and the trees make that visible.
+
+- One tree per bowtie threat (prevention side) or consequence (mitigation side), built from triggers, decisions (questions with answers), actions and outcomes, with automatic left-to-right layout
+- **If not possible** fallbacks: a dashed branch to a more drastic or slower option that replaces a step only when it cannot be done
+- A shared action library: every action is rated once for disruption (1 to 5), time to implement, reversibility, evidence impact, adversary tip-off risk, approval level, effort, effectiveness and cost, and every tree that uses it shows the same ratings. Actions also record their framework reference and the bowtie barriers they support
+- Starter trees built from published guidance: ransomware (CISA #StopRansomware, CISA federal playbooks), business email compromise or account takeover, AMI head-end system outage (NIST SP 800-34) and loss of SCADA communications (NERC CIP-008-7)
+- Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log)
+- Save/open JSON (several trees per file), SVG and PNG export, autosave, undo/redo, light, dark and print themes
+
 ## Use
-Open `index.html` in Chrome, Edge or Firefox. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
+Open `index.html` in Chrome, Edge or Firefox. Open `decision-tree.html` (or click **Decision trees**) for the decision tree tool. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
 
 `examples/` has sample screenshots and a sample presentation PDF.
 

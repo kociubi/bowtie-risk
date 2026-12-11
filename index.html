@@ -249,6 +249,8 @@ header>*{flex-shrink:0}
 @media (max-width:1760px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+a.btn{text-decoration:none}
+.navlink{border:1px solid var(--line);color:var(--accent);font-weight:600}
 </style>
 </head>
 <body>
@@ -257,6 +259,8 @@ header>*{flex-shrink:0}
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
     <span class="brandname">Bowtie Studio</span>
   </div>
+  <a class="btn navlink" href="decision-tree.html" title="Open the incident decision tree tool"><span class="w-lg">Decision trees</span><span class="w-sm">Trees</span> ↗</a>
+  <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the diagram">Edit</button><button data-mode="view" title="Read-only: click a box to see its details">View</button><button data-mode="table" title="Enter and edit the diagram as a table">Table</button><button data-mode="present" title="Paginated presentation and PDF">Present</button></div>
   <div class="sep"></div>
   <button id="bNew" class="edit-only" title="New blank diagram">New</button>
