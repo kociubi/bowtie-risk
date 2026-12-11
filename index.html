@@ -216,6 +216,10 @@ body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.ta
 .btable th.g-barrier{background:#e8f7ef;color:#14683d}.btable th.g-ef{background:#fff6dc;color:#7a5300}.btable th.g-efb{background:#fbf6e6;color:#6b5a1f}
 .btable td.g-threat{background:#f7faff}.btable td.g-cons{background:#fff8f8}.btable td.g-ef{background:#fffbef}
 .btable th.gh{border-bottom:2px solid currentColor}
+#panel .tptabs{display:flex;gap:6px;margin:8px 0 10px}#panel .tptabs button{flex:1 1 0;justify-content:center;font-size:12.5px;font-weight:600;padding:5px 6px;border:1px solid}
+#panel .tp-desc{background:#e6f6f4;border-color:#8fd1c8;color:#0f766e}#panel .tp-desc.on{background:#0f766e;color:#fff;border-color:#0f766e}
+#panel .tp-apps{background:#fff1e6;border-color:#f6b98a;color:#c2410c}#panel .tp-apps.on{background:#ea580c;color:#fff;border-color:#ea580c}
+#panel .tp-all{background:#eef0fb;border-color:#b5bce6;color:#3a4396}#panel .tp-all.on{background:#3a4396;color:#fff;border-color:#3a4396}
 #panel .tpname{font-weight:600;font-size:14px;margin:4px 0 6px}
 .btable td.tsel{box-shadow:inset 0 0 0 2px var(--accent)}.btable td[data-row]{cursor:pointer}.btable td[data-row] textarea,.btable td[data-row] input{cursor:text}
 .btable td.tblank{background:#fafbfc}
@@ -2621,12 +2625,12 @@ function renderPanel(){
   const sideWord = f.side === 'L' ? 'Preventive' : 'Mitigating';
   let h = `<h2><span class="dot" style="background:${info.color}"></span>${k === 'barrier' ? sideWord + ' barrier' : info.title}</h2>`;
   if (f.parent) h += `<div class="crumbs">on “${esc(ellipsize(f.parent.label || 'Untitled', 240, 12, 400))}”</div>`;
+  if (mode === 'table') h += `<div class="tptabs">${[['desc', 'Description', 'tp-desc'], ['apps', 'Applications', 'tp-apps'], ['', 'All fields', 'tp-all']].map(([v, l, c]) => `<button class="${c}${tblFocus === v ? ' on' : ''}" data-tsec="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'table' && tblFocus) {
     h += `<div class="tpname">${esc(it.label || 'Untitled')}</div>`;
     if (tblFocus === 'apps') h += appPicker(it);
     else h += `<label class="f">Description (Markdown)</label><textarea data-target="${it.id}" data-bind="desc" rows="12" class="mdedit">${esc(it.desc || '')}</textarea>
       <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><label class="f">Preview</label><div class="mdprev md" id="mdprev">${md(it.desc)}</div>`;
-    h += `<div class="actions"><button data-tfull="1" title="Show every field for this item">Show all fields</button>${tblFocus !== 'apps' ? `<button data-tsec="apps">Applications</button>` : `<button data-tsec="desc">Description</button>`}</div>`;
     p.innerHTML = h; return;
   }
   h += fText(k === 'top' ? 'Top event (the moment control is lost)' : 'Label', it.id, 'label', it.label, true);
@@ -3384,7 +3388,7 @@ const HELP = {
 <h4>Tips</h4>
 <ul><li>Columns follow the <b>Show</b> settings in the panel. Turn on reference codes, framework references or description summaries to see those columns; turn off barrier type or owner to hide them.</li>
 <li>Untick <b>Escalation factors</b> for a narrower table when you only need threats and barriers.</li>
-<li>Click a cell to open just what you need in the side panel: the apps cell opens the application picker, any other cell opens the description. <b>Show all fields</b> brings up the full editor.</li>
+<li>Click a cell to open just what you need in the side panel: the apps cell opens the application picker, any other cell opens the description. Buttons at the top of the panel switch between <b>Description</b>, <b>Applications</b> and <b>All fields</b>.</li>
 <li>Press <kbd>Enter</kbd> to finish editing a name; <kbd>Tab</kbd> moves to the next cell.</li></ul>`},
   present:{title:'Present mode', body:`
 <h4>Presentation pages</h4>
@@ -3515,7 +3519,7 @@ panel.addEventListener('change', e => {
   if (e.target.dataset.target === 'settings' || e.target.dataset.target === 'diagram') { const a = document.activeElement; if (a && a.type !== 'text') renderPanel(); }
 });
 panel.addEventListener('click', e => {
-  const tf = e.target.closest('[data-tfull],[data-tsec]'); if (tf) { tblFocus = tf.dataset.tsec || ''; renderPanel(); return; }
+  const tf = e.target.closest('[data-tsec]'); if (tf) { tblFocus = tf.dataset.tsec || ''; renderPanel(); return; }
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
