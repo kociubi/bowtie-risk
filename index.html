@@ -2245,7 +2245,7 @@ function renderPanel(){
   if (f.parent) h += `<div class="crumbs">on “${esc(ellipsize(f.parent.label || 'Untitled', 240, 12, 400))}”</div>`;
   h += fText(k === 'top' ? 'Top event (the moment control is lost)' : 'Label', it.id, 'label', it.label, true);
   h += `<label class="f">Description (Markdown)</label><textarea data-target="${it.id}" data-bind="desc" rows="9" class="mdedit">${esc(it.desc || '')}</textarea>
-    <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><div class="mdprev md" id="mdprev">${md(it.desc)}</div>`;
+    <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><label class="f">Preview</label><div class="mdprev md" id="mdprev">${md(it.desc)}</div>`;
   if (k === 'barrier' || k === 'efb') {
     h += `<label class="f">Effectiveness</label><div class="chips">` +
       Object.entries(EFF).map(([v, e]) => `<span class="chip${it.eff === v ? ' on' : ''}" data-eff="${v}"><i style="background:${e.color}"></i>${e.label}</span>`).join('') + `</div>`;
