@@ -13,7 +13,7 @@ async def main():
         n = await pg.evaluate("""() => { for (const t of __dtree.TEMPLATES.slice(1)) __dtree.addTemplate(D, t); render(); renderPanel();
             const keys = D.actions.map(a => a.key); return [D.trees.length, D.actions.length, new Set(keys).size === keys.length,
             D.trees.every(t => { let ok = true; walkNodes(t.node, n => { if (n.type === 'action' && !actionById(n.actionId)) ok = false; }); return ok; })]; }""")
-        print('templates', n); assert n[0] == 4 and n[2] and n[3], n
+        print('templates', n); assert n[0] == await pg.evaluate("__dtree.TEMPLATES.length") and n[2] and n[3], n
         for i in range(4):
             await pg.evaluate(f"() => {{ D.cur = D.trees[{i}].id; render(); fit(); }}"); await pg.wait_for_timeout(150)
             await pg.screenshot(path=out(f'dtree_tpl{i}.png'))

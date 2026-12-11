@@ -15,6 +15,10 @@ async def main():
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(300)
         print('tampered storage boot', await pg.evaluate("() => [window.__hits, mode]"))
         base = await pg.evaluate("""() => { const d = {title:'t', settings:defaultSettings(), actions:[], trees:[], cur:''}; for (const t of __dtree.TEMPLATES) __dtree.addTemplate(d, t); return JSON.parse(JSON.stringify(d)); }""")
+        # a linked bowtie snapshot and barrier links, poisoned like everything else
+        base['btLink'] = {'title':'bt', 'threats':[{'id':'t1', 'key':'phishing', 'label':'Phish', 'barriers':[{'id':'b1', 'key':'edr', 'label':'EDR', 'escalations':[{'barriers':[{'id':'b2', 'label':'esc'}]}]}]}],
+                          'consequences':[{'id':'c1', 'key':'systems_encrypted', 'label':'C', 'barriers':[{'id':'b3', 'label':'B3'}]}]}
+        base['actions'][1]['links'].append({'id':'b3', 'label':'B3', 'key':'not a key'})
         cnt = [0]
         def poison(o, path):
             if isinstance(o, dict):
@@ -41,7 +45,11 @@ async def main():
             try: await pg.evaluate(s)
             except Exception as e: print('step err', s[:50], str(e)[:80])
             await pg.wait_for_timeout(60)
-        await pg.evaluate("() => __dtree.setMode('edit')")
+        # hostile hash links from Bowtie Studio
+        for h in ['#barrier=%3Cimg%20src%3Dx%20onerror%3D__pwn(%22h1%22)%3E', '#root=%22%3E%3Csvg%20onload%3D__pwn(%22h2%22)%3E', '#tree=__proto__&barrier=constructor']:
+            await pg.evaluate("(h) => { location.hash = h; }", h); await pg.wait_for_timeout(150)
+        print('links kept', await pg.evaluate("() => [!!D.btLink, D.btLink.threats[0].barriers.length, D.actions.every(a => a.links.every(l => !l.key || /^[a-z][a-z0-9_]*$/.test(l.key)))]"))
+        await pg.evaluate("() => { location.hash = ''; __dtree.setMode('edit'); }")
         for sel in ['#bTemplates', '#bHelp']:
             await pg.click(sel); await pg.wait_for_timeout(150); await pg.keyboard.press('Escape')
         svg = await pg.evaluate("() => exportSVGString()")

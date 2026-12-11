@@ -251,6 +251,7 @@ header>*{flex-shrink:0}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
 /* ============================== decision trees ============================== */
 a.btn{text-decoration:none}
+.chip.lk{cursor:default;gap:4px}.chip.lk b{cursor:pointer;margin-left:4px;color:var(--muted)}.chip.lk b:hover{color:#c4262e}.chip.lk-in{border-color:#2fb170}.chip.lk-lib{border-color:#e0a100}.chip.lk-none{border-color:#c4262e;text-decoration:line-through}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
 .seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
@@ -316,6 +317,7 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
   <button id="bHelp" class="helpbtn" title="Help for this mode (?)">?<span class="w-md"> Help</span></button>
   <button id="bPanel" title="Show or hide the side panel (\)">Panel ⟩</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="btFile" accept=".json,application/json" hidden>
 </header>
 <main id="main">
   <svg id="stage" xmlns="http://www.w3.org/2000/svg"><g id="vp"></g></svg>
@@ -385,9 +387,74 @@ const uid = () => 'n' + Date.now().toString(36) + (uidN++).toString(36) + Math.r
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const defaultSettings = () => ({theme:'light', showBadges:true, showDesc:false, legend:true});
 const mkNode = (type, label = '', via = 'then') => ({id:uid(), type, label, desc:'', via, answer:'', actionId:'', timebox:'', children:[]});
-const mkAction = (name = 'New action') => ({id:uid(), key:'', name, desc:'', phase:'contain', cat:'', disruption:'', time:'', reversible:'', evidence:'', tipoff:'', effort:'', approval:'', effect:'', cost:'', owner:'', ref:'', barriers:''});
+const mkAction = (name = 'New action') => ({id:uid(), key:'', name, desc:'', phase:'contain', cat:'', disruption:'', time:'', reversible:'', evidence:'', tipoff:'', effort:'', approval:'', effect:'', cost:'', owner:'', ref:'', barriers:'', links:[]});
 function blankTree(name = 'New decision tree'){
-  return {id:uid(), name, side:'mitigation', domain:'cyber', root:'', bowtie:'', mtd:'', rto:'', owner:'', desc:'', node:mkNode('trigger', 'What happened?')};
+  return {id:uid(), name, side:'mitigation', domain:'cyber', root:'', rootKey:'', rootId:'', bowtie:'', mtd:'', rto:'', owner:'', desc:'', node:mkNode('trigger', 'What happened?')};
+}
+/* Links to Bowtie Studio. A link names a bowtie item by its stable library key, its id in a linked bowtie file,
+   or its label. Everything that comes from a bowtie file or from storage is untrusted and checked here. */
+const KEY_RE = /^[a-z][a-z0-9_]{0,59}$/;
+const okKey = v => typeof v === 'string' && KEY_RE.test(v) ? v : '';
+const okId = v => typeof v === 'string' && ID_RE.test(v) ? v : '';
+function normLink(l){
+  if (!l || typeof l !== 'object') return null;
+  const o = {key:okKey(l.key), id:okId(l.id), label:str(l.label, 300)};
+  return o.key || o.id || o.label ? o : null;
+}
+const lc = v => String(v || '').trim().toLowerCase();
+function sameItem(a, b){
+  if (!a || !b) return false;
+  if (a.id && b.id && a.id === b.id) return true;
+  if (a.key && b.key) return a.key === b.key;
+  return !!a.label && lc(a.label) === lc(b.label);
+}
+function normLinks(v){
+  const out = [];
+  if (Array.isArray(v)) for (const l of v.slice(0, 30)) { const o = normLink(l); if (o && !out.some(x => sameItem(x, o))) out.push(o); }
+  return out;
+}
+const linkRef = l => l.key || l.id || 'label:' + lc(l.label);
+const linkHas = (l, r) => !!r && (l.key === r || l.id === r || linkRef(l) === r);
+const linkLabel = l => l.label || (l.key && own(BT.barriers, l.key) ? BT.barriers[l.key] : '') || l.key || l.id || '';
+function btFindBarrier(r){
+  if (!D.btLink) return null;
+  for (const row of [...D.btLink.threats, ...D.btLink.consequences]) for (const b of row.barriers) if (linkHas(b, r)) return b;
+  return null;
+}
+// in: found in the linked bowtie · lib: a Bowtie Studio library barrier · none: not found
+function linkStatus(l){
+  if (D.btLink && [...D.btLink.threats, ...D.btLink.consequences].some(row => row.barriers.some(b => sameItem(b, l)))) return 'in';
+  if (l.key && own(BT.barriers, l.key)) return D.btLink ? 'lib' : 'in';
+  return 'none';
+}
+const rootOf = t => ({key:t.rootKey, id:t.rootId, label:t.root});
+function rootRows(t){ return D.btLink ? (t.side === 'prevention' ? D.btLink.threats : D.btLink.consequences) : []; }
+// Barrier choices for an action: the linked bowtie's barriers (the tree's own threat or consequence first), then the library.
+function barrierChoices(t){
+  const out = [];
+  if (D.btLink) {
+    const rows = [...D.btLink.threats, ...D.btLink.consequences];
+    const r0 = rows.find(r => sameItem(r, rootOf(t)));
+    for (const r of r0 ? [r0, ...rows.filter(x => x !== r0)] : rows) for (const b of r.barriers) if (!out.some(x => sameItem(x.l, b))) out.push({l:b, group:r.label});
+  }
+  for (const [k, v] of Object.entries(BT.barriers)) if (!out.some(x => sameItem(x.l, {key:k, label:v}))) out.push({l:{key:k, id:'', label:v}, group:'Bowtie Studio library'});
+  return out;
+}
+// A trimmed copy of a bowtie: its threats and consequences, each with its barriers (escalation barriers included).
+function bowtieSnapshot(raw){
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = r => {
+    const o = normLink(r); if (!o) return null;
+    o.barriers = [];
+    const add = b => { const x = normLink(b); if (x && o.barriers.length < 200 && !o.barriers.some(y => sameItem(y, x))) o.barriers.push(x); };
+    for (const b of (Array.isArray(r.barriers) ? r.barriers.slice(0, 100) : [])) {
+      add(b);
+      if (b && Array.isArray(b.escalations)) for (const e of b.escalations.slice(0, 20)) if (e && Array.isArray(e.barriers)) e.barriers.slice(0, 50).forEach(add);
+    }
+    return o;
+  };
+  const rows = v => (Array.isArray(v) ? v.slice(0, 200) : []).map(row).filter(Boolean);
+  return {title:str(raw.title, 200) || str(raw.topEvent && raw.topEvent.label, 200) || 'Bowtie', threats:rows(raw.threats), consequences:rows(raw.consequences)};
 }
 function blankFile(){ const t = blankTree(); return {title:'Incident decision trees', settings:defaultSettings(), actions:[], trees:[t], cur:t.id}; }
 
@@ -416,7 +483,7 @@ function normalize(d){
     let id = str(a.id, 40); if (!ID_RE.test(id) || aids.has(id)) id = uid(); aids.add(id);
     actions.push({id, key:str(a.key, 60), name:str(a.name, 300) || 'Untitled action', desc:str(a.desc), phase:own(PHASE, a.phase) ? a.phase : 'contain', cat:pick(CATS, a.cat),
       disruption:pick(DISR, str(a.disruption)), time:pick(TIME, a.time), reversible:pick(REV, a.reversible), evidence:pick(EVID, a.evidence), tipoff:pick(TIP, a.tipoff),
-      effort:pick(EFFORT, a.effort), approval:pick(APPR, a.approval), effect:pick(EFFECT, a.effect), cost:pick(COST, a.cost), owner:str(a.owner, 120), ref:str(a.ref, 300), barriers:str(a.barriers, 600)});
+      effort:pick(EFFORT, a.effort), approval:pick(APPR, a.approval), effect:pick(EFFECT, a.effect), cost:pick(COST, a.cost), owner:str(a.owner, 120), ref:str(a.ref, 300), barriers:str(a.barriers, 600), links:normLinks(a.links)});
   }
   const trees = [], tids = new Set(), nids = new Set();
   for (const t of (Array.isArray(d.trees) ? d.trees.slice(0, 100) : [])) {
@@ -426,11 +493,11 @@ function normalize(d){
     if (!node) node = mkNode('trigger', 'What happened?');
     node.type = 'trigger'; node.via = 'then';
     trees.push({id, name:str(t.name, 200) || 'Untitled tree', side:t.side === 'prevention' ? 'prevention' : 'mitigation', domain:t.domain === 'outage' ? 'outage' : 'cyber',
-      root:str(t.root, 300), bowtie:str(t.bowtie, 300), mtd:str(t.mtd, 60), rto:str(t.rto, 60), owner:str(t.owner, 120), desc:str(t.desc), node});
+      root:str(t.root, 300), rootKey:okKey(t.rootKey), rootId:okId(t.rootId), bowtie:str(t.bowtie, 300), mtd:str(t.mtd, 60), rto:str(t.rto, 60), owner:str(t.owner, 120), desc:str(t.desc), node});
   }
   if (!trees.length) trees.push(blankTree());
   const cur = trees.some(t => t.id === d.cur) ? d.cur : trees[0].id;
-  return {title:str(d.title, 200) || 'Incident decision trees', settings, actions, trees, cur};
+  return {title:str(d.title, 200) || 'Incident decision trees', settings, actions, trees, cur, btLink:d.btLink ? bowtieSnapshot(d.btLink) : null};
 }
 
 const tree = () => D.trees.find(t => t.id === D.cur) || D.trees[0];
@@ -459,7 +526,14 @@ const SRC = {
   fed: '[CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)',
   nist: '[NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final)',
   cp: '[NIST SP 800-34 Rev. 1, Contingency Planning Guide](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf)',
-  cip: '[NERC CIP-008-7](https://nerc.com/pa/Stand/Reliability%20Standards/CIP-008-7.pdf)'
+  cip: '[NERC CIP-008-7](https://nerc.com/pa/Stand/Reliability%20Standards/CIP-008-7.pdf)',
+  ddos: '[CISA, FBI and MS-ISAC: Understanding and Responding to DDoS Attacks](https://www.cisa.gov/resources-tools/resources/understanding-and-responding-distributed-denial-service-attacks)',
+  ftc: '[FTC Data Breach Response: A Guide for Business](https://www.ftc.gov/business-guidance/resources/data-breach-response-guide-business)',
+  supply: '[CISA and NIST: Defending Against Software Supply Chain Attacks](https://www.cisa.gov/resources-tools/resources/defending-against-software-supply-chain-attacks)',
+  insider: '[CISA Insider Threat Mitigation Guide](https://www.cisa.gov/resources-tools/resources/insider-threat-mitigation-guide)',
+  aws: '[AWS GuardDuty: remediating a potentially compromised S3 bucket](https://docs.aws.amazon.com/guardduty/latest/ug/compromised-s3.html)',
+  ot: '[CISA, FBI, EPA and DOE: Primary Mitigations to Reduce Cyber Threats to OT](https://www.cisa.gov/resources-tools/resources/primary-mitigations-reduce-cyber-threats-operational-technology)',
+  eop: '[NERC EOP-004-4 Event Reporting](https://www.nerc.com/pa/Stand/Reliability%20Standards/EOP-004-4.pdf)'
 };
 const LIB = {
   brief:      ['Brief leadership and open an incident bridge', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.MA-01 · RS.CO', 'Start incident management: name an incident lead, open an out-of-band bridge (phone, not the possibly compromised email or chat) and brief leadership.\n\nSource: ' + SRC.r],
@@ -495,11 +569,89 @@ const LIB = {
   manual_ops: ['Staff substations and operate manually', 'recover', 'physical', '3', 'h4', 'effort', 'none', 'low', 'L', 'manager', 'partial', 'RC.RP-02', 'Dispatch field crews to critical substations and operate by phone instruction until telemetry returns.'],
   backup_cc:  ['Transfer operations to the backup control center', 'recover', 'physical', '4', 'h4', 'effort', 'none', 'low', 'L', 'exec', 'full', 'EOP-008 · RC.RP-02', 'Move control room operations to the backup control center following the EOP-008 plan.'],
   isolate_ot: ['Isolate the OT network from corporate IT', 'contain', 'network', '4', 'm15', 'effort', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01 · CIP-005', 'Open the IT/OT boundary (firewall deny-all or physical disconnect) so a threat in corporate IT cannot reach control systems, and the reverse.'],
-  cip_report: ['Notify E-ISAC and CISA within 1 hour (CIP-008)', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'CIP-008-7 R4', 'For a Reportable Cyber Security Incident, initial notice to E-ISAC and CISA is due within one hour of determining it is reportable. Updates follow within 7 calendar days of new information.\n\nSource: ' + SRC.cip]
+  cip_report: ['Notify E-ISAC and CISA within 1 hour (CIP-008)', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'CIP-008-7 R4', 'For a Reportable Cyber Security Incident, initial notice to E-ISAC and CISA is due within one hour of determining it is reportable. Updates follow within 7 calendar days of new information.\n\nSource: ' + SRC.cip],
+  // --- DDoS (CISA, FBI and MS-ISAC joint DDoS guide)
+  confirm_ddos: ['Confirm it is an attack, not an outage or a traffic spike', 'investigate', 'network', '1', 'm15', 'instant', 'none', 'low', 'S', 'responder', 'full', 'RS.AN · DE.AE', 'Use network monitoring and traffic analysis to confirm the attack. Record timestamps, source IPs, packet captures and logs as evidence.\n\nSource: ' + SRC.ddos],
+  isp_notify:   ['Contact the ISP or DDoS mitigation provider', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'partial', 'RS.CO', 'Ask the internet or hosting provider to filter or reroute the traffic. Give them the attacking IP addresses.\n\nSource: ' + SRC.ddos],
+  ddos_scrub:   ['Turn on the DDoS scrubbing service', 'contain', 'network', '2', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.MI-01', 'Route traffic through the provider\'s scrubbing service. Expect brief rerouting and some added latency.\n\nSource: ' + SRC.ddos],
+  rate_limit:   ['Rate-limit and filter the attacking traffic', 'contain', 'network', '2', 'm15', 'instant', 'none', 'low', 'S', 'responder', 'partial', 'RS.MI-01', 'Apply rate limits and access control lists to suspicious IPs and commonly abused protocols or ports. Some legitimate users may be blocked.\n\nSource: ' + SRC.ddos],
+  cdn_scale:    ['Absorb load with a CDN and extra capacity', 'recover', 'application', '1', 'h1', 'instant', 'none', 'low', 'M', 'manager', 'partial', 'PR.IR-04', 'Put the service behind a content delivery network and scale up bandwidth and servers where you can.\n\nSource: ' + SRC.ddos],
+  status_page:  ['Post status updates for customers and partners', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.CO-03', 'Tell employees, customers, partners and vendors what is affected and when to expect updates.\n\nSource: ' + SRC.ddos],
+  // --- data breach (FTC Data Breach Response guide)
+  forensics:    ['Bring in forensics and preserve evidence', 'investigate', 'data', '1', 'h4', 'instant', 'none', 'low', 'M', 'lead', 'full', 'RS.AN-03', 'Assemble the response team, including independent forensic investigators, to find the source and scope. Interview the people who found the breach and do not destroy evidence.\n\nSource: ' + SRC.ftc],
+  take_offline: ['Take affected systems offline but leave them powered on', 'contain', 'endpoint', '3', 'h1', 'effort', 'none', 'high', 'M', 'manager', 'full', 'RS.MI-01', 'Take affected equipment offline right away, but do not turn machines off until the forensic experts arrive.\n\nSource: ' + SRC.ftc],
+  remove_posted:['Remove exposed data from websites and search results', 'contain', 'data', '1', 'h4', 'effort', 'some', 'low', 'S', 'lead', 'partial', 'RS.MI-01', 'Take down personal information posted on your website by mistake and ask search engines and other sites to remove cached copies.\n\nSource: ' + SRC.ftc],
+  legal_review: ['Work out notification duties with legal counsel', 'notify', 'communications', '1', 'd1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'RS.CO-02 · GV.OC-03', 'Check state breach notification laws and sector rules (for example HIPAA or the Health Breach Notification Rule) and agree the timing with law enforcement.\n\nSource: ' + SRC.ftc],
+  notify_people:['Notify affected people and offer credit monitoring', 'notify', 'communications', '1', 'd1p', 'no', 'none', 'low', 'M', 'exec_reg', 'full', 'RS.CO-03 · RC.CO-04', 'Notify individuals as the law requires. If Social Security or financial data was exposed, contact the credit bureaus and offer free credit monitoring for at least a year.\n\nSource: ' + SRC.ftc],
+  vendor_verify:['Check service providers\' access and verify their fixes', 'eradicate', 'application', '1', 'd1', 'instant', 'none', 'low', 'M', 'lead', 'partial', 'GV.SC · RS.MI-02', 'Review what access service providers have. If a provider says it fixed the weakness, verify that it really did.\n\nSource: ' + SRC.ftc],
+  // --- privileged or cloud account takeover
+  rotate_secrets:['Rotate keys and secrets the account could reach', 'eradicate', 'identity', '3', 'h4', 'no', 'none', 'high', 'M', 'manager', 'full', 'RS.MI-02 · PR.AA', 'Rotate API keys, service principal secrets, certificates and stored passwords the account could read. Expect short outages where secrets are hard-coded.\n\nSource: ' + SRC.fed],
+  review_admin: ['Find and remove attacker persistence (new users, roles, keys, app consents)', 'eradicate', 'identity', '1', 'h4', 'effort', 'some', 'med', 'M', 'lead', 'partial', 'RS.AN-03 · RS.MI-02', 'Review the audit log for everything the account did: new accounts, role grants, access keys, federation changes and application consents. Export before deleting.\n\nSource: ' + SRC.fed],
+  lockdown:     ['Strip admin roles from everyone except break-glass accounts', 'contain', 'identity', '4', 'h1', 'effort', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01 · PR.AA-05', 'If you cannot tell which admin accounts are compromised, remove standing admin rights and work only from verified break-glass accounts until the scope is known.'],
+  // --- supply chain (CISA and NIST, Defending Against Software Supply Chain Attacks)
+  vendor_advisory:['Get the vendor advisory and indicators of compromise', 'investigate', 'application', '1', 'h1', 'instant', 'none', 'low', 'S', 'responder', 'full', 'GV.SC · RS.AN', 'Confirm with the vendor which versions are affected and get its mitigations and indicators. Register licenses in advance so advisories reach you.\n\nSource: ' + SRC.supply],
+  isolate_sw:   ['Isolate or uninstall the compromised software', 'contain', 'endpoint', '3', 'h1', 'effort', 'some', 'high', 'M', 'manager', 'full', 'RS.MI-01', 'Remove or isolate the affected software and limit its connections to an approved list. Image a sample host first.\n\nSource: ' + SRC.supply],
+  block_vendor: ['Block the vendor\'s update and remote-access channels', 'contain', 'network', '2', 'm15', 'instant', 'none', 'med', 'S', 'lead', 'partial', 'RS.MI-01', 'Stop further updates and vendor remote access until the vendor confirms a clean release.\n\nSource: ' + SRC.supply],
+  hunt:         ['Hunt for follow-on activity with the published indicators', 'investigate', 'endpoint', '1', 'd1', 'instant', 'none', 'low', 'M', 'responder', 'partial', 'RS.AN · DE.CM', 'Search logs and endpoints for the vendor\'s indicators and for unusual activity from the affected software\'s accounts.'],
+  alt_supplier: ['Fail over to an alternative product or supplier', 'recover', 'application', '3', 'd1', 'effort', 'none', 'low', 'L', 'exec', 'partial', 'GV.SC · RC.RP-02', 'Use the pre-identified alternative supplier or a manual workaround for critical functions, as exercised in your failover plan.\n\nSource: ' + SRC.supply],
+  // --- insider (CISA Insider Threat Mitigation Guide)
+  insider_team: ['Convene the insider threat team (HR, legal, security, manager)', 'notify', 'communications', '1', 'h4', 'instant', 'none', 'low', 'S', 'exec', 'full', 'GV.RR · RS.MA', 'A multidisciplinary threat management team decides how to handle the case, so that HR, legal and security act together.\n\nSource: ' + SRC.insider],
+  monitor_user: ['Quietly increase monitoring of the person\'s accounts', 'investigate', 'identity', '1', 'h1', 'instant', 'none', 'low', 'S', 'lead', 'partial', 'DE.CM-03', 'Collect evidence without alerting the person. Legal and HR should agree the scope of monitoring first.'],
+  block_exfil:  ['Block uploads to personal cloud storage and USB for the person', 'contain', 'data', '2', 'm15', 'instant', 'none', 'high', 'S', 'lead', 'partial', 'PR.DS · RS.MI-01', 'Tighten data loss prevention for the person\'s accounts and devices. This may alert them that they are being watched.'],
+  suspend_access:['Suspend the person\'s access at an agreed time', 'contain', 'identity', '2', 'm15', 'instant', 'none', 'high', 'S', 'exec', 'full', 'PR.AA · RS.MI-01', 'Disable accounts, badges and remote access together, timed with HR and legal (for example during a meeting).'],
+  recover_data: ['Recover devices and data and send a legal demand', 'recover', 'data', '1', 'd1p', 'instant', 'none', 'low', 'M', 'exec_reg', 'partial', 'RS.MI-02 · RC.RP', 'Collect company devices, ask for the return or deletion of copied data, and have counsel send a preservation or demand letter.'],
+  // --- cloud exposure (AWS GuardDuty guidance)
+  block_public: ['Block public access to the bucket or share', 'contain', 'data', '2', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'PR.DS · RS.MI-01', 'Turn on block public access settings and tighten the bucket policy. Anything that relied on the public link will break.\n\nSource: ' + SRC.aws],
+  access_review:['Find out who accessed the data from access logs', 'investigate', 'data', '1', 'h4', 'instant', 'none', 'low', 'S', 'responder', 'full', 'RS.AN-03', 'Identify the API calls and principals involved. Anonymous access means the data was public and was read.\n\nSource: ' + SRC.aws],
+  classify:     ['Check whether the exposed data is sensitive', 'investigate', 'data', '1', 'h4', 'instant', 'none', 'low', 'S', 'responder', 'full', 'ID.AM-07', 'Scan the exposed objects for personal, financial or credential data (for example with Amazon Macie) to decide whether notification is needed.\n\nSource: ' + SRC.aws],
+  // --- OT / ICS (CISA, FBI, EPA and DOE primary mitigations for OT)
+  ot_manual:    ['Switch the process to manual operation or a safe state', 'recover', 'physical', '3', 'h1', 'effort', 'none', 'low', 'L', 'manager', 'full', 'RC.RP-02 · PR.IR', 'Run the process manually using practiced procedures so operations continue safely while control systems are investigated.\n\nSource: ' + SRC.ot],
+  remote_ot:    ['Cut OT remote access and internet exposure', 'contain', 'network', '3', 'm15', 'effort', 'none', 'high', 'M', 'manager', 'full', 'RS.MI-01 · CIP-005', 'Disable vendor and remote access paths into OT and remove any public internet exposure.\n\nSource: ' + SRC.ot],
+  ot_passwords: ['Change default and shared passwords on OT devices', 'eradicate', 'identity', '2', 'd1', 'no', 'none', 'med', 'M', 'manager', 'full', 'PR.AA', 'Replace default and shared passwords, starting with devices that can control the process.\n\nSource: ' + SRC.ot],
+  ot_restore:   ['Restore controllers and HMIs from known-good backups', 'recover', 'application', '2', 'd1', 'effort', 'destroys', 'low', 'L', 'manager', 'full', 'RC.RP-02', 'Reload logic and configurations from verified backups, then test before returning to automatic control. Capture the suspect configuration first.\n\nSource: ' + SRC.ot],
+  // --- AMI remote disconnect and firmware (common utility practice)
+  cmd_audit:    ['Review the head-end command audit trail', 'investigate', 'application', '1', 'h1', 'instant', 'none', 'low', 'S', 'responder', 'full', 'RS.AN-03', 'Find who or what issued the disconnect commands, from where, and how many meters were affected.'],
+  suspend_cmd_user:['Suspend the account or integration that sent the commands', 'contain', 'identity', '2', 'm15', 'instant', 'none', 'high', 'S', 'lead', 'full', 'RS.MI-01', 'Disable the user, service account or CIS integration that issued the commands until it is understood.'],
+  grid_coord:   ['Coordinate the reconnect plan with the grid control room', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.CO', 'Agree reconnect batch sizes with grid operations to avoid a sudden load change on feeders.'],
+  bulk_reconnect:['Reconnect affected customers in batches', 'recover', 'application', '2', 'h4', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-02', 'Send reconnect commands in agreed batches and confirm each meter reports closed.'],
+  medical_first:['Visit medical-need and vulnerable customers first', 'recover', 'physical', '1', 'h4', 'instant', 'none', 'low', 'M', 'lead', 'full', 'RC.RP-02', 'Check the medical-need and life-support list and send field staff or call those customers first.'],
+  fw_halt:      ['Halt the firmware rollout', 'contain', 'application', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.MI-01 · PR.PS-02', 'Stop scheduled firmware jobs so no more meters receive the faulty image.'],
+  fw_rollback:  ['Roll meters back to the previous firmware image', 'recover', 'application', '2', 'd1', 'effort', 'none', 'low', 'M', 'manager', 'partial', 'RC.RP-02', 'Push the last known-good image to the meters that still communicate, in small batches.'],
+  field_exchange:['Send field crews to exchange unreachable meters', 'recover', 'physical', '2', 'd1p', 'effort', 'none', 'low', 'L', 'manager', 'full', 'RC.RP-02', 'Plan a meter exchange campaign for meters that no longer communicate, prioritizing critical and medical-need accounts.'],
+  // --- substation physical intrusion (NERC EOP-004-4)
+  security_dispatch:['Call law enforcement and dispatch security', 'notify', 'physical', '1', 'm15', 'instant', 'none', 'low', 'S', 'responder', 'full', 'RS.MA', 'Call law enforcement and send security staff. Do not send crews in alone until the site is safe.'],
+  scene:        ['Preserve the scene for investigators', 'investigate', 'physical', '1', 'h1', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.AN-03', 'Keep the area secured and record camera footage, alarms and access logs before repairs start.'],
+  deenergize:   ['Isolate or de-energize damaged equipment', 'contain', 'physical', '4', 'm15', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RS.MI-01', 'Open breakers to isolate damaged equipment (for example a leaking transformer) and make the site safe.'],
+  load_transfer:['Transfer load to neighboring substations', 'recover', 'physical', '2', 'h1', 'instant', 'none', 'low', 'M', 'manager', 'partial', 'RC.RP-02', 'Switch feeders to adjacent substations to restore customers while the damaged site is out of service.'],
+  eop_report:   ['Report to NERC and others within 24 hours (EOP-004-4)', 'notify', 'communications', '1', 'd1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'EOP-004-4 R2', 'Damage or physical threats to a facility are reportable to the ERO within 24 hours of recognition (or by the end of the next business day). Submit DOE OE-417 too if it is required.\n\nSource: ' + SRC.eop],
+  spare_eq:     ['Deploy spare equipment or a mobile substation', 'recover', 'physical', '2', 'd1p', 'effort', 'none', 'low', 'L', 'exec', 'full', 'RC.RP-02', 'Bring in spare transformers or a mobile substation to restore full capacity.']
+};
+// Bowtie Studio library keys and labels (from index.html), so trees and actions can link to bowtie items
+// even before a bowtie file is linked. A key stays the same every time a bowtie template is loaded.
+const BT = {"barriers":{"email_filter":"Email security gateway (sandbox, URL rewrite)","macro_block":"Block macros in files from the internet","awareness":"Security awareness & phishing simulation","web_filter":"DNS / web filtering","edr":"Endpoint detection & response (EDR)","mfa":"Multi-factor authentication","mfa_phish":"Phishing-resistant MFA (FIDO2 / passkeys)","password_policy":"Breached-password screening & passphrases","lockout":"Login rate limiting & lockout","cond_access":"Conditional access (device & location)","asset_inventory":"Hardware & software asset inventory","vuln_mgmt":"Vulnerability scanning & prioritization (KEV)","patch":"Timely patching of critical vulnerabilities","waf":"Web application firewall","asm":"External attack surface monitoring","segmentation":"Network segmentation","least_priv":"Least privilege / no local admin","remote_access":"Zero-trust remote access (no exposed RDP)","browser_hardening":"Browser hardening & isolation","usb_control":"Removable media control","vendor_risk":"Third-party security assessment","sbom":"SBOM & dependency scanning","code_signing":"Signed updates & integrity verification","vendor_access":"Just-in-time, monitored vendor access","pam":"Privileged access management (PAM)","screening":"Pre-employment screening","jml":"Joiner-mover-leaver access reviews","dlp":"Data loss prevention (DLP)","ueba":"User behavior analytics","classification":"Data classification & labeling","email_warning":"External-recipient & mis-send warnings","baseline":"Secure configuration baselines (CIS Benchmarks)","cspm":"Cloud security posture management (CSPM)","iac_review":"Infrastructure-as-code scanning & peer review","change_mgmt":"Change management & approval","disk_encryption":"Full-disk encryption","mdm":"Mobile device management & remote wipe","helpdesk_verify":"Help-desk identity verification procedure","payment_callback":"Call-back verification for bank-detail changes","dual_approval":"Dual approval for payments","dmarc":"SPF / DKIM / DMARC enforcement","api_gateway":"API gateway with authN/Z & schema validation","sdlc":"Secure SDLC & code review","pentest":"Penetration testing","rate_limit":"Rate limiting & bot management","ddos_protection":"DDoS scrubbing service","cdn":"CDN / edge caching","capacity":"Capacity planning & autoscaling","secrets_scan":"Secret scanning in repos & CI","vault":"Secrets vault (no hard-coded credentials)","key_rotation":"Short-lived credentials & key rotation","asr":"Attack surface reduction rules","app_allowlist":"Application allow-listing","badge_access":"Badge access control","visitor_mgmt":"Visitor sign-in & escort","nac":"Network access control (802.1X)","token_binding":"Short session lifetime & token protection","u_dual_carrier":"Dual-SIM / multi-carrier modems","u_private_lte":"Private LTE or fiber failover path","u_carrier_sla":"Carrier SLA with outage notifications","u_carrier_priority":"Carrier priority & backup-power commitments","u_backhaul_monitor":"Backhaul link monitoring & alerting","u_sim_mgmt":"SIM / connectivity management platform","u_sunset_plan":"Network sunset migration plan","u_asset_registry":"AMI asset registry (device type, firmware, modem tech)","u_collector_battery":"Collector battery backup","u_mesh_redundancy":"Overlapping collector coverage","u_device_health":"Collector health telemetry","u_hardened_mount":"Storm-hardened mounting & surge protection","u_spares":"Spare equipment stock & rapid replacement","u_cert_lifecycle":"Certificate lifecycle management & expiry alerts","u_spectrum_monitor":"RF spectrum monitoring","u_freq_hopping":"Frequency-hopping radios","u_rf_design":"RF propagation study & network design","u_range_extender":"Range extenders / relays in weak areas","u_noncomm_report":"Daily non-communicating meter report & work queue","u_vendor_quality":"Vendor quality program & sample testing on receipt","u_meter_test":"Meter shop acceptance & accuracy testing","u_commission_check":"Post-install commissioning check (first read)","u_field_app":"Field install app with barcode & GPS validation","u_hes_mdms_recon":"Head-end ↔ MDMS ↔ CIS reconciliation","u_premise_sync":"Premise status sync from CIS (vacant / disconnected)","u_fw_lab":"Firmware acceptance testing in AMI lab","u_staged_rollout":"Staged firmware rollout with pilot group","u_fw_compat":"Image compatibility & integrity checks","u_dual_image":"Dual firmware image bank (fallback image)","u_fw_signing":"Signed firmware verified by the meter","u_seals":"Meter seals & locking rings","u_tamper_alarms":"Tamper & meter-removal alarms","u_theft_analytics":"Revenue protection analytics","u_time_sync":"Network time sync & DST validation","u_vee":"Validation, estimation & editing (VEE) rules","u_config_audit":"Meter program & multiplier audit","u_cmd_approval":"Two-person approval for bulk commands","u_cmd_limits":"Command rate limits & bulk-disconnect thresholds","u_lifesupport_flag":"Life-support / critical-care accounts blocked from remote disconnect","u_disconnect_review":"Pre-disconnect exception review","u_ami_segmentation":"AMI network segmented from corporate IT","u_c1222_security":"Authenticated & encrypted meter protocol (C12.22 / DLMS)","u_device_certs":"Device certificates for meters & collectors","u_hes_ha":"High-availability head-end cluster","u_hes_monitor":"Head-end application & interface monitoring","u_staging_env":"Production-like staging environment","u_rollback_plan":"Tested rollback plan","u_vendor_sla":"Vendor SLA & status notifications","u_offline_backup":"Offline head-end & MDMS backups","u_redundant_paths":"Redundant communication paths to RTUs","u_diverse_routes":"Physically diverse routing","u_link_monitor":"Telecom link monitoring","u_site_backup_power":"Battery & generator backup at comms sites","u_esp":"Electronic security perimeter & intermediate system","u_perimeter":"Hardened perimeter fencing & gates","u_ballistic_barrier":"Ballistic barriers / opaque fencing","u_intrusion_detect":"Intrusion detection sensors","u_cctv":"Monitored video surveillance","u_di_app_vetting":"Vendor app review & certification (e.g. app lab)","u_di_sandbox":"App sandbox / container isolation with resource limits","u_di_least_priv_api":"App permission model (least-privilege APIs)","u_di_pilot":"Utility pilot on test meters before fleet deployment","u_di_canary":"Staged app deployment by cohort","u_di_signed_deploy":"Signed apps & deployment manifests verified by the meter","u_di_sbom":"App SBOM & vulnerability disclosure from developers","u_di_resource_monitor":"App health & resource telemetry","u_di_p2p_auth":"Mutually authenticated peer-to-peer messaging","u_di_safety_limits":"Firmware safety limits apps cannot override","u_di_validation":"Field validation of app analytics before operational use","u_di_data_min":"Edge data minimization (send insights, not raw data)","u_di_consent":"Privacy notice, consent & regulator approval","u_di_dpa":"Data-sharing agreement with app partners","u_di_license_mgmt":"App license & entitlement tracking","u_edp_masking":"Masking & row-level security in the data platform","u_field_creds":"Named, short-lived credentials for field tools","u_optical_pw_rotation":"Unique / rotated optical-port passwords","u_optical_logging":"Optical-port access logged & alarmed to head-end","u_program_library":"Controlled meter program library (version control)","u_readback":"Read-back verification after programming","u_field_id":"Employee ID & dispatch verification for customers","u_field_tool_mgmt":"Managed field-tool inventory & updates","u_han_join_control":"Controlled HAN device joining","u_handheld_validation":"Handheld read validation (high/low checks, photo)","u_access_notes":"Customer appointments & premise access notes","u_route_planning":"Route optimization & reader staffing plan","u_arc_flash":"Arc-flash PPE & meter-work procedures","h_dc_resilience":"Data-center UPS, generator & cooling redundancy","h_ha_cluster":"High-availability cluster","h_onprem_patch":"Patch & hardening program for on-prem servers","h_az_zones":"Availability zones & paired-region DR (Azure)","h_az_health":"Azure Service Health & resource alerts","h_az_policy":"Azure Policy & Defender for Cloud guardrails","h_entra":"Entra ID Conditional Access & PIM for admins","h_az_cmk":"Customer-managed keys (Azure Key Vault)","h_aws_cmk":"Customer-managed keys (AWS KMS)","h_aws_multiaz":"Multi-AZ / multi-region deployment (AWS)","h_cloud_evidence":"Vendor SOC 2 Type II / ISO 27001 evidence reviewed","h_contract_rto":"Contractual RTO / RPO & DR test evidence","h_raci":"Shared-responsibility matrix agreed with vendor","h_vendor_access_ctl":"Vendor admin access via MFA, PAM & approval","h_private_link":"Private connectivity (ExpressRoute / Direct Connect / Cloud Interconnect) + VPN backup","h_gcp_multizone":"Multi-zone / multi-region deployment (Google Cloud)","h_gcp_cmek":"Customer-managed encryption keys (Google Cloud KMS)","h_gcp_org_policy":"Organization policies & Security Command Center (Google Cloud)","h_ot_dmz":"IT/OT DMZ with no direct IT-to-OT connections","h_ot_remote":"Controlled OT remote access (jump host, MFA, session recording)","h_private_circuit":"Dedicated circuits / site-to-site VPN to vendor DC","h_vendor_segmentation":"Utility tenant isolated from other vendor customers","h_log_export":"Vendor-hosted logs streamed to utility SIEM","h_change_notice":"Vendor change notification & utility acceptance window","h_mq_replay":"Message queuing with replay between systems","h_mtls":"Mutual TLS & certificate monitoring on integrations","h_integration_monitor":"End-to-end integration monitoring (message counts)","h_nan_sla":"Network-service SLA with performance reporting","h_nan_visibility":"Utility visibility into vendor NAN dashboards","h_region_pin":"Data residency controls (region pinning)","h_dpa":"Data processing agreement & sub-processor approval","h_cloud_backup":"Independent backups outside the hosting provider","u_gm_conn_validation":"AMI-based connectivity validation (voltage correlation)","u_gm_gis_feedback":"Field-to-GIS correction workflow","u_gm_field_verify":"Targeted field verification of flagged meters","u_gm_data_quality_flags":"Data-quality flags carried into analytics","u_gm_min_coverage":"Minimum data-coverage rule before acting","u_gm_der_detection":"EV / solar / heat-pump detection from AMI data","u_gm_interconnect_reg":"DER interconnection & registration process","u_gm_tlm_alerts":"Transformer overload alerts & planning queue","u_gm_asset_data":"Transformer nameplate & asset data governance","u_gm_model_calibration":"Model calibration against measured outcomes","u_gm_bellwether":"Bellwether / end-of-line voltage meters","u_gm_voltage_qc":"Voltage-read quality checks","u_gm_device_health":"Field device health monitoring (cap banks, regulators, LTCs)","u_gm_maintenance":"Preventive maintenance of volt/VAR devices","u_gm_model_mgmt":"Network-model management & as-switched updates","u_gm_as_built":"As-built / as-operated update process","u_gm_setpoint_limits":"Hard limits on setpoints and voltage bands","u_gm_cmd_auth":"Authenticated, signed control commands","u_gm_smart_inverter":"Smart-inverter autonomous settings (volt-VAR / volt-watt)","u_gm_der_visibility":"DER telemetry & visibility in ADMS / DERMS","u_gm_mv_protocol":"Documented M&V protocol (e.g. IPMVP / UMP)","u_gm_independent_eval":"Independent evaluation (EM&V) review","u_gm_mv_data_qc":"Interval data QC for M&V and baselines","u_gm_enrollment_recon":"Enrollment-to-premise-to-meter reconciliation","u_gm_vendor_kpis":"Program vendor KPIs & SLA reporting","u_gm_data_sharing_agreement":"Data-sharing agreement & minimum necessary data","u_gm_dispatch_ack":"Dispatch acknowledgment & device telemetry check","u_gm_multi_path":"Multiple dispatch paths (AMI, cellular, OEM cloud)","u_gm_dr_test_events":"Regular test events before peak season","u_gm_event_design":"Event design to limit fatigue (duration, frequency, pre-cooling)","u_gm_customer_engagement":"Customer notifications & incentives","u_gm_api_monitor":"Third-party API monitoring & change notices","u_gm_ramp_limits":"Ramp-rate and block-size limits on load control","u_gm_baseline_method":"Approved baseline methodology & audit","u_gm_der_fallback_settings":"Safe default / fallback DER settings on comms loss","u_gm_aggregator_reqs":"Cybersecurity requirements for aggregators & OEMs","u_gm_settings_verify":"Inverter settings verification at commissioning & periodically","u_gm_der_pki":"DER PKI with certificate lifecycle (IEEE 2030.5)","u_gm_feeder_balance":"Feeder / transformer energy balance analysis","u_gm_billing_audit":"Billing exception & setup audits","u_gm_ratio_check":"CT/PT ratio and multiplier verification","u_gm_inactive_use_report":"Consumption-on-inactive-premise report","u_gm_case_feedback":"Investigation outcomes fed back into scoring","u_gm_settlement_monitor":"Settlement data delivery monitoring vs. market deadlines","u_gm_edi_validation":"EDI transaction validation & rejection handling","u_gm_switch_recon":"Switching / enrollment reconciliation with suppliers","u_gm_interface_monitor":"Market interface availability monitoring","u_gm_profile_review":"Annual load profile review & reassignment","u_gm_lr_sample_design":"Statistically designed, refreshed sample","u_gm_census_ami":"Use full AMI census data where available","u_gm_lr_meter_audit":"Load research meter audit & replacement tracking","u_gm_lr_peer_review":"Peer review of methods & assumptions","edr_contain":"EDR automated host isolation","siem":"24/7 monitoring & alerting (SIEM / SOC)","ir_plan":"Incident response plan & playbooks","ir_retainer":"IR retainer / external forensics","backups":"Immutable, offline backups","restore_test":"Tested restores against RTO / RPO","bcp":"Business continuity & manual workarounds","dr_site":"Disaster recovery failover","encryption_at_rest":"Encryption of data at rest","tokenization":"Tokenization / pseudonymization","egress":"Egress filtering & exfiltration alerts","seg_contain":"Segmentation limits lateral movement","comms_plan":"Crisis communications plan","breach_notify":"Breach notification procedure","legal":"Legal counsel & regulator liaison","insurance":"Cyber insurance","cred_reset":"Mass credential reset & session revocation","fraud_recall":"Bank fraud recall procedure","txn_monitoring":"Payment anomaly monitoring","credit_monitoring":"Credit monitoring for affected customers","kill_switch":"Sever external connections (kill switch)","ot_manual":"Manual operation / safe state of OT","threat_intel":"Threat intelligence & IoC sharing","logging":"Centralized, tamper-proof logging","high_avail":"High availability / redundancy","rebuild":"Rebuild from known-good images","decryptors":"Decryption tools (where available)","takedown":"Domain / content takedown service","u_meter_storage":"Meter on-board interval data storage","u_store_forward":"Store-and-forward at collector","u_backfill":"Automatic backfill of missed reads","u_vee_est":"VEE estimation in MDMS","u_billing_hold":"Billing exception hold & review","u_oms_fallback":"OMS fallback to customer calls, IVR & SCADA","u_manual_read":"Manual / drive-by reads","u_truck_roll":"Field investigation work orders","u_customer_comms":"Customer communications & bill-explanation scripts","u_reg_report":"Regulatory reporting & exemption filings","u_cmd_anomaly":"Command anomaly detection & auto-halt","u_rapid_reconnect":"Rapid bulk reconnect procedure","u_grid_coord":"Coordination with grid control room","u_fw_halt":"Auto-halt when failure rate exceeds threshold","u_fw_rollback":"Firmware rollback to previous image","u_field_surge":"Field crew surge & meter exchange plan","u_vendor_support":"Vendor escalation & support SLA","u_ami_ir":"AMI incident response playbook","u_ami_dr":"Head-end disaster recovery failover","u_manual_switching":"Manual field switching / staffed substations","u_backup_cc":"Backup control center","u_mutual_aid":"Mutual assistance agreements","u_revenue_recovery":"Back-billing & revenue recovery process","u_spare_transformer":"Spare transformer program","u_di_kill":"Remote app disable / uninstall","u_di_rollback":"Roll back to previous app version","u_di_monitor":"App anomaly monitoring in app manager","u_di_fallback":"Metrology & comms isolated from apps (safe fallback)","u_privacy_response":"Privacy incident response & regulator notification","u_optical_alarm_response":"Investigate optical-port & tamper alarms","u_field_audit":"Post-visit audit of field programming changes","u_lone_worker":"Lone-worker check-in & dog-awareness training","h_vendor_ir":"Contractual incident notification & joint IR runbook","h_failover_region":"Failover to secondary cloud region","h_dr_onprem":"Secondary data-center failover","h_exit_plan":"Data export & vendor exit plan","u_gm_load_transfer":"Load transfer / switching to relieve overloaded transformers","u_gm_transformer_replace":"Proactive transformer replacement program","u_gm_vvo_fallback":"Revert to conventional voltage control (fallback mode)","u_gm_voltage_complaints":"Voltage complaint response process","u_gm_savings_restate":"Restate savings & regulatory filing correction","u_gm_dr_portfolio":"Diversified DR portfolio & reserve margin","u_gm_emergency_ops":"Emergency operating procedures (load shed, reserves)","u_gm_settlement_correction":"Settlement correction / resettlement process","u_gm_true_up":"True-up and final settlement with actuals","u_gm_der_curtail":"Curtail or disconnect DER group","u_gm_backbill":"Back-billing & recovery process","u_gm_disputes":"Customer dispute & complaint handling","u_gm_rate_case_review":"Rate case / cost-of-service review","u_gm_corrective_plan":"Corrective action plan & regulator communication","u_gm_make_safe":"Make-safe response for hazardous tampering"},"threats":{"phishing":"Phishing email (malicious link / attachment)","cred_attack":"Credential stuffing / password spraying","vuln_exploit":"Exploitation of unpatched internet-facing system","zero_day":"Zero-day exploit","exposed_remote":"Exposed remote access (RDP / VPN)","drive_by":"Drive-by download / malvertising","removable_media":"Infected removable media","supply_chain":"Compromised software update or dependency","third_party":"Compromised supplier / MSP remote access","insider_malicious":"Malicious insider","insider_error":"Employee error / misdirected data","misconfig":"Cloud or system misconfiguration","lost_device":"Lost or stolen laptop / phone","vishing":"Help-desk social engineering (vishing)","bec":"Business email compromise / invoice fraud","api_abuse":"API abuse / broken access control","ddos":"Volumetric DDoS attack","leaked_secrets":"Leaked API keys / secrets in code","lotl":"Living off the land (abuse of built-in tools)","physical":"Unauthorized physical access","session_hijack":"Session token theft (adversary-in-the-middle)","u_carrier_outage":"Cellular carrier network outage","u_cell_site_power":"Cell sites lose power during a grid outage","u_sim_apn":"SIM / APN / data-plan provisioning error","u_sunset":"Carrier technology sunset","u_collector_hw":"Collector / access point hardware or power failure","u_weather":"Severe weather damages field telecom equipment","u_vpn_cert":"Expired backhaul VPN or TLS certificates","u_jamming":"RF interference or jamming","u_rf_coverage":"Poor RF coverage / mesh topology change","u_nic_failure":"Meter communication module (NIC) failure","u_install_error":"Meter installed but not provisioned in head-end","u_meter_cert":"Meter security key or certificate mismatch","u_deenergized":"Meter de-energized (vacant premise or disconnected)","u_fw_defect":"Defective meter or NIC firmware","u_fw_wrong_image":"Wrong image for meter type or hardware revision","u_fw_interrupt":"Interrupted or corrupted firmware download","u_fw_supply":"Malicious or tampered firmware image","u_meter_tamper":"Meter tampering / energy theft","u_clock":"Meter clock drift / time-sync error","u_config":"Wrong meter program or multiplier (CT/PT ratio)","u_interface_loss":"Integration / interface data loss","u_hes_account":"Compromised head-end operator account","u_hes_vuln":"Exploitable vulnerability in head-end or MDMS","u_integration_abuse":"Abuse of CIS / MDMS integration to send commands","u_mesh_attack":"Attack on the meter network protocol (spoofing / replay)","u_billing_flag_error":"CIS error flags wrong accounts for disconnect","u_hes_hw":"Head-end server, storage or data-center failure","u_hes_upgrade":"Failed head-end / MDMS software upgrade","u_saas_outage":"Vendor-hosted (SaaS) head-end outage","u_ami_ransomware":"Ransomware in the AMI back office","u_db_corrupt":"Head-end database corruption","u_scada_comms":"SCADA telecom link failure","u_comms_site_power":"Telecom site power failure","u_scada_cyber":"Cyber attack on SCADA / EMS network","u_net_change":"Mis-configured network change","u_trespass":"Trespass, vandalism or copper theft","u_ballistic":"Ballistic attack on transformers","u_insider_site":"Insider misuse of site access","u_di_malicious_app":"Malicious or vulnerable third-party meter app","u_di_marketplace_supply":"Compromised app marketplace or developer account","u_di_app_manager":"Compromised app management platform","u_di_bad_update":"Defective app update deployed fleet-wide","u_di_interop":"App incompatible with meter firmware or hardware generation","u_di_resource":"App exhausts meter CPU, memory or storage","u_di_p2p":"Abuse of peer-to-peer meter communication","u_di_control_action":"App issues an unsafe local control action","u_di_false_analytics":"Inaccurate edge analytics (false positives / negatives)","u_di_privacy":"High-resolution data reveals customer behavior","u_di_third_party_cloud":"App partner’s cloud receives meter data","u_di_license":"App license expires or partner discontinues the app","u_edp_access":"Over-broad access to meter data in the data lake","u_field_laptop":"Lost or stolen field laptop / handheld with meter tools","u_optical_default":"Shared or default optical-port passwords","u_manual_reprogram_error":"Wrong program loaded during manual reprogramming","u_rogue_tech":"Unauthorized person accesses a meter locally","u_field_software_vuln":"Vulnerable field-tool software or outdated handheld OS","u_han_attack":"Abuse of the meter’s HAN / Zigbee / Wi-Fi interface","u_manual_read_error":"Manual read error (transcription or wrong meter)","u_read_access":"Premise access problems (locked gates, dogs, opt-out)","u_reader_shortage":"Meter reader shortage or route backlog","u_gm_connectivity":"Meter-to-transformer connectivity errors","u_gm_missing_interval":"Missing or estimated interval data feeds the analytics","u_gm_ev_solar_growth":"Unplanned EV, heat-pump or solar growth on a transformer","u_gm_model_ratings":"Wrong transformer ratings or thermal model","u_gm_voltage_data":"Missing or inaccurate end-of-line voltage data","u_gm_ltc_cap_failure":"Regulator, LTC or capacitor bank fails to operate","u_gm_vvo_model":"Stale or wrong network model in ADMS / VVO","u_gm_vvo_cyber":"Malicious setpoint or control commands to volt/VAR devices","u_gm_der_growth_vvo":"High DER penetration disturbs feeder voltage","u_gm_mv_baseline":"Wrong baseline or savings calculation (M&V)","u_gm_ee_data_gap":"Program participant data missing or mismatched","u_gm_ee_vendor":"EE program implementer or vendor platform failure","u_gm_dr_dispatch":"DR event dispatch fails to reach devices","u_gm_dr_optout":"High customer opt-out or override during events","u_gm_device_cloud":"Device-maker cloud outage or API change (thermostats, EV chargers)","u_gm_dr_mass_cmd":"Malicious mass load switching through the DR platform","u_gm_dr_baseline":"Inaccurate DR baseline or settlement","u_gm_der_comms":"Loss of communications to DER (inverters, batteries, aggregators)","u_gm_der_aggregator":"Compromised DER aggregator or OEM cloud","u_gm_inverter_settings":"Wrong or changed inverter settings (IEEE 1547)","u_gm_derms_model":"DERMS dispatches on a wrong grid or DER model","u_gm_2030_5_pki":"IEEE 2030.5 certificate or key problems","u_gm_theft_bypass":"Meter bypass, tampering or diversion","u_gm_billing_setup":"Wrong billing setup (multiplier, rate, account status)","u_gm_unbilled_premise":"Consumption on inactive or unbilled premises","u_gm_analytics_fp":"Revenue analytics miss losses or flag the wrong customers","u_gm_settlement_data":"Late, missing or estimated settlement interval data","u_gm_switch_error":"Customer switching or enrollment error","u_gm_edi_failure":"EDI / market transaction interface failure","u_gm_profile_error":"Wrong load profile assignment or profile model","u_gm_supplier_data_breach":"Customer data exposed through supplier data exchange","u_gm_lr_sample":"Biased or outdated load research sample","u_gm_lr_data":"Load research meter data gaps or errors","u_gm_lr_method":"Expansion or weather-normalization method error"},"cons":{"systems_encrypted":"Systems encrypted, operations disrupted","data_exfil":"Sensitive data exfiltrated or disclosed","extortion":"Extortion / ransom demand","regulatory":"Regulatory penalties (GDPR, SEC, HIPAA…)","reputation":"Reputational damage & customer churn","financial_loss":"Direct financial loss (fraudulent payment)","service_outage":"Customer-facing service unavailable","ot_impact":"Pivot into OT / safety or production impact","downstream":"Attacks on customers or partners using our identity","recovery_cost":"Cost of investigation & recovery","ip_theft":"Loss of intellectual property","persistence":"Attacker persistence & further compromise","data_destroyed":"Data deleted or corrupted","u_missed_reads":"Missed interval reads & data gaps","u_permanent_loss":"Permanent data loss (meter memory overwritten)","u_estimated_bills":"Estimated or delayed customer bills","u_outage_blind":"Loss of outage visibility (last-gasp messages lost)","u_premise_outage":"Premise outage not detected automatically","u_no_remote_ops":"Remote connect / disconnect unavailable","u_dr_fail":"Demand response / load control events not delivered","u_revenue_loss":"Revenue loss (theft or unbilled usage)","u_complaints":"Customer complaints & billing disputes","u_reg_metrics":"Missed regulatory performance metrics (read rate, billing accuracy)","u_field_cost":"High field cost (truck rolls, meter exchanges)","u_customers_off":"Customers disconnected without cause","u_safety":"Safety impact (medical equipment, heating or cooling)","u_grid_instability":"Grid instability from sudden load change","u_meters_bricked":"Meters bricked / non-communicating at scale","u_billing_errors":"Inaccurate billing determinants","u_relay_fault":"Remote disconnect relay malfunction","u_scada_blind":"Loss of real-time grid visibility & control","u_equipment_damage":"Damage to substation equipment","u_extended_outage":"Extended customer outage","u_nerc_violation":"NERC reliability standard violation","u_fleet_compromise":"Malicious code spreads across the meter fleet","u_metrology_impact":"Metrology accuracy or billing-grade data affected","u_privacy_breach":"Customer privacy breach (behavioral data exposed)","u_app_outage":"Edge app capabilities unavailable","u_bad_grid_decisions":"Wrong operational decisions from bad edge analytics","u_der_misoperation":"DER / EV load mis-operated (curtailment or overload)","u_missed_hazard":"Hazardous condition missed (loose neutral, hot socket)","u_meter_unauth_change":"Unauthorized meter configuration change","u_meter_left_noncomm":"Meter left non-communicating after field work","u_reader_injury":"Meter reader or technician injured","u_gm_transformer_failure":"Transformer overload failure or fire","u_gm_outage_customers":"Customer outages from equipment failure","u_gm_voltage_violation":"Customer voltage outside ANSI C84.1 limits","u_gm_equipment_damage":"Damage to customer or utility equipment","u_gm_lost_savings":"Lost energy / demand savings (CVR, EE, DR)","u_gm_reg_savings":"Missed regulatory savings targets or incentive penalties","u_gm_peak_shortfall":"Peak not reduced when needed (capacity shortfall)","u_gm_rebound":"Load rebound or sudden swing at event end","u_gm_der_trip":"Mass DER trip or uncontrolled export","u_gm_revenue_leak":"Revenue leakage (unbilled or under-billed energy)","u_gm_wrong_customer":"Wrong customer accused or back-billed","u_gm_settlement_error":"Market settlement errors & resettlement costs","u_gm_supplier_disputes":"Supplier / REP disputes & penalties","u_gm_cost_alloc":"Wrong cost allocation or rate design","u_gm_reg_finding":"Regulatory finding or penalty (PUC or market operator)","u_gm_tamper_hazard":"Fire or shock hazard at a tampered meter"}};
+// Bowtie barriers each starter action supports (Bowtie Studio library keys, see BT.barriers)
+const LIB_LINKS = {
+  brief:['ir_plan'], switch_off:['seg_contain', 'kill_switch'], unplug:['seg_contain'], edr_iso:['edr_contain'], image:['ir_retainer', 'logging'], remote_off:['kill_switch'],
+  block_ioc:['egress', 'threat_intel'], report_le:['ir_retainer', 'legal'], reset_creds:['cred_reset'], rebuild:['rebuild'], restore:['backups', 'restore_test'],
+  revoke:['cred_reset'], disable_acct:['cred_reset'], reset_mfa:['cred_reset'], recall_pay:['fraud_recall'], warn:['comms_plan'], cond_access:['cond_access'],
+  vendor:['u_vendor_support'], activate_cp:['bcp', 'u_ami_ir'], failover:['u_ami_dr', 'dr_site'], hold_rd:['u_cmd_anomaly'], manual_reads:['u_manual_read', 'u_vee_est'],
+  cust_comms:['u_customer_comms', 'comms_plan'], isolate_hes:['kill_switch'], notify_ops:['u_grid_coord'], manual_ops:['u_manual_switching', 'ot_manual'], backup_cc:['u_backup_cc'],
+  isolate_ot:['seg_contain', 'kill_switch'],
+  confirm_ddos:['siem'], isp_notify:['ddos_protection'], ddos_scrub:['ddos_protection'], rate_limit:['rate_limit'], cdn_scale:['cdn', 'capacity'], status_page:['comms_plan'],
+  forensics:['ir_retainer'], take_offline:['seg_contain'], remove_posted:['takedown'], legal_review:['legal', 'breach_notify'], notify_people:['breach_notify', 'credit_monitoring'], vendor_verify:['vendor_risk'],
+  rotate_secrets:['key_rotation', 'cred_reset'], review_admin:['logging', 'siem'], lockdown:['pam'],
+  vendor_advisory:['threat_intel'], isolate_sw:['edr_contain', 'seg_contain'], block_vendor:['vendor_access'], hunt:['threat_intel', 'siem'], alt_supplier:['bcp'],
+  insider_team:['legal'], monitor_user:['ueba'], block_exfil:['dlp', 'egress'], suspend_access:['jml'], recover_data:['legal'],
+  block_public:['cspm'], access_review:['logging'], classify:['classification'],
+  ot_manual:['ot_manual'], remote_ot:['kill_switch'], ot_restore:['backups', 'rebuild'],
+  cmd_audit:['logging'], suspend_cmd_user:['u_cmd_anomaly'], grid_coord:['u_grid_coord'], bulk_reconnect:['u_rapid_reconnect'], medical_first:['u_customer_comms'],
+  fw_halt:['u_fw_halt'], fw_rollback:['u_fw_rollback'], field_exchange:['u_field_surge'],
+  security_dispatch:['u_intrusion_detect'], load_transfer:['u_manual_switching'], eop_report:['u_reg_report'], spare_eq:['u_spare_transformer']
 };
 function libAction(key){
   const v = LIB[key]; const a = mkAction(v[0]);
   Object.assign(a, {key, phase:v[1], cat:v[2], disruption:v[3], time:v[4], reversible:v[5], evidence:v[6], tipoff:v[7], effort:v[8], approval:v[9], effect:v[10], ref:v[11], desc:v[12]});
+  a.links = (LIB_LINKS[key] || []).filter(k => own(BT.barriers, k)).map(k => ({key:k, id:'', label:BT.barriers[k]}));
   return a;
 }
 // spec node shorthands: T(trigger), Q(decision), A(library key), O(outcome); children follow. via is set by the parent: Q children are answers.
@@ -510,7 +662,7 @@ const O = (label, desc = '') => ({type:'outcome', label, desc, kids:[]});
 const ans = (answer, n) => Object.assign(n, {answer, via:'answer'});
 const fb = n => Object.assign(n, {via:'fallback'});
 const TEMPLATES = [
-  {id:'ransomware', cat:'Cybersecurity', name:'Ransomware: encryption in progress', side:'mitigation', domain:'cyber', root:'Operations disrupted by ransomware encryption',
+  {id:'ransomware', cat:'Cybersecurity', name:'Ransomware: encryption in progress', side:'mitigation', domain:'cyber', rootKey:'systems_encrypted', root:'Operations disrupted by ransomware encryption',
     src:'CISA #StopRansomware, CISA federal playbooks',
     desc:'Contain fast without destroying evidence. Drastic network isolation is used only when several systems are affected, and powering devices off is the last resort.\n\nSources: ' + SRC.r + ', ' + SRC.fed,
     spec:TRG('Encryption or ransom notes found on servers',
@@ -520,7 +672,7 @@ const TEMPLATES = [
             ans('Yes', A('remote_off', A('report_le', O('Contained: move to eradication', 'Reset credentials (`Reset passwords and rotate keys`), rebuild and restore. Declare containment complete when no new signs of compromise appear.')))),
             ans('No or unknown', A('block_ioc', A('report_le', O('Contained: move to eradication')))))))),
         ans('No, one or a few hosts', A('edr_iso', fb(A('unplug')), A('image', A('block_ioc', O('Contained: hunt for other footholds', 'Search for new admin accounts, unusual VPN logins and remote management tools before declaring containment.'))))))))},
-  {id:'bec', cat:'Cybersecurity', name:'Business email compromise or account takeover', side:'prevention', domain:'cyber', root:'Compromised credentials in use',
+  {id:'bec', cat:'Cybersecurity', name:'Business email compromise or account takeover', side:'prevention', domain:'cyber', root:'Compromised credentials in use', rootKey:'cred_attack',
     src:'CISA federal playbooks',
     desc:'Start with low-impact, reversible steps while the sign-in is confirmed, and escalate for privileged or payment accounts.\n\nSource: ' + SRC.fed,
     spec:TRG('Suspicious sign-in or new inbox rule on a user account',
@@ -532,7 +684,7 @@ const TEMPLATES = [
             ans('Yes', A('recall_pay', A('warn', O('Contained: review other accounts')))),
             ans('No', A('purge_mail', O('Contained: review other accounts'))))))),
           ans('No', A('reset_mfa', fb(A('disable_acct')), A('mail_rules', A('purge_mail', O('Contained: review other accounts', 'Check sign-in logs for the same source on other accounts. If several accounts are hit, consider conditional access.'))))))))))},
-  {id:'ami_hes', cat:'Electric Utility', name:'AMI head-end system outage', side:'mitigation', domain:'outage', root:'Loss of meter reads and remote operations', mtd:'3 days (billing window)', rto:'8 hours',
+  {id:'ami_hes', cat:'Electric Utility', name:'AMI head-end system outage', side:'mitigation', domain:'outage', rootKey:'u_no_remote_ops', root:'Loss of meter reads and remote operations', mtd:'3 days (billing window)', rto:'8 hours',
     src:'NIST SP 800-34 contingency planning',
     desc:'An outage with an unknown cause. Rule out a cyber cause first, then restore within the RTO or move to contingency operations.\n\nSource: ' + SRC.cp,
     spec:TRG('Head-end system unavailable or meters not reporting',
@@ -541,7 +693,7 @@ const TEMPLATES = [
         ans('No', Q('Can service be restored within the RTO?',
           ans('Yes', A('restart', fb(A('failover')), O('Restored: validate data and backfill reads'))),
           ans('No', A('activate_cp', A('hold_rd', A('failover', fb(A('manual_reads')), A('cust_comms', O('Recovered: reconstitute and return to normal', 'Reconstitution phase: test and validate the system, then return to normal operations.\n\nSource: ' + SRC.cp)))))))))))},
-  {id:'scada_comms', cat:'Electric Utility', name:'Loss of SCADA communications', side:'mitigation', domain:'outage', root:'Loss of visibility and control of field devices',
+  {id:'scada_comms', cat:'Electric Utility', name:'Loss of SCADA communications', side:'mitigation', domain:'outage', rootKey:'u_scada_blind', root:'Loss of visibility and control of field devices',
     src:'NIST SP 800-34, NERC CIP-008-7, EOP-008',
     desc:'Restore visibility through backup paths first. If a cyber cause is suspected, isolate OT and meet the CIP-008 one-hour notification.\n\nSources: ' + SRC.cp + ', ' + SRC.cip,
     spec:TRG('SCADA lost communications with substations',
@@ -551,7 +703,90 @@ const TEMPLATES = [
           ans('Yes', A('isolate_ot', A('cip_report', A('manual_ops', O('Contained: follow the CIP-008 response plan'))))),
           ans('No', Q('Is the control center itself affected?',
             ans('Yes', A('backup_cc', O('Operating from the backup control center'))),
-            ans('No', A('manual_ops', O('Operating manually until communications return')))))))))))}
+            ans('No', A('manual_ops', O('Operating manually until communications return')))))))))))},
+  {id:'pii', cat:'Cybersecurity', name:'Customer data breach', side:'mitigation', domain:'cyber', rootKey:'data_exfil',
+    src:'FTC Data Breach Response guide',
+    desc:'Secure operations without destroying evidence, fix the weakness, then notify the right people in the right order.\n\nSource: ' + SRC.ftc,
+    spec:TRG('Customer personal data found exposed or stolen',
+      A('brief', A('forensics', Q('Is the attacker still active in the environment?',
+        ans('Yes', A('take_offline', fb(A('edr_iso')), A('reset_creds', A('legal_review', A('notify_people', O('Contained: lessons learned and monitoring')))))),
+        ans('No, the data is already out', A('remove_posted', A('vendor_verify', A('legal_review', Q('Does the law require notifying individuals?',
+          ans('Yes', A('notify_people', O('Notified: monitor for fraud and complaints'))),
+          ans('No', O('Document the decision and close')))))))))))},
+  {id:'priv', cat:'Cybersecurity', name:'Privileged or cloud admin account takeover', side:'mitigation', domain:'cyber', rootKey:'persistence',
+    src:'CISA federal playbooks',
+    desc:'Cut the attacker\'s session first, then remove what they left behind. Stripping all admin roles is the drastic option when scope is unknown.\n\nSource: ' + SRC.fed,
+    spec:TRG('Unexpected admin activity from a privileged account',
+      A('revoke', A('disable_acct', Q('Do you know which admin accounts are compromised?',
+        ans('Yes', A('review_admin', A('rotate_secrets', O('Contained: monitor admin activity closely')))),
+        ans('No', A('lockdown', A('review_admin', A('rotate_secrets', A('report_le', O('Contained: rebuild admin access from scratch'))))))))))},
+  {id:'ddos', cat:'Cybersecurity', name:'DDoS on online services', side:'mitigation', domain:'cyber', rootKey:'service_outage',
+    src:'CISA, FBI and MS-ISAC DDoS guide',
+    desc:'Confirm it is an attack, get the provider involved early, and filter before scaling. Watch for an intrusion hiding behind the noise.\n\nSource: ' + SRC.ddos,
+    spec:TRG('Customer-facing site slow or down with a traffic surge',
+      A('confirm_ddos', Q('Is it a DDoS attack?',
+        ans('No', O('Hand off to the outage process')),
+        ans('Yes', A('brief', A('isp_notify', A('ddos_scrub', fb(A('rate_limit')), Q('Is the service back within the RTO?',
+          ans('Yes', A('status_page', O('Mitigated: keep monitoring and review'))),
+          ans('No', A('cdn_scale', A('status_page', A('hunt', O('Restored: post-incident analysis', 'Check whether the attack covered another intrusion.')))))))))))))},
+  {id:'supply', cat:'Cybersecurity', name:'Compromised software update (supply chain)', side:'mitigation', domain:'cyber', rootKey:'persistence',
+    src:'CISA and NIST, Defending Against Software Supply Chain Attacks',
+    desc:'A trusted product shipped malicious code. Stop updates, isolate the product, and fall back to an alternative only if the product is critical and cannot be cleaned.\n\nSource: ' + SRC.supply,
+    spec:TRG('Vendor or CISA reports a compromised update you have installed',
+      A('vendor_advisory', A('block_vendor', Q('Is the software critical to operations?',
+        ans('No', A('isolate_sw', A('hunt', O('Contained: reinstall only a confirmed clean release')))),
+        ans('Yes', A('image', A('hunt', Q('Are there signs of follow-on activity?',
+          ans('Yes', A('isolate_sw', fb(A('switch_off')), A('reset_creds', A('alt_supplier', O('Contained: rebuild and restore'))))),
+          ans('No', A('edr_iso', O('Watch closely until a clean release is available')))))))))))},
+  {id:'insider', cat:'Cybersecurity', name:'Insider data theft', side:'mitigation', domain:'cyber', rootKey:'ip_theft',
+    src:'CISA Insider Threat Mitigation Guide',
+    desc:'Act as a team with HR and legal. Gather evidence quietly before suspending access, unless data is leaving right now.\n\nSource: ' + SRC.insider,
+    spec:TRG('Alert: large or unusual data transfer by an employee',
+      A('insider_team', Q('Is data leaving right now?',
+        ans('Yes', A('block_exfil', A('suspend_access', A('recover_data', O('Contained: decide on employment and legal action'))))),
+        ans('No', A('monitor_user', Q('Is theft confirmed?',
+          ans('Yes', A('suspend_access', A('recover_data', O('Contained: decide on employment and legal action')))),
+          ans('No', O('Close or keep monitoring with HR'))))))))},
+  {id:'cloud', cat:'Cybersecurity', name:'Cloud storage exposed to the public', side:'mitigation', domain:'cyber', rootKey:'data_exfil',
+    src:'AWS GuardDuty guidance, FTC Data Breach Response guide',
+    desc:'Close the exposure, then find out whether anyone read the data and whether it was sensitive before deciding on notification.\n\nSources: ' + SRC.aws + ', ' + SRC.ftc,
+    spec:TRG('Storage bucket or file share found open to the internet',
+      A('block_public', A('access_review', Q('Did anyone outside read the data?',
+        ans('No', O('Close: fix the policy that allowed it')),
+        ans('Yes', A('classify', Q('Was sensitive or credential data exposed?',
+          ans('Credentials', A('rotate_secrets', A('review_admin', O('Contained: monitor for use of the exposed secrets')))),
+          ans('Personal data', A('legal_review', A('notify_people', O('Notified: monitor for fraud')))),
+          ans('No', O('Close: fix the policy that allowed it')))))))))},
+  {id:'ot', cat:'Cybersecurity', name:'OT or control system compromise', side:'mitigation', domain:'cyber', root:'Pivot into OT / safety or production impact', rootKey:'ot_impact',
+    src:'CISA, FBI, EPA and DOE OT mitigations, NERC CIP-008-7',
+    desc:'Keep the process safe first: manual operation is the fallback that matters most. Separate OT from IT and remote access, then restore from known-good backups.\n\nSources: ' + SRC.ot + ', ' + SRC.cip,
+    spec:TRG('Unexpected setpoint changes or HMI behavior in a control system',
+      A('notify_ops', Q('Is the process unsafe or out of control?',
+        ans('Yes', A('ot_manual', A('isolate_ot', A('remote_ot', A('cip_report', A('ot_restore', A('ot_passwords', O('Recovered: return to automatic control after testing')))))))),
+        ans('No', A('remote_ot', A('isolate_ot', fb(A('ot_manual')), A('image', Q('Is the activity confirmed malicious?',
+          ans('Yes', A('cip_report', A('ot_restore', A('ot_passwords', O('Recovered: return to automatic control after testing'))))),
+          ans('No', O('Restore normal connections and investigate as a fault'))))))))))},
+  {id:'ami_disconnect', cat:'Electric Utility', name:'Unauthorized remote disconnects', side:'mitigation', domain:'cyber', rootKey:'u_customers_off',
+    src:'Common utility practice',
+    desc:'Stop further commands, find the source, then reconnect in batches agreed with grid operations, medical-need customers first.',
+    spec:TRG('Customers report power off; head-end shows remote disconnects nobody planned',
+      A('hold_rd', A('cmd_audit', Q('Were the commands malicious or unauthorized?',
+        ans('Yes', A('suspend_cmd_user', A('grid_coord', A('medical_first', A('bulk_reconnect', A('cust_comms', A('report_le', O('Restored: investigate how the commands were sent')))))))),
+        ans('No, a business process error', A('grid_coord', A('bulk_reconnect', A('cust_comms', O('Restored: fix the process and its checks')))))))))},
+  {id:'ami_firmware', cat:'Electric Utility', name:'Defective firmware rollout', side:'mitigation', domain:'outage', rootKey:'u_meters_bricked',
+    src:'Common utility practice',
+    desc:'Halt first. Roll back meters that still talk; meters that do not need a field visit, which is the slow and costly path.',
+    spec:TRG('Meters stop reporting after a firmware push',
+      A('fw_halt', A('vendor', Q('Do affected meters still communicate?',
+        ans('Yes', A('fw_rollback', O('Recovered: fix and re-test the firmware before the next rollout'))),
+        ans('No', A('manual_reads', A('field_exchange', A('cust_comms', O('Recovered: review rollout safeguards')))))))))},
+  {id:'grid_substation', cat:'Electric Utility', name:'Substation physical intrusion', side:'mitigation', domain:'outage', rootKey:'u_equipment_damage',
+    src:'NERC EOP-004-4',
+    desc:'Safety and law enforcement first. Restore customers by switching around the site, and report within 24 hours.\n\nSource: ' + SRC.eop,
+    spec:TRG('Intrusion alarm, gunfire or damage reported at a substation',
+      A('security_dispatch', A('notify_ops', Q('Is equipment damaged?',
+        ans('Yes', A('deenergize', A('load_transfer', A('scene', A('eop_report', A('spare_eq', O('Restored: harden the site')))))))),
+        ans('No', A('scene', A('eop_report', O('Monitor the site and review physical security')))))))}
 ];
 // Adds a template's tree to file d, reusing library actions it already has (matched by key). Returns the new tree.
 function addTemplate(d, tpl){
@@ -565,7 +800,8 @@ function addTemplate(d, tpl){
     return n;
   };
   const t = blankTree(tpl.name);
-  Object.assign(t, {side:tpl.side, domain:tpl.domain, root:tpl.root || '', mtd:tpl.mtd || '', rto:tpl.rto || '', desc:tpl.desc || '', node:build(tpl.spec, 'then')});
+  const rk = tpl.rootKey || '', rootLib = tpl.side === 'prevention' ? BT.threats : BT.cons;
+  Object.assign(t, {side:tpl.side, domain:tpl.domain, rootKey:own(rootLib, rk) ? rk : '', root:tpl.root || (own(rootLib, rk) ? rootLib[rk] : ''), mtd:tpl.mtd || '', rto:tpl.rto || '', desc:tpl.desc || '', node:build(tpl.spec, 'then')});
   d.trees.push(t); d.cur = t.id;
   return t;
 }
@@ -772,14 +1008,15 @@ function layoutTree(t){
 }
 
 /* ============================== filters (View mode) ============================== */
-const FLT = {disr:new Set(), time:new Set(), rev:new Set(), appr:new Set(), phase:new Set(), evid:new Set(), q:''};
+const FLT = {disr:new Set(), time:new Set(), rev:new Set(), appr:new Set(), phase:new Set(), evid:new Set(), bar:new Set(), q:''};
 const FLT_FIELDS = {disr:'disruption', time:'time', rev:'reversible', appr:'approval', phase:'phase', evid:'evidence'};
-const fltActive = () => mode === 'view' && (Object.keys(FLT_FIELDS).some(k => FLT[k].size) || !!FLT.q);
-function fltClear(){ for (const k of Object.keys(FLT_FIELDS)) FLT[k].clear(); FLT.q = ''; }
+const fltActive = () => mode === 'view' && (Object.keys(FLT_FIELDS).some(k => FLT[k].size) || FLT.bar.size > 0 || !!FLT.q);
+function fltClear(){ for (const k of Object.keys(FLT_FIELDS)) FLT[k].clear(); FLT.bar.clear(); FLT.q = ''; }
 function actionMatches(a){
   if (!a) return false;
   for (const [k, f] of Object.entries(FLT_FIELDS)) if (FLT[k].size && !FLT[k].has(a[f])) return false;
-  if (FLT.q) { const q = FLT.q.toLowerCase(); if (![a.name, a.desc, a.owner, a.ref, a.barriers].some(s => String(s || '').toLowerCase().includes(q))) return false; }
+  if (FLT.bar.size && !a.links.some(l => [...FLT.bar].some(r => linkHas(l, r)))) return false;
+  if (FLT.q) { const q = FLT.q.toLowerCase(); if (![a.name, a.desc, a.owner, a.ref, a.barriers, ...a.links.map(linkLabel)].some(s => String(s || '').toLowerCase().includes(q))) return false; }
   return true;
 }
 
@@ -936,8 +1173,13 @@ function actionFields(a){
     `<div>${fSelect('Cost', a.id, 'cost', a.cost, opts(COST))}</div></div>`;
   h += fText('Owner', a.id, 'owner', a.owner);
   h += fText('Framework reference (e.g. RS.MI-01 · CIP-008)', a.id, 'ref', a.ref);
-  h += fText('Bowtie barriers this action supports', a.id, 'barriers', a.barriers);
-  h += `<div class="hint">Barrier names for now, separated by commas. A direct link to Bowtie Studio barriers comes later.</div>`;
+  h += `<label class="f">Bowtie barriers this action supports</label><div class="chips links">` +
+    (a.links.length ? a.links.map((l, i) => { const st = linkStatus(l); return `<span class="chip lk lk-${st}" title="${st === 'in' ? 'Found in the bowtie' : st === 'lib' ? 'In the Bowtie Studio library, not in the linked bowtie' : 'Not found in the linked bowtie'}">${esc(linkLabel(l))}<b data-unlinkbar="${i}" data-aid="${esc(a.id)}" title="Remove link">×</b></span>`; }).join('') : '<span class="hint">None linked yet.</span>') + `</div>`;
+  const ch = barrierChoices(tree()); let grp = null;
+  h += `<select data-addlink="1" data-aid="${esc(a.id)}"><option value="">+ Link a barrier…</option>` + ch.map((c, i) => {
+    let o = ''; if (c.group !== grp) { o += (grp !== null ? '</optgroup>' : '') + `<optgroup label="${esc(c.group)}">`; grp = c.group; }
+    return o + `<option value="${i}"${a.links.some(l => sameItem(l, c.l)) ? ' disabled' : ''}>${esc(linkLabel(c.l))}</option>`; }).join('') + (grp !== null ? '</optgroup>' : '') + `</select>`;
+  h += fText('Barrier notes', a.id, 'barriers', a.barriers);
   h += fMd(a.id, a.desc, 7);
   return h;
 }
@@ -986,13 +1228,22 @@ function treePanel(){
   h += `<div class="stats"><div class="stat"><b>${nQ}</b><span>decisions</span></div><div class="stat"><b>${nA}</b><span>action steps</span></div><div class="stat"><b>${D.actions.length}</b><span>library actions</span></div><div class="stat"><b>${D.trees.length}</b><span>trees in file</span></div></div>`;
   let b = fText('Tree name', t.id, 'name', t.name);
   b += `<div class="attrgrid"><div>${fSelect('Bowtie side', t.id, 'side', t.side, [['prevention', 'Prevention (threat)'], ['mitigation', 'Mitigation (consequence)']])}</div><div>${fSelect('Incident type', t.id, 'domain', t.domain, [['cyber', 'Cyber'], ['outage', 'Operational outage']])}</div></div>`;
-  b += fText(t.side === 'prevention' ? 'Bowtie threat' : 'Bowtie consequence', t.id, 'root', t.root);
-  b += fText('Bowtie diagram (file or title)', t.id, 'bowtie', t.bowtie);
+  const rows = rootRows(t), lib = t.side === 'prevention' ? BT.threats : BT.cons, rk = rows.findIndex(r => sameItem(r, rootOf(t)));
+  b += `<label class="f">${t.side === 'prevention' ? 'Bowtie threat' : 'Bowtie consequence'}</label><select data-rootpick="1"><option value="">${t.root && rk < 0 && !own(lib, t.rootKey) ? esc(t.root) + ' (not linked)' : '— not linked —'}</option>` +
+    (rows.length ? `<optgroup label="${esc(D.btLink.title)}">` + rows.map((r, i) => `<option value="s:${i}"${i === rk ? ' selected' : ''}>${esc(r.label || r.key || r.id)}</option>`).join('') + `</optgroup>` : '') +
+    `<optgroup label="Bowtie Studio library">` + Object.entries(lib).map(([k, v]) => `<option value="k:${esc(k)}"${rk < 0 && t.rootKey === k ? ' selected' : ''}>${esc(v)}</option>`).join('') + `</optgroup></select>`;
+  b += fText('Label shown on this tree', t.id, 'root', t.root);
   b += `<div class="attrgrid"><div>${fText('RTO', t.id, 'rto', t.rto)}</div><div>${fText('MTD', t.id, 'mtd', t.mtd)}</div></div>`;
   b += `<div class="hint">Recovery time objective and maximum tolerable downtime of the affected service (NIST SP 800-34). Compare them with each action's time to implement.</div>`;
   b += fText('Owner', t.id, 'owner', t.owner);
   b += fMd(t.id, t.desc, 5);
   h += sec('tree', 'This tree', b);
+  let bl = D.btLink ? `<div class="hint">Linked to <b>${esc(D.btLink.title)}</b>: ${D.btLink.threats.length} threats, ${D.btLink.consequences.length} consequences. Barrier choices come from it first.</div>`
+    : `<div class="hint">No bowtie linked. Threats, consequences and barriers come from the Bowtie Studio library, so links still work with any bowtie built from it.</div>`;
+  bl += `<div class="actions"><button data-act="bt-store">Use the bowtie open in Bowtie Studio</button><button data-act="bt-file">Link a bowtie file…</button>${D.btLink ? '<button data-act="bt-unlink">Unlink</button>' : ''}</div>`;
+  bl += fText('Bowtie diagram note (file or title)', t.id, 'bowtie', t.bowtie);
+  bl += `<div class="hint">In Bowtie Studio, select a barrier, threat or consequence and click <b>Open in Decision trees</b> to see the actions and trees linked to it.</div>`;
+  h += sec('btlink', 'Bowtie link', bl, D.btLink ? '<span class="cnt">linked</span>' : '');
   h += sec('trees', 'Trees in this file', `<div class="treelist">` + D.trees.map(x => `<div class="vlink${x.id === t.id ? ' on' : ''}" data-tree="${esc(x.id)}">${esc(x.name)}<small>${x.side === 'prevention' ? 'Prevention' : 'Mitigation'}</small></div>`).join('') + `</div>` +
     `<div class="actions"><button data-act="add-tree">+ Blank tree</button><button data-act="dup-tree">Duplicate</button>${D.trees.length > 1 ? '<button class="danger" data-act="del-tree">Delete tree</button>' : ''}</div>` +
     fText('File title', 'file', 'title', D.title), `<span class="cnt">${D.trees.length}</span>`);
@@ -1022,6 +1273,10 @@ function filterHTML(){
   h += grp('Approval level', 'appr', Object.entries(APPR).filter(([v]) => v).map(([v, o]) => chip('appr', v, o.label)));
   h += grp('Evidence impact', 'evid', Object.entries(EVID).filter(([v]) => v).map(([v, o]) => chip('evid', v, o.label)));
   h += grp('Phase', 'phase', Object.entries(PHASE).map(([v, o]) => chip('phase', v, o.label, o.color)));
+  const bars = new Map();
+  walkNodes(t.node, n => { const a = n.type === 'action' && actionById(n.actionId); if (a) for (const l of a.links) if (![...bars.keys()].some(r => linkHas(l, r))) bars.set(linkRef(l), linkLabel(l)); });
+  for (const r of FLT.bar) if (!bars.has(r)) bars.set(r, own(BT.barriers, r) ? BT.barriers[r] : (btFindBarrier(r) || {}).label || r);
+  if (bars.size) h += `<label class="f">Bowtie barrier</label><div class="chips">` + [...bars].sort((x, y) => x[1].localeCompare(y[1])).map(([r, l]) => `<span class="chip${FLT.bar.has(r) ? ' on' : ''}" data-fltbar="${esc(r)}">${esc(l)}</span>`).join('') + `</div>`;
   h += `</details>`;
   if (on) h += `<div class="fltsum${hit ? '' : ' warn'}">${hit} of ${tot} action steps match. Others are dimmed.</div>`;
   return h;
@@ -1042,7 +1297,7 @@ function viewBody(){
   if (a) {
     h += actionBadges(a);
     const row = (k, v) => v ? `<tr><td>${k}</td><td>${esc(v)}</td></tr>` : '';
-    h += `<table class="htable">${row('Category', CATS[a.cat])}${row('Evidence impact', a.evidence && EVID[a.evidence].label)}${row('Tip-off risk', a.tipoff && TIP[a.tipoff].label)}${row('Effort', a.effort && EFFORT[a.effort].label)}${row('Effectiveness', a.effect && EFFECT[a.effect].label)}${row('Cost', a.cost && COST[a.cost].label)}${row('Owner', a.owner)}${row('Reference', a.ref)}${row('Bowtie barriers', a.barriers)}${row('Time box', n.timebox)}</table>`;
+    h += `<table class="htable">${row('Category', CATS[a.cat])}${row('Evidence impact', a.evidence && EVID[a.evidence].label)}${row('Tip-off risk', a.tipoff && TIP[a.tipoff].label)}${row('Effort', a.effort && EFFORT[a.effort].label)}${row('Effectiveness', a.effect && EFFECT[a.effect].label)}${row('Cost', a.cost && COST[a.cost].label)}${row('Owner', a.owner)}${row('Reference', a.ref)}${row('Bowtie barriers', a.links.map(linkLabel).join(' · '))}${row('Barrier notes', a.barriers)}${row('Time box', n.timebox)}</table>`;
     h += `<div class="md">${md(a.desc)}</div>`;
   } else h += `<div class="md">${md(n.desc)}</div>`;
   if (n.children.length) h += `<h3>Next</h3>` + n.children.map(c => `<div class="vlink" data-goto="${esc(c.id)}">${c.via === 'answer' ? `<b>${esc(c.answer || '?')}:</b> ` : c.via === 'fallback' ? '<b>If not possible:</b> ' : c.via === 'parallel' ? '<b>In parallel:</b> ' : '→ '}${esc(nodeLabel(c))}</div>`).join('');
@@ -1051,7 +1306,7 @@ function viewBody(){
 
 /* ============================== table mode (action library) ============================== */
 const TCOLS = [['name', 'Action'], ['phase', 'Phase', PHASE], ['cat', 'Category', CATS], ['disruption', 'Disruption', DISR], ['time', 'Time', TIME], ['reversible', 'Reversibility', REV],
-  ['evidence', 'Evidence', EVID], ['tipoff', 'Tip-off', TIP], ['approval', 'Approval', APPR], ['effort', 'Effort', EFFORT], ['effect', 'Effectiveness', EFFECT], ['cost', 'Cost', COST], ['owner', 'Owner'], ['ref', 'Reference'], ['barriers', 'Bowtie barriers']];
+  ['evidence', 'Evidence', EVID], ['tipoff', 'Tip-off', TIP], ['approval', 'Approval', APPR], ['effort', 'Effort', EFFORT], ['effect', 'Effectiveness', EFFECT], ['cost', 'Cost', COST], ['owner', 'Owner'], ['ref', 'Reference'], ['links', 'Bowtie barriers'], ['barriers', 'Barrier notes']];
 function renderTable(){
   const el = $('#tbl');
   const rows = [...D.actions].sort((a, b) => (Object.keys(PHASE).indexOf(a.phase) - Object.keys(PHASE).indexOf(b.phase)) || (Number(a.disruption || 9) - Number(b.disruption || 9)) || a.name.localeCompare(b.name));
@@ -1061,6 +1316,7 @@ function renderTable(){
     h += `<tr data-row="${esc(a.id)}">`;
     for (const [k, , map] of TCOLS) {
       const cls = `c-${k}${a.id === selAction ? ' tsel' : ''}`;
+      if (k === 'links') { h += `<td class="${cls}" data-row="${esc(a.id)}" title="Edit links in the panel">${a.links.map(l => esc(linkLabel(l))).join('<br>') || '<span class="muted">—</span>'}</td>`; continue; }
       if (map) {
         const o = map === CATS ? [['', '—'], ...opts(CATS)] : opts(map);
         const color = map === DISR ? (DISR[a.disruption] || DISR['']).color : map === PHASE ? PHASE[a.phase].color : map === REV ? (REV[a.reversible] || REV['']).color : '';
@@ -1086,7 +1342,7 @@ function initTable(){
   let snap = null;
   el.addEventListener('focusin', e => { if (e.target.dataset.tk) snap = snapshot(); });
   el.addEventListener('input', e => {
-    const t = e.target, a = actionById(t.dataset.tid); if (!a || !TCOLS.some(c => c[0] === t.dataset.tk)) return;
+    const t = e.target, a = actionById(t.dataset.tid); if (!a || t.dataset.tk === 'links' || !TCOLS.some(c => c[0] === t.dataset.tk)) return;
     a[t.dataset.tk] = t.value; if (t.tagName === 'TEXTAREA') autoGrow(t); persist(); render.lazy();
   });
   el.addEventListener('change', e => {
@@ -1217,14 +1473,19 @@ const HELP = {
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
 <ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
-<li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools. Note the bowtie threat or consequence on each tree, and the barriers each action supports, so the two can be linked.</li></ul>`},
+<li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools.</li></ul>
+<h4>Link to the bowtie</h4>
+<ul><li>Each tree starts from a bowtie <b>threat</b> (prevention) or <b>consequence</b> (mitigation). Pick it in the tree panel.</li>
+<li>Each library action lists the <b>bowtie barriers</b> it supports. Starter actions come linked to Bowtie Studio library barriers, so they match any bowtie built from its templates.</li>
+<li><b>Use the bowtie open in Bowtie Studio</b> or <b>Link a bowtie file</b> to pick from your own diagram's threats, consequences and barriers, including ones you added yourself.</li>
+<li>In Bowtie Studio, select a barrier and click <b>Open in Decision trees</b>: this page opens in View mode filtered to the actions linked to it.</li></ul>`},
   view:{title:'View mode: reading a decision tree', body:`
 <h4>Read from left to right</h4>
 <ul><li>Start at the trigger, answer each amber question, and follow the arrows to the actions and outcomes.</li>
 <li>Prefer the mildest action that works. Drastic options sit behind <b>if not possible</b> arrows or behind questions that justify them.</li>
 <li>Red badges mark irreversible steps and steps that destroy evidence. Check who must approve before you start them.</li></ul>
 <h4>Filter</h4>
-<ul><li>Open <b>Filter actions</b> to show only actions with certain ratings, for example reversible actions under 1 hour that an incident lead can approve. Other actions are dimmed.</li>
+<ul><li>Open <b>Filter actions</b> to show only actions with certain ratings, for example reversible actions under 1 hour that an incident lead can approve, or only actions linked to one bowtie barrier. Other actions are dimmed.</li>
 <li>Click any box to read its full description, ratings and sources.</li></ul>`},
   table:{title:'Table mode: the action library', body:`
 <h4>Rate every action on the same scales</h4>
@@ -1277,7 +1538,16 @@ function addChild(type, via, opt = {}){
   select(n.id, true);
 }
 function cloneNode(n){ const c = JSON.parse(JSON.stringify(n)); walkNodes(c, x => { x.id = uid(); }); return c; }
+function linkBowtie(raw, from){
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.threats) || !Array.isArray(raw.consequences)) { toast('That is not a Bowtie Studio diagram'); return; }
+  const snap = bowtieSnapshot(raw); if (!snap) return;
+  mutate(() => { D.btLink = snap; });
+  toast('Linked bowtie “' + snap.title + '” ' + from);
+}
 function doAct(act){
+  if (act === 'bt-file') { $('#btFile').click(); return; }
+  if (act === 'bt-unlink') { mutate(() => { D.btLink = null; }); toast('Bowtie unlinked (library links stay)'); return; }
+  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('bowtie-studio.v1')); } catch(e) {} if (!raw) { toast('No bowtie is open in Bowtie Studio in this browser'); return; } linkBowtie(raw, 'from Bowtie Studio'); return; }
   const f = findNode(sel);
   if (act === 'add-tree') { const t = blankTree(); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); requestAnimationFrame(fit); return; }
   if (act === 'dup-tree') { const t0 = tree(); const t = JSON.parse(JSON.stringify(t0)); t.id = uid(); t.name = t0.name + ' (copy)'; t.node = cloneNode(t0.node); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); return; }
@@ -1332,6 +1602,12 @@ function onField(e){
 panel.addEventListener('input', onField);
 panel.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('filters')) { render.fltOpen = d.open; return; } if (!d.dataset || !d.dataset.sec) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
 panel.addEventListener('change', e => {
+  if (e.target.dataset.addlink) { const a = actionById(e.target.dataset.aid), c = barrierChoices(tree())[Number(e.target.value)]; if (a && c && a.links.length < 30 && !a.links.some(l => sameItem(l, c.l))) mutate(() => { a.links.push({key:c.l.key, id:c.l.id, label:c.l.label}); }); return; }
+  if (e.target.dataset.rootpick) { const t = tree(), v = e.target.value; let it = null;
+    if (v.startsWith('s:')) it = rootRows(t)[Number(v.slice(2))];
+    else if (v.startsWith('k:')) { const k = v.slice(2), lib = t.side === 'prevention' ? BT.threats : BT.cons; if (own(lib, k)) it = {key:k, id:'', label:lib[k]}; }
+    else if (v === '') it = {key:'', id:'', label:t.root};
+    if (it) mutate(() => { t.rootKey = it.key; t.rootId = it.id; t.root = it.label; }); return; }
   if (e.target.dataset.pickaction) { const f = findNode(sel); const v = e.target.value; if (f && (!v || actionById(v))) mutate(() => { f.node.actionId = v; }); return; }
   onField(e);
   if (editSnap && editSnap !== snapshot()) { pushUndo(editSnap); editSnap = snapshot(); }
@@ -1343,6 +1619,10 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const fl = e.target.closest('[data-flt]');
+  const fb2 = e.target.closest('[data-fltbar]');
+  if (fb2) { const r = fb2.dataset.fltbar; FLT.bar.has(r) ? FLT.bar.delete(r) : FLT.bar.add(r); render.fltOpen = true; render(); renderPanel(); return; }
+  const ul = e.target.closest('[data-unlinkbar]');
+  if (ul) { const a = actionById(ul.dataset.aid), i = Number(ul.dataset.unlinkbar); if (a && a.links[i]) mutate(() => { a.links.splice(i, 1); }); return; }
   if (fl && own(FLT_FIELDS, fl.dataset.flt)) { const set = FLT[fl.dataset.flt]; const v = fl.dataset.v; set.has(v) ? set.delete(v) : set.add(v); render.fltOpen = true; render(); renderPanel(); return; }
   if (e.target.closest('[data-fltclear]')) { fltClear(); render(); renderPanel(); return; }
   const ds = e.target.closest('[data-disr]');
@@ -1462,6 +1742,11 @@ function exportPNG(){
   img.onerror = () => toast('PNG export failed – try SVG');
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+$('#btFile').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  file.text().then(txt => { let raw; try { raw = JSON.parse(txt); } catch(err) { toast('Could not read: ' + err.message); return; } linkBowtie(raw, 'from ' + file.name); });
+  e.target.value = '';
+});
 $('#file').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
   file.text().then(txt => {
@@ -1498,6 +1783,28 @@ document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on
 try { if (localStorage.getItem('decision-trees.panel') === 'collapsed') togglePanel(true); } catch(e) {}
 render(); renderPanel(); updateButtons();
 requestAnimationFrame(fit);
+// Links from Bowtie Studio: #barrier=<key or id> filters actions; #root=<key or id> opens the tree for a threat or consequence.
+function treeUsesAny(t, ids){ let hit = false; walkNodes(t.node, n => { if (n.type === 'action' && ids.has(n.actionId)) hit = true; }); return hit; }
+function applyHash(){
+  let p; try { p = new URLSearchParams(location.hash.slice(1)); } catch(e) { return; }
+  const bar = (p.get('barrier') || '').slice(0, 300), root = (p.get('root') || '').slice(0, 300), tr = p.get('tree');
+  if (!bar && !root && !tr) return;
+  if (tr && D.trees.some(t => t.id === tr)) D.cur = tr;
+  if (root) {
+    const ts = D.trees.filter(t => t.rootKey === root || t.rootId === root);
+    if (ts.length) { if (!ts.some(t => t.id === D.cur)) D.cur = ts[0].id; toast(ts.length > 1 ? ts.length + ' trees start from this item. Pick one in the tree list.' : 'Opened the tree for this bowtie item'); }
+    else toast('No decision tree starts from that bowtie item yet');
+  }
+  if (bar) {
+    fltClear(); FLT.bar.add(bar); render.fltOpen = true;
+    const ids = new Set(D.actions.filter(a => a.links.some(l => linkHas(l, bar))).map(a => a.id));
+    if (!ids.size) toast('No action is linked to that barrier yet');
+    else { if (!treeUsesAny(tree(), ids)) { const t = D.trees.find(x => treeUsesAny(x, ids)); if (t) D.cur = t.id; } toast(ids.size + (ids.size > 1 ? ' actions are' : ' action is') + ' linked to this barrier'); }
+  }
+  sel = null; persist(); setMode('view'); requestAnimationFrame(fit);
+}
+applyHash();
+window.addEventListener('hashchange', applyHash);
 window.__dtree = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openWalk, addTemplate, TEMPLATES };
 </script>
 </body>
