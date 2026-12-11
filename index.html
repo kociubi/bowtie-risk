@@ -3099,7 +3099,7 @@ function filterHTML(){
     if (!d.threats.length && !d.consequences.length) summary = `<div class="fltsum warn">Nothing matches every filter, so the whole diagram is shown. <button data-fltclear="1">Clear</button></div>`;
   }
   const n = FLT.host.size + FLT.tcat.size + FLT.ccat.size + FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
-  return `<details class="filters"${fltActive() || render.fltOpen ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
+  return `<details class="filters"${(render.fltOpen != null ? render.fltOpen : fltActive()) ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
     <div class="fltrow"><input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}"><button class="fltclear" data-fltclear="1"${n ? '' : ' disabled'} title="Remove all filters">Clear filters</button></div>${h}</details>${summary}`;
 }
 function viewPanel(){ viewPanelBody(); $('#panel').insertAdjacentHTML('afterbegin', filterHTML()); }
@@ -3536,7 +3536,7 @@ function onField(e){
   render(); persist();
 }
 panel.addEventListener('input', onField);
-panel.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.sec || libQuery.trim()) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
+panel.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('filters')) { render.fltOpen = d.open; return; } if (!d.dataset || !d.dataset.sec || libQuery.trim()) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
 panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ownerNew') { e.preventDefault(); doAct('add-owner'); } if (e.key === 'Enter' && e.target.classList.contains('ownerren')) e.target.blur(); });
 panel.addEventListener('change', e => {
   if (e.target.classList.contains('hostsel')) {

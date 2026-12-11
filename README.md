@@ -28,3 +28,7 @@ Open `index.html` in Chrome, Edge or Firefox. Diagrams autosave in the browser; 
 
 ## License
 MIT. See [LICENSE](LICENSE).
+
+## Tests
+
+Automated browser tests (Playwright) live in [`tests/`](tests/). Run them with `python tests/run_all.py`; see [tests/README.md](tests/README.md).

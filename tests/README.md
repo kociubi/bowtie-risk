@@ -1,0 +1,34 @@
+# Bowtie Studio tests
+
+Browser tests that drive `index.html` in headless Chromium with Playwright. Each test prints what it
+checked; `run_all.py` turns that into pass or fail.
+
+```bash
+pip install playwright
+python -m playwright install chromium      # or set CHROME_PATH to an existing Chrome / Chromium
+python tests/run_all.py                    # everything
+python tests/run_all.py table_mode security_xss   # just these
+```
+
+A test fails if it raises, exits non-zero, reports page errors, or (XSS test) any injected script runs.
+Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` to test another copy of the app.
+
+| Test | What it covers |
+|---|---|
+| security_xss | Opens a diagram with 400+ hostile strings in every field and walks every mode; no script may run |
+| security_csp_and_bad_files | Content Security Policy blocks network access; malformed and malicious files are rejected or cleaned |
+| security_tampered_storage | Tampered browser storage (mode, table settings, sections) cannot inject or break the app |
+| custom_apps_and_malicious_file | Adding, saving, reopening and deleting custom apps, plus a hostile file with fake apps |
+| svg_export_wellformed | SVG export is well-formed XML (PNG export depends on it) |
+| builder_hosting_png | Guided builder tailoring for each hosting choice and PNG export |
+| template_builder_flow | Opening a utility template through the builder |
+| grid_mod_builder / grid_mod_templates | Grid modernization templates: every key exists, every template builds |
+| scenario_categories | Category filter in the builder and library |
+| presentation_pdf | Presentation pages and PDF output (landscape cover, portrait detail pages) |
+| template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
+| app_tags / applications_list / app_hosting | App tags, the Applications list, per-app hosting and the hosting filter |
+| owners | Owner list: add, rename, delete, persist |
+| likelihood_and_filters / clear_filters / filter_panel_state | Likelihood, View-mode filters, Clear filters, and the Filter section keeping its open or closed state |
+| type_categories / type_category_edge_cases | Threat and consequence type icons |
+| collapsible_sections / editor_button_rows | Panel sections and editor button layout |
+| table_mode | Table mode: editing, add, delete, undo, column toggles |
