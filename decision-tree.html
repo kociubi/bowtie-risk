@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Decision Trees</title>
+<style>
+:root{--bg:#eef0f4;--panel:#ffffff;--ink:#1d2433;--muted:#6b7385;--line:#e3e6ec;--accent:#3b6cf6;--soft:#f5f7fb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.4 Inter,"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);
+  display:grid;grid-template-rows:54px 1fr;grid-template-columns:1fr 330px;height:100vh;overflow:hidden}
+header{grid-column:1/3;display:flex;align-items:center;gap:4px;padding:0 12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;background:var(--panel);border-bottom:1px solid var(--line);z-index:2}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-right:14px;white-space:nowrap}
+.brand svg{flex:none}
+.sep{width:1px;height:24px;background:var(--line);margin:0 6px}
+button,.btn{font:inherit;font-size:13px;border:1px solid transparent;background:transparent;color:var(--ink);padding:6px 10px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover,.btn:hover{background:var(--soft);border-color:var(--line)}
+button:disabled{opacity:.4;cursor:default;background:transparent;border-color:transparent}
+button.primary{background:var(--accent);color:#fff}
+button.primary:hover{background:#2f5be0}
+button.danger{color:#c4262e}
+button.danger:hover{background:#fff1f1;border-color:#f3c9cb}
+.spacer{flex:1}
+#zoomLabel{font-size:12px;color:var(--muted);width:44px;text-align:center}
+main{position:relative;overflow:hidden;background:#fff}
+#stage{width:100%;height:100%;display:block;cursor:grab;user-select:none}
+#stage.panning{cursor:grabbing}
+#stage .node{cursor:pointer}
+#stage .addbtn{cursor:pointer}
+#stage .addbtn:hover rect{stroke-dasharray:0}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:16px 16px 40px}
+aside h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+aside h2 .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+aside h3{font-size:12px;color:var(--muted);margin:22px 0 8px;font-weight:600}
+label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,108,246,.15)}
+textarea{resize:vertical;min-height:58px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0;cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.actions button{border-color:var(--line);background:#fff}
+.actions button:hover{background:var(--soft)}
+button.add-t,.actions button.add-t{background:#eaf1ff;border-color:#9db7fb;color:#1e45b8;font-weight:600}button.add-t:hover,.actions button.add-t:hover{background:#d8e5ff}
+button.add-c,.actions button.add-c{background:#ffeeee;border-color:#f0a3a6;color:#a3262b;font-weight:600}button.add-c:hover,.actions button.add-c:hover{background:#ffdede}
+button.add-b,.actions button.add-b{background:#e8f7ef;border-color:#8fd3ad;color:#14683d;font-weight:600}button.add-b:hover,.actions button.add-b:hover{background:#d3f0e0}
+.actions button.act-mv{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight:600}.actions button.act-mv:hover{background:#dfe3f8}
+.actions button.act-dup{background:#f4ecff;border-color:#c9b0f2;color:#6331b8;font-weight:600}.actions button.act-dup:hover{background:#e9dcff}
+button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color:#7a5300;font-weight:600}button.add-e:hover,.actions button.add-e:hover{background:#ffedb8}
+.hint{font-size:12px;color:var(--muted);line-height:1.55}
+.hint kbd{font:11px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.stat{background:var(--soft);border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:11px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:#fff}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(59,108,246,.18)}
+#inline{position:absolute;display:none;z-index:5;font:600 13px/17px Inter,"Segoe UI",system-ui,sans-serif;text-align:center;border:2px solid var(--accent);border-radius:8px;padding:8px;resize:none;background:#fff;color:#1d2433;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.modal{position:fixed;inset:0;background:rgba(15,20,35,.45);display:flex;align-items:center;justify-content:center;z-index:40}
+.modal[hidden]{display:none}
+.sheet{background:#fff;border-radius:14px;width:min(1040px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.3)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+.sheet-head h1{font-size:17px;margin:0}
+.sheet-body{padding:18px 20px;overflow:auto}
+.sheet-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.sheet-foot:empty{display:none}
+.cat{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 0 10px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;background:#fff;transition:.12s}
+.card:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(59,108,246,.15);transform:translateY(-1px)}
+.card b{display:block;font-size:14px;margin-bottom:4px}
+.card .te{font-size:12px;color:#b4471b;font-weight:600;margin-bottom:6px}
+.card .meta{font-size:11.5px;color:var(--muted)}
+.card .src{font-size:11px;color:var(--muted);margin-top:6px;font-style:italic}
+.card.new{border-style:dashed;display:flex;flex-direction:column;justify-content:center}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.picklist{border:1px solid var(--line);border-radius:10px;max-height:46vh;overflow:auto;padding:4px}
+.pick{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px}
+.pick:hover{background:var(--soft)}
+.pick input{margin-top:3px}
+.pick small{display:block;color:var(--muted);font-size:11.5px}
+.lib{margin-top:6px}
+.lib input[type=search]{width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;margin-bottom:6px;outline:none}
+.lib input[type=search]:focus{border-color:var(--accent)}
+.libsub{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 0 4px;font-weight:700}
+.libitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px;margin:4px 0;font-size:12.5px;white-space:normal;line-height:1.3}
+.libitem:hover{border-color:var(--accent);background:#f6f8ff}
+.libitem .plus{color:var(--accent);font-weight:700}
+.libitem .r{margin-left:auto;color:var(--muted);font-size:10.5px;white-space:nowrap}
+.libitem.rec{border-color:#bcd0ff;background:#f4f7ff}
+.htable{width:100%;border-collapse:collapse;font-size:13px}
+.htable th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.htable td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.htable th:nth-child(n+3),.htable td:nth-child(n+3){text-align:center;width:90px}
+#wSys td:nth-child(3),#wSys th:nth-child(3){width:auto;text-align:left;white-space:nowrap}
+#wSys td:nth-child(4),#wSys th:nth-child(4){width:40px}
+#wSys select{max-width:300px}
+.statusbar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0;background:#e3e6ec}
+.statusbar span{display:block}
+.liblist{max-height:340px;overflow:auto;padding-right:2px}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{padding:5px 12px;border-radius:7px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600;border-color:var(--line)}
+body.view-mode .edit-only{display:none}
+body.collapsed{grid-template-columns:1fr 0}
+body.collapsed aside{display:none}
+.md{font-size:13px;line-height:1.55;color:var(--ink)}
+.md h4,.md h5,.md h6{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 4px}
+.md p{margin:6px 0}.md ul,.md ol{margin:4px 0;padding-left:20px}.md li{margin:2px 0}
+.md code,code{font:11.5px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:4px;padding:0 4px}
+.md a{color:var(--accent)}
+.md blockquote{margin:6px 0;padding:4px 10px;border-left:3px solid var(--line);color:var(--muted)}
+.mdprev{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;margin-top:6px;max-height:260px;overflow:auto;background:#fcfcfd}
+.vtitle{font-size:17px;font-weight:700;margin:2px 0 8px;line-height:1.3}
+.vlink{padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center}
+.vlink:hover{background:var(--soft)}
+.vlink.inline{display:inline;padding:0;color:var(--accent)}
+.sw{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none;margin-right:5px;vertical-align:middle}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.badge{font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;background:color-mix(in srgb,var(--c) 14%,white);color:color-mix(in srgb,var(--c) 75%,black);border:1px solid color-mix(in srgb,var(--c) 35%,white)}
+.badge.plain{background:var(--soft);color:var(--muted);border-color:var(--line)}
+.badge.sm{font-size:10.5px;padding:1px 7px}
+code.code{font-size:11px;margin-left:auto}
+#present{position:fixed;inset:0;z-index:30;background:#e9ecf1;display:flex;flex-direction:column}
+#present[hidden]{display:none}
+.ptools{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line);font-size:13px}
+.pscroll{overflow:auto;padding:24px 0}
+.ppage.first{page:cover}.ppage:not(.first){width:8.5in;min-height:11in;page:detail}
+.ppage{width:11in;min-height:8.5in;box-sizing:border-box;margin:0 auto 24px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:.45in .5in;font-size:11pt}
+.pbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:14px;font-size:13pt}
+.pbar span{font-size:10pt;color:var(--muted)}
+.pstats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:10.5pt;color:var(--muted)}
+.pstats b{color:var(--ink)} .pstats i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.cont-tag{font-weight:400;color:var(--muted)}
+.pcards{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start;margin-top:16px}
+.pcard{break-inside:avoid;border:1px solid var(--line);border-left:4px solid #9aa3b5;border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.pcard.k-threat{border-left-color:#3b6cf6}.pcard.k-cons{border-left-color:#e0474c}.pcard.k-ef{border-left-color:#e0a100}.pcard.k-hazard{border-left-color:#f5c400}.pcard.k-top{border-left-color:#ff8a3c}.pcard.k-barrier{border-left-color:#2fb170}.pcard.k-efb{border-left-color:#d9c27a}
+.phead{display:flex;gap:8px;align-items:center;font-size:9pt;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ptitle{font-weight:700;font-size:11.5pt;margin:3px 0 2px}
+.pref{font-size:9pt;color:var(--muted)}
+.pcard .md{font-size:9.5pt}
+.preg{width:100%;border-collapse:collapse;font-size:8.5pt}
+.preg th{text-align:left;border-bottom:1.5px solid var(--ink);padding:4px 5px}
+.preg td{border-bottom:1px solid var(--line);padding:4px 5px;vertical-align:top}
+.preg tr{break-inside:avoid}
+@page{size:letter portrait;margin:0}
+@page cover{size:letter landscape;margin:0}
+@page detail{size:letter portrait;margin:0}
+@media print{
+  body{display:block;height:auto;overflow:visible;background:#fff}
+  body.presenting>*:not(#present){display:none!important}
+  #present{position:static;display:block;background:#fff}
+  .ptools{display:none}
+  .pscroll{overflow:visible;padding:0}
+  .ppage{margin:0;box-shadow:none;break-after:page;min-height:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.chip.app{font-weight:700;font-size:11px;color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,transparent);padding:3px 7px}
+.chip.app.on{background:var(--c);color:#fff;border-color:var(--c)}
+.chips.apps{gap:4px}
+.appgrp{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 4px}
+.badge.app{font-weight:700}
+.addapp{margin:8px 0 4px}.addapp summary{cursor:pointer;color:var(--accent);font-size:13px}
+.addapp .row{display:flex;gap:8px;align-items:flex-end}.addapp .row>div{flex:1}.addapp input[type=color]{width:42px;height:32px;padding:2px}
+.myapps{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}.myapp{display:flex;align-items:center;gap:8px;font-size:13px}
+.myapp span:nth-child(2){flex:1}.myapp span.x{width:18px;text-align:center;color:var(--line)}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
+.ownerren{flex:1;padding:4px 8px;font-size:13px}.myapp span.cnt{flex:0 0 auto;color:var(--muted);font-size:12px}.addowner{display:flex;gap:8px;margin-top:6px}.addowner>div:first-child{flex:1}
+.filters{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 12px;background:var(--soft)}
+.filters summary{cursor:pointer;font-weight:600;font-size:13px}.filters .fltrow{display:flex;gap:6px;align-items:center;margin:8px 0 2px}.filters #fltQ{flex:1;min-width:0;box-sizing:border-box;padding:6px 9px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13px;background:#fff}.fltclear{white-space:nowrap;font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;color:var(--ink)}.fltclear:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.fltclear:disabled{opacity:.45;cursor:default}
+.filters .chips{gap:4px}.filters .chip{font-size:12px;padding:3px 8px}
+.fltsum{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fltsum.warn{color:#b45309}
+.fltsum button{font-size:12px;padding:2px 8px}
+.chip.cat{display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}.chip.cat svg{flex:0 0 auto}.badge.cat{display:inline-flex;align-items:center;gap:4px}
+details.sec{border-top:1px solid var(--line);margin-top:10px}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0 4px;user-select:none}
+details.sec>summary::-webkit-details-marker,details.subsec>summary::-webkit-details-marker{display:none}
+details.sec>summary h3{margin:0!important;flex:1}
+details.sec>summary::after{content:'';width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+details.sec[open]>summary::after{transform:rotate(45deg)}
+details.sec>summary .cnt,details.subsec>summary .cnt{font-size:11px;color:var(--muted);background:var(--soft);border-radius:9px;padding:1px 7px}
+details.sec .secbody{padding-bottom:4px}
+details.subsec{margin:2px 0}
+details.subsec>summary{list-style:none;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0;display:flex;align-items:center;gap:6px}
+details.subsec>summary::before{content:'';width:5px;height:5px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.subsec[open]>summary::before{transform:rotate(45deg)}
+.actions.addrow{flex-wrap:nowrap;margin-top:10px}.actions.addrow{gap:6px}.actions.addrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;min-width:0;font-size:12.5px}
+.actions.editrow{flex-wrap:nowrap;margin-top:6px}.actions.editrow{gap:6px}.actions.editrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;font-size:12.5px}
+.myapp.hashost{align-items:flex-start}.myapp.hashost>span:nth-child(2){display:flex;flex-direction:column;gap:3px}
+.hostsel{font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%}
+.badge.app.vend{border-style:dashed}
+#toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+/* table mode */
+#tbl textarea{min-height:0}
+.btable td.c-desc textarea{max-height:72px;overflow:auto}.btable td.c-desc textarea:focus{max-height:320px}
+#tbl{display:none;position:absolute;inset:0;overflow:auto;background:#f7f8fb;padding:14px 16px 40px}
+body.table-mode #tbl{display:block}
+body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
+#tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
+#tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
+#tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
+.btable{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.btable th,.btable td{border-right:1px solid #e8ebf1;border-bottom:1px solid #e8ebf1;padding:4px 5px;vertical-align:top;text-align:left}
+.btable thead th{position:sticky;background:#fff;z-index:1;font-size:11.5px;font-weight:700;color:#3d4559;white-space:nowrap}
+.btable thead tr:first-child th{top:0;height:30px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.btable thead tr:nth-child(2) th{top:30px}
+.btable th.g-threat{background:#eaf1ff;color:#1e45b8}.btable th.g-cons{background:#ffeeee;color:#a3262b}
+.btable th.g-barrier{background:#e8f7ef;color:#14683d}.btable th.g-ef{background:#fff6dc;color:#7a5300}.btable th.g-efb{background:#fbf6e6;color:#6b5a1f}
+.btable td.g-threat{background:#f7faff}.btable td.g-cons{background:#fff8f8}.btable td.g-ef{background:#fffbef}
+.btable th.gh{border-bottom:2px solid currentColor}
+#panel .tptabs{display:flex;gap:6px;margin:8px 0 10px}#panel .tptabs button{flex:1 1 0;justify-content:center;font-size:12.5px;font-weight:600;padding:5px 6px;border:1px solid}
+#panel .tp-desc{background:#e6f6f4;border-color:#8fd1c8;color:#0f766e}#panel .tp-desc.on{background:#0f766e;color:#fff;border-color:#0f766e}
+#panel .tp-apps{background:#fff1e6;border-color:#f6b98a;color:#c2410c}#panel .tp-apps.on{background:#ea580c;color:#fff;border-color:#ea580c}
+#panel .tp-all{background:#eef0fb;border-color:#b5bce6;color:#3a4396}#panel .tp-all.on{background:#3a4396;color:#fff;border-color:#3a4396}
+#panel .tpname{font-weight:600;font-size:14px;margin:4px 0 6px}
+.btable td.tsel{box-shadow:inset 0 0 0 2px var(--accent)}.btable td[data-row]{cursor:pointer}.btable td[data-row] textarea,.btable td[data-row] input{cursor:text}
+.btable td.tblank{background:#fafbfc}
+.btable textarea,.btable input,.btable select{font:inherit;font-size:12.5px;width:100%;border:1px solid transparent;border-radius:5px;background:transparent;padding:3px 4px;color:var(--ink)}
+.btable textarea{resize:none;overflow:hidden;line-height:1.35;display:block}
+.btable textarea:hover,.btable input:hover,.btable select:hover{border-color:#dfe3ea;background:#fff}
+.btable textarea:focus,.btable input:focus,.btable select:focus{outline:none;border-color:var(--accent);background:#fff}
+.btable td.c-label{min-width:190px;width:230px}.btable td.c-desc{min-width:220px}.btable td.c-code{white-space:nowrap;color:var(--muted);font-size:11.5px;padding-top:8px}
+.btable td.c-cat,.btable td.c-likelihood,.btable td.c-severity,.btable td.c-eff,.btable td.c-status{min-width:108px}
+.btable td.c-type,.btable td.c-owner{min-width:130px}.btable td.c-ref{min-width:120px}.btable td.c-apps{min-width:90px}
+.btable td.g-threat.c-label textarea{font-weight:600;color:#16306f}.btable td.g-cons.c-label textarea{font-weight:600;color:#741a1f}.btable td.g-ef.c-label textarea{color:#5c3f00}
+.btable .tacts{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px;opacity:.55}.btable td:hover .tacts,.btable td.tsel .tacts{opacity:1}
+.btable .tb{font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:5px;background:#fff}
+.btable .tapps{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border:1px dashed transparent;background:transparent;width:100%;min-height:24px}.btable .tapps:hover{border-color:#cfd5e0;background:#fff}
+.btable .tapps .chip{font-size:10px;padding:1px 5px}.btable .tnone{color:#a3aab8;font-size:11px}
+.btable td[class*=" lv-"] select,.btable td[class*=" sv-"] select,.btable td[class*=" ef-"] select,.btable td[class*=" st-"] select{font-weight:600}
+.btable .lv-rare select,.btable .sv-low select,.btable .ef-effective select,.btable .st-implemented select{color:#1f8a52}
+.btable .lv-unlikely select{color:#5c8f1e}.btable .lv-possible select,.btable .sv-medium select,.btable .ef-adequate select{color:#a77a00}
+.btable .lv-likely select,.btable .sv-high select{color:#c2620c}.btable .lv-almost_certain select,.btable .sv-critical select,.btable .ef-weak select,.btable .st-not_implemented select{color:#c4262e}
+.btable .st-in_progress select{color:#2563eb}.btable .st-planned select{color:#7c3aed}.btable .ef-unknown select{color:#8a92a3}
+#tbl .tfoot{margin-top:10px}
+button.helpbtn{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight:600}button.helpbtn:hover{background:#dfe3f8}
+.helptabs{margin-bottom:12px}.helpbody{max-width:820px}.helpbody h4{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#3d4559}.helpbody ul{margin:4px 0 8px;padding-left:20px}.helpbody li{margin:4px 0}.helpbody p{margin:4px 0 8px}
+kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc}
+.w-sm{display:none}
+header>*{flex-shrink:0}
+@media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
+@media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
+@media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+/* ============================== decision trees ============================== */
+a.btn{text-decoration:none}
+.seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
+.seg.tool a:hover{background:#fff}
+.seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
+body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
+#treeSel{width:auto;max-width:260px;font-size:13px;padding:5px 8px}
+.badge.disr{color:#fff;border-color:transparent;background:var(--c)}
+.attrgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.used{font-size:12px;color:var(--muted);margin:6px 0 2px}
+.warnbox{font-size:12.5px;background:#fff6dc;border:1px solid #ebc65a;color:#7a5300;border-radius:8px;padding:6px 9px;margin:8px 0}
+.keyrow{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;margin:4px 0 8px}
+.keyrow i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.treelist{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.treelist .vlink.on{background:#eaf1ff;font-weight:600}
+.treelist .vlink small{margin-left:auto;color:var(--muted);font-size:11px}
+/* walk-through */
+#walk{position:fixed;inset:0;z-index:30;background:#e9ecf1;display:flex;flex-direction:column}
+#walk[hidden]{display:none}
+.wbody{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:24px;max-width:1200px;width:100%;margin:0 auto;box-sizing:border-box}
+.wcard{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.10);padding:22px 26px;align-self:start}
+.wcap{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.wtitle{font-size:22px;font-weight:700;margin:6px 0 10px;line-height:1.3}
+.wchoices{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.wchoices button{border:1px solid var(--line);background:#fff;font-size:14px;padding:10px 16px;border-radius:10px}
+.wchoices button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.wchoices button.fb{background:#fff6dc;border-color:#ebc65a;color:#7a5300}
+.wlog{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.10);padding:16px 18px;align-self:start}
+.wlog ol{margin:8px 0 0;padding-left:20px;font-size:13px}
+.wlog li{margin:6px 0}
+.wlog time{color:var(--muted);font-size:11.5px;margin-right:4px}
+.wnote{width:100%;margin-top:14px}
+#tbl .btable td select{min-width:116px}#tbl .btable td.c-time select,#tbl .btable td.c-effort select,#tbl .btable td.c-cost select,#tbl .btable td.c-tipoff select,#tbl .btable td.c-effect select{min-width:104px}#tbl .btable td.c-reversible select,#tbl .btable td.c-approval select,#tbl .btable td.c-evidence select{min-width:150px}#tbl .btable td.c-ref,#tbl .btable td.c-owner,#tbl .btable td.c-barriers{min-width:150px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="26" height="18" viewBox="0 0 26 18"><rect x="1" y="6" width="7" height="6" rx="1.5" fill="#3b6cf6"/><path d="M14 2 L19 6 L14 10 L9 6 Z" fill="#e0a100" transform="translate(0 3)"/><rect x="20" y="1" width="5" height="5" rx="1.5" fill="#2fb170"/><rect x="20" y="12" width="5" height="5" rx="1.5" fill="#e5484d"/><path d="M8 9 H10 M18 7 L20 4 M18 11 L20 14" stroke="#6b7385" stroke-width="1.2" fill="none"/></svg>
+    <span class="brandname">Decision Trees</span>
+  </div>
+  <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to Bowtie Studio">Bowtie</a><a class="on" href="decision-tree.html" title="Incident decision trees (this page)" aria-current="page">Decision trees</a></div>
+  <div class="sep"></div>
+  <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the decision tree">Edit</button><button data-mode="view" title="Read-only: filter actions and read their details">View</button><button data-mode="table" title="Edit the action library as a table">Table</button><button data-mode="present" title="Walk through a tree step by step and record decisions">Walk through</button></div>
+  <div class="sep"></div>
+  <select id="treeSel" title="Tree shown"></select>
+  <button id="bAddTree" class="edit-only" title="Add a blank tree to this file">+ Tree</button>
+  <div class="sep edit-only"></div>
+  <button id="bNew" class="edit-only" title="New blank file">New</button>
+  <button id="bTemplates" class="edit-only" title="Add a starter tree">Templates</button>
+  <button id="bOpen" title="Open a .json decision tree file">Open…</button>
+  <button id="bSave" title="Save as .json (Ctrl+S)">Save</button>
+  <div class="sep edit-only"></div>
+  <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶<span class="w-md"> Undo</span></button>
+  <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷<span class="w-md"> Redo</span></button>
+  <div class="spacer"></div>
+  <button id="bZoomOut" title="Zoom out">−</button>
+  <span id="zoomLabel">100%</span>
+  <button id="bZoomIn" title="Zoom in">+</button>
+  <button id="bFit" title="Fit to screen (F)">Fit</button>
+  <div class="sep"></div>
+  <button id="bSvg" title="Export as SVG"><span class="w-lg">Export </span>SVG</button>
+  <button id="bPng" class="primary" title="Export as PNG"><span class="w-lg">Export </span>PNG</button>
+  <div class="sep"></div>
+  <button id="bHelp" class="helpbtn" title="Help for this mode (?)">?<span class="w-md"> Help</span></button>
+  <button id="bPanel" title="Show or hide the side panel (\)">Panel ⟩</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main id="main">
+  <svg id="stage" xmlns="http://www.w3.org/2000/svg"><g id="vp"></g></svg>
+  <textarea id="inline"></textarea>
+  <div id="tbl"></div>
+  <div id="toast"></div>
+</main>
+<div id="modal" class="modal" hidden><div class="sheet"><div class="sheet-head"><h1 id="mTitle"></h1><button id="mClose" title="Close (Esc)">✕</button></div><div class="sheet-body" id="mBody"></div><div class="sheet-foot" id="mFoot"></div></div></div>
+<aside id="panel"></aside>
+<div id="walk" hidden></div>
+
+<script>
+'use strict';
+/* ============================== constants ============================== */
+const FONT = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif';
+const ACCENT = '#3b6cf6';
+const STORE_KEY = 'decision-trees.v1';
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+
+// Action attribute scales (see the spec: CISA containment trade-offs, NIST SP 800-61r3 authority, NIST SP 800-34 RTO/MTD)
+const DISR = {
+  '': {label:'Unknown',  short:'?', color:'#a3aab8', desc:'Not rated yet'},
+  '1':{label:'1 None',     short:'None',     color:'#2fb170', desc:'No noticeable effect on the business'},
+  '2':{label:'2 Minor',    short:'Minor',    color:'#8cc63f', desc:'One team or system affected'},
+  '3':{label:'3 Moderate', short:'Moderate', color:'#f2b62d', desc:'A business process degraded'},
+  '4':{label:'4 Major',    short:'Major',    color:'#f08a24', desc:'A critical service down'},
+  '5':{label:'5 Severe',   short:'Severe',   color:'#c4262e', desc:'Organization-wide or customer-facing outage'}
+};
+const TIME = {'':{label:'Unknown', short:''}, m15:{label:'Under 15 min', short:'≤15 min'}, h1:{label:'Under 1 h', short:'≤1 h'}, h4:{label:'Under 4 h', short:'≤4 h'}, d1:{label:'Under 1 day', short:'≤1 day'}, d1p:{label:'Over 1 day', short:'>1 day'}};
+const REV = {'':{label:'Unknown', short:'', color:'#a3aab8'}, instant:{label:'Instant (toggle back)', short:'Reversible', color:'#2fb170'}, effort:{label:'Reversible with effort', short:'Undo takes effort', color:'#f2b62d'}, no:{label:'Irreversible', short:'Irreversible', color:'#c4262e'}};
+const EVID = {'':{label:'Unknown'}, none:{label:'None'}, some:{label:'Some loss'}, destroys:{label:'Destroys volatile evidence'}};
+const TIP = {'':{label:'Unknown or n/a'}, low:{label:'Low'}, med:{label:'Medium'}, high:{label:'High'}};
+const APPR = {'':{label:'Not set', short:''}, responder:{label:'Responder', short:'Responder'}, lead:{label:'Incident lead', short:'IR lead'}, manager:{label:'IT or OT manager', short:'Manager'}, exec:{label:'Executive', short:'Executive'}, exec_reg:{label:'Executive plus legal or regulator', short:'Exec + legal'}};
+const EFFORT = {'':{label:'Not set'}, S:{label:'S (one person)'}, M:{label:'M (a team)'}, L:{label:'L (several teams or outside help)'}};
+const EFFECT = {'':{label:'Unknown'}, full:{label:'Full'}, partial:{label:'Partial'}};
+const COST = {'':{label:'Not set'}, low:{label:'Low'}, med:{label:'Medium'}, high:{label:'High'}};
+const PHASE = {
+  investigate:{label:'Investigate', color:'#6366f1'},
+  notify:{label:'Notify', color:'#0891b2'},
+  contain:{label:'Contain', color:'#ea580c'},
+  eradicate:{label:'Eradicate', color:'#c4262e'},
+  recover:{label:'Recover', color:'#2f9e5f'}
+};
+const CATS = {network:'Network', identity:'Identity', email:'Email', endpoint:'Endpoint', application:'Application', data:'Data and backups', physical:'Physical and field', communications:'Communications'};
+const VIA = {then:{label:'Then'}, answer:{label:'Answer'}, fallback:{label:'If not possible'}, parallel:{label:'In parallel'}};
+const TYPES = {
+  trigger:{title:'Trigger', color:'#3b6cf6', w:196},
+  decision:{title:'Decision', color:'#e0a100', w:204},
+  action:{title:'Action', color:'#2fb170', w:226},
+  outcome:{title:'Outcome', color:'#2f9e5f', w:180}
+};
+const THEMES = {
+  light:{name:'Light', bg:'#ffffff', grid:'#e9ecf2', ink:'#1d2433', muted:'#6b7385', line:'#9aa3b5', fb:'#d08a00', shadow:0.10,
+    trigger:{fill:'#eaf1ff', stroke:'#3b6cf6', ink:'#16306f', cap:'#3b6cf6'}, decision:{fill:'#fff6dc', stroke:'#e0a100', ink:'#5c3f00', cap:'#b98400'},
+    action:{fill:'#ffffff', stroke:'#cfd4de', ink:'#1d2433', cap:'#6b7385'}, outcome:{fill:'#e8f7ef', stroke:'#2fb170', ink:'#14532d', cap:'#2f9e5f'}, pill:'#f1f3f7', pillInk:'#3d4559'},
+  dark:{name:'Dark', bg:'#131722', grid:'#1e2330', ink:'#e7eaf0', muted:'#8b93a7', line:'#5d667c', fb:'#f0be45', shadow:0.45,
+    trigger:{fill:'#182647', stroke:'#5b8cff', ink:'#dbe5ff', cap:'#86a9ff'}, decision:{fill:'#352a0e', stroke:'#e0a100', ink:'#ffe8a8', cap:'#f0be45'},
+    action:{fill:'#1e2330', stroke:'#394154', ink:'#e7eaf0', cap:'#8b93a7'}, outcome:{fill:'#13301f', stroke:'#2fb170', ink:'#c9f2d9', cap:'#6fd39b'}, pill:'#2a3142', pillInk:'#c9cfdb'},
+  print:{name:'Print (mono)', bg:'#ffffff', grid:'#f0f0f0', ink:'#111111', muted:'#555555', line:'#444444', fb:'#444444', shadow:0,
+    trigger:{fill:'#ffffff', stroke:'#111111', ink:'#111111', cap:'#555555'}, decision:{fill:'#f2f2f2', stroke:'#111111', ink:'#111111', cap:'#555555'},
+    action:{fill:'#ffffff', stroke:'#111111', ink:'#111111', cap:'#555555'}, outcome:{fill:'#ffffff', stroke:'#111111', ink:'#111111', cap:'#555555'}, pill:'#eeeeee', pillInk:'#111111'}
+};
+
+/* ============================== model ============================== */
+let uidN = 0;
+const uid = () => 'n' + Date.now().toString(36) + (uidN++).toString(36) + Math.random().toString(36).slice(2,5);
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const defaultSettings = () => ({theme:'light', showBadges:true, showDesc:false, legend:true});
+const mkNode = (type, label = '', via = 'then') => ({id:uid(), type, label, desc:'', via, answer:'', actionId:'', timebox:'', children:[]});
+const mkAction = (name = 'New action') => ({id:uid(), key:'', name, desc:'', phase:'contain', cat:'', disruption:'', time:'', reversible:'', evidence:'', tipoff:'', effort:'', approval:'', effect:'', cost:'', owner:'', ref:'', barriers:''});
+function blankTree(name = 'New decision tree'){
+  return {id:uid(), name, side:'mitigation', domain:'cyber', root:'', bowtie:'', mtd:'', rto:'', owner:'', desc:'', node:mkNode('trigger', 'What happened?')};
+}
+function blankFile(){ const t = blankTree(); return {title:'Incident decision trees', settings:defaultSettings(), actions:[], trees:[t], cur:t.id}; }
+
+const str = (v, max = 4000) => typeof v === 'string' ? v.slice(0, max) : (typeof v === 'number' ? String(v) : '');
+const pick = (map, v) => own(map, v) ? v : '';
+let normN = 0;
+function normNode(n, depth, ids, actionIds){
+  if (!n || typeof n !== 'object' || depth > 40 || normN++ > 3000) return null;
+  let id = str(n.id, 40); if (!ID_RE.test(id) || ids.has(id)) id = uid(); ids.add(id);
+  const type = own(TYPES, n.type) ? n.type : 'action';
+  const out = {id, type, label:str(n.label, 300), desc:str(n.desc), via:own(VIA, n.via) ? n.via : 'then', answer:str(n.answer, 80), actionId:'', timebox:str(n.timebox, 80), children:[]};
+  const a = str(n.actionId, 40); if (type === 'action' && actionIds.has(a)) out.actionId = a;
+  if (Array.isArray(n.children)) for (const c of n.children.slice(0, 50)) { const k = normNode(c, depth + 1, ids, actionIds); if (k) out.children.push(k); }
+  return out;
+}
+function normalize(d){
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('not a decision tree file');
+  normN = 0;
+  const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+  const settings = defaultSettings();
+  if (own(THEMES, s.theme)) settings.theme = s.theme;
+  for (const k of ['showBadges', 'showDesc', 'legend']) if (typeof s[k] === 'boolean') settings[k] = s[k];
+  const actions = [], aids = new Set();
+  for (const a of (Array.isArray(d.actions) ? d.actions.slice(0, 1000) : [])) {
+    if (!a || typeof a !== 'object') continue;
+    let id = str(a.id, 40); if (!ID_RE.test(id) || aids.has(id)) id = uid(); aids.add(id);
+    actions.push({id, key:str(a.key, 60), name:str(a.name, 300) || 'Untitled action', desc:str(a.desc), phase:own(PHASE, a.phase) ? a.phase : 'contain', cat:pick(CATS, a.cat),
+      disruption:pick(DISR, str(a.disruption)), time:pick(TIME, a.time), reversible:pick(REV, a.reversible), evidence:pick(EVID, a.evidence), tipoff:pick(TIP, a.tipoff),
+      effort:pick(EFFORT, a.effort), approval:pick(APPR, a.approval), effect:pick(EFFECT, a.effect), cost:pick(COST, a.cost), owner:str(a.owner, 120), ref:str(a.ref, 300), barriers:str(a.barriers, 600)});
+  }
+  const trees = [], tids = new Set(), nids = new Set();
+  for (const t of (Array.isArray(d.trees) ? d.trees.slice(0, 100) : [])) {
+    if (!t || typeof t !== 'object') continue;
+    let id = str(t.id, 40); if (!ID_RE.test(id) || tids.has(id)) id = uid(); tids.add(id);
+    let node = normNode(t.node, 0, nids, aids);
+    if (!node) node = mkNode('trigger', 'What happened?');
+    node.type = 'trigger'; node.via = 'then';
+    trees.push({id, name:str(t.name, 200) || 'Untitled tree', side:t.side === 'prevention' ? 'prevention' : 'mitigation', domain:t.domain === 'outage' ? 'outage' : 'cyber',
+      root:str(t.root, 300), bowtie:str(t.bowtie, 300), mtd:str(t.mtd, 60), rto:str(t.rto, 60), owner:str(t.owner, 120), desc:str(t.desc), node});
+  }
+  if (!trees.length) trees.push(blankTree());
+  const cur = trees.some(t => t.id === d.cur) ? d.cur : trees[0].id;
+  return {title:str(d.title, 200) || 'Incident decision trees', settings, actions, trees, cur};
+}
+
+const tree = () => D.trees.find(t => t.id === D.cur) || D.trees[0];
+const actionById = id => D.actions.find(a => a.id === id);
+function walkNodes(n, fn, parent = null, depth = 0){ fn(n, parent, depth); for (const c of n.children) walkNodes(c, fn, n, depth + 1); }
+function findNode(id, t = tree()){
+  if (!id || !t) return null;
+  let hit = null;
+  walkNodes(t.node, (n, p) => { if (!hit && n.id === id) hit = {node:n, parent:p, tree:t}; });
+  return hit;
+}
+function usesOf(actionId){
+  const out = [];
+  for (const t of D.trees) walkNodes(t.node, n => { if (n.type === 'action' && n.actionId === actionId) out.push({tree:t, node:n}); });
+  return out;
+}
+function nodeLabel(n){
+  if (n.type === 'action') { const a = actionById(n.actionId); return a ? a.name : (n.label || 'Unassigned action'); }
+  return n.label || (n.type === 'decision' ? 'Untitled question' : 'Untitled');
+}
+
+/* ============================== starter library and templates ============================== */
+// Each library action: [name, phase, cat, disruption, time, reversible, evidence, tipoff, effort, approval, effect, ref, description]
+const SRC = {
+  r: '[CISA #StopRansomware: I\'ve been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)',
+  fed: '[CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)',
+  nist: '[NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final)',
+  cp: '[NIST SP 800-34 Rev. 1, Contingency Planning Guide](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-34r1.pdf)',
+  cip: '[NERC CIP-008-7](https://nerc.com/pa/Stand/Reliability%20Standards/CIP-008-7.pdf)'
+};
+const LIB = {
+  brief:      ['Brief leadership and open an incident bridge', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.MA-01 · RS.CO', 'Start incident management: name an incident lead, open an out-of-band bridge (phone, not the possibly compromised email or chat) and brief leadership.\n\nSource: ' + SRC.r],
+  switch_off: ['Take affected subnets offline at the switch', 'contain', 'network', '4', 'm15', 'effort', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01', 'When several systems or subnets are affected, take the network offline at the switch level. Prioritize isolating critical systems. Coordinate out of band so the attacker is not tipped off.\n\nSource: ' + SRC.r],
+  unplug:     ['Unplug affected devices or drop them from Wi-Fi', 'contain', 'endpoint', '3', 'h1', 'effort', 'none', 'high', 'M', 'lead', 'partial', 'RS.MI-01', 'Fallback when the network cannot be taken offline: unplug affected devices from the network or remove them from Wi-Fi.\n\nSource: ' + SRC.r],
+  power_down: ['Power down affected devices', 'contain', 'endpoint', '4', 'm15', 'effort', 'destroys', 'high', 'M', 'manager', 'full', 'RS.MI-01', '**Last resort.** Only if devices cannot be disconnected any other way: powering off destroys volatile memory evidence such as encryption keys and running processes.\n\nSource: ' + SRC.r],
+  edr_iso:    ['Isolate affected hosts with EDR network containment', 'contain', 'endpoint', '2', 'm15', 'instant', 'none', 'med', 'S', 'lead', 'full', 'RS.MI-01', 'Use endpoint detection and response (EDR) host isolation to cut affected hosts off from the network while keeping the management channel for investigation.\n\nSource: ' + SRC.fed],
+  image:      ['Capture memory and disk images of sample hosts', 'investigate', 'data', '1', 'h1', 'instant', 'none', 'low', 'M', 'responder', 'full', 'RS.AN-03', 'Before eradication, preserve evidence: memory and disk images of sample affected hosts, snapshots of affected cloud volumes, volatile logs and malware samples.\n\nSources: ' + SRC.r + ', ' + SRC.fed],
+  remote_off: ['Disable VPN, remote access and SSO entry points', 'contain', 'identity', '4', 'h1', 'instant', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01', 'Disable virtual private networks, remote access servers, single sign-on resources and cloud or public-facing assets that could allow continued access.\n\nSource: ' + SRC.r],
+  block_ioc:  ['Block known attacker IPs and domains', 'contain', 'network', '1', 'm15', 'instant', 'none', 'med', 'S', 'responder', 'partial', 'RS.MI-01', 'Block and log traffic to known attacker IP addresses at the firewall and stop DNS resolution of known attacker domains.\n\nSource: ' + SRC.fed],
+  report_le:  ['Report to CISA and FBI and engage the IR retainer', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'exec', 'full', 'RS.CO-02 · RS.CO-03', 'Report the incident to CISA, the local FBI field office or IC3, and engage your incident response retainer or cyber insurer. Ask law enforcement about available decryptors.\n\nSource: ' + SRC.r],
+  reset_creds:['Reset passwords and rotate keys for affected accounts', 'eradicate', 'identity', '2', 'h4', 'no', 'none', 'high', 'M', 'lead', 'full', 'RS.MI-02', 'Once the environment is clean, reset passwords for affected and privileged accounts and rotate keys and service secrets. Doing this too early alerts the attacker.\n\nSources: ' + SRC.r + ', ' + SRC.fed],
+  rebuild:    ['Rebuild affected systems from known-good images', 'recover', 'endpoint', '3', 'd1p', 'no', 'destroys', 'low', 'L', 'manager', 'full', 'RS.MI-02 · RC.RP-02', 'Rebuild prioritized systems from standard images or infrastructure as code. Image systems first if evidence is still needed.\n\nSource: ' + SRC.r],
+  restore:    ['Restore data from offline backups in priority order', 'recover', 'data', '2', 'd1', 'effort', 'none', 'low', 'L', 'manager', 'full', 'RC.RP-02 · RC.RP-03', 'Restore from offline, encrypted backups using a predefined critical asset list. Only clean, rebuilt systems rejoin the network.\n\nSource: ' + SRC.r],
+  revoke:     ['Revoke active sessions and tokens for the account', 'contain', 'identity', '1', 'm15', 'instant', 'none', 'med', 'S', 'responder', 'partial', 'RS.MI-01', 'Sign the user out everywhere and revoke refresh tokens. Low impact and a safe first step while the sign-in is investigated.\n\nSource: ' + SRC.fed],
+  disable_acct:['Disable the compromised account', 'contain', 'identity', '2', 'm15', 'instant', 'none', 'high', 'S', 'lead', 'full', 'RS.MI-01', 'Disable the account entirely. Stronger than a password reset, but the user cannot work and the attacker will notice.\n\nSource: ' + SRC.fed],
+  reset_mfa:  ['Reset password and re-register MFA', 'eradicate', 'identity', '1', 'h1', 'no', 'none', 'high', 'S', 'lead', 'full', 'RS.MI-02', 'Reset the password with the user on a verified channel and remove any multi-factor methods the attacker registered.'],
+  mail_rules: ['Remove malicious inbox rules and forwarding', 'eradicate', 'email', '1', 'm15', 'effort', 'some', 'med', 'S', 'responder', 'full', 'RS.MI-02', 'Export the rules for evidence, then delete inbox rules and forwarding that hide or forward mail.'],
+  purge_mail: ['Search and purge the phishing message from all mailboxes', 'eradicate', 'email', '1', 'h1', 'no', 'some', 'med', 'S', 'lead', 'full', 'RS.MI-02', 'Find every copy of the malicious message, keep one sample for evidence, and remove the rest.'],
+  recall_pay: ['Ask the bank to recall or freeze the payment', 'recover', 'communications', '1', 'h1', 'no', 'none', 'low', 'S', 'exec', 'partial', 'RC.RP-02', 'Call the bank immediately: recalls are most likely to work within the first hours. Report the fraud to IC3.'],
+  warn:       ['Warn staff and affected partners about the impersonation', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'med', 'S', 'lead', 'full', 'RS.CO-03', 'Tell staff, and any customers or vendors who received messages, that the account was misused. Use a channel other than the compromised mailbox.'],
+  cond_access:['Block risky sign-ins with conditional access', 'contain', 'identity', '3', 'h1', 'instant', 'none', 'med', 'M', 'manager', 'partial', 'PR.AA · RS.MI-01', 'Temporarily block sign-ins from unexpected countries or unmanaged devices for the affected group. May lock out legitimate travelers.'],
+  vendor:     ['Check vendor status and open a priority ticket', 'investigate', 'application', '1', 'm15', 'instant', 'none', 'low', 'S', 'responder', 'partial', 'RS.AN', 'Check the vendor status page, recent changes and certificates, then open a priority-1 ticket with the vendor.'],
+  activate_cp:['Activate the contingency plan and recovery team', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'manager', 'full', 'RC.RP-01', 'Activation and notification phase: the authorized role declares the outage, activates the plan and notifies the recovery team.\n\nSource: ' + SRC.cp],
+  restart:    ['Restart head-end application services', 'recover', 'application', '3', 'm15', 'instant', 'some', 'low', 'S', 'lead', 'partial', 'RC.RP-02', 'Restart services in the documented order. Collect logs first: a restart can clear the evidence of what failed.'],
+  failover:   ['Fail over to the standby or DR head-end', 'recover', 'application', '3', 'h4', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-02', 'Switch to the standby or disaster recovery instance. Failing back later takes planning, so confirm data replication is current first.\n\nSource: ' + SRC.cp],
+  hold_rd:    ['Suspend scheduled remote disconnects and reconnects', 'contain', 'application', '2', 'm15', 'instant', 'none', 'low', 'S', 'manager', 'full', 'RS.MI-01', 'Stop queued remote disconnect and reconnect jobs so customers are not left disconnected while the system is unreliable.'],
+  manual_reads:['Switch billing to estimated or manual reads', 'recover', 'physical', '3', 'd1', 'effort', 'none', 'low', 'L', 'manager', 'partial', 'RC.RP-02', 'If reads cannot be recovered before the billing window, use estimated reads or send meter readers to priority accounts.'],
+  cust_comms: ['Notify customer service and post customer messaging', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RC.CO-03', 'Give the call center talking points and post an update if customers are affected (usage portal, prepay, disconnects).'],
+  isolate_hes:['Disconnect the head-end from external networks', 'contain', 'network', '4', 'm15', 'effort', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01', 'If a cyber cause is suspected, cut the head-end off from vendor, cloud and corporate connections. Meters keep metering but remote operations stop.'],
+  notify_ops: ['Notify system operations and the reliability coordinator', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.CO', 'Tell operators which substations lost visibility and inform the reliability coordinator as your procedures require.'],
+  backup_comms:['Switch to the backup communications path', 'recover', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'lead', 'partial', 'PR.IR · RC.RP-02', 'Move telemetry to the backup path (licensed radio, cellular or satellite) where one exists.'],
+  manual_ops: ['Staff substations and operate manually', 'recover', 'physical', '3', 'h4', 'effort', 'none', 'low', 'L', 'manager', 'partial', 'RC.RP-02', 'Dispatch field crews to critical substations and operate by phone instruction until telemetry returns.'],
+  backup_cc:  ['Transfer operations to the backup control center', 'recover', 'physical', '4', 'h4', 'effort', 'none', 'low', 'L', 'exec', 'full', 'EOP-008 · RC.RP-02', 'Move control room operations to the backup control center following the EOP-008 plan.'],
+  isolate_ot: ['Isolate the OT network from corporate IT', 'contain', 'network', '4', 'm15', 'effort', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01 · CIP-005', 'Open the IT/OT boundary (firewall deny-all or physical disconnect) so a threat in corporate IT cannot reach control systems, and the reverse.'],
+  cip_report: ['Notify E-ISAC and CISA within 1 hour (CIP-008)', 'notify', 'communications', '1', 'h1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'CIP-008-7 R4', 'For a Reportable Cyber Security Incident, initial notice to E-ISAC and CISA is due within one hour of determining it is reportable. Updates follow within 7 calendar days of new information.\n\nSource: ' + SRC.cip]
+};
+function libAction(key){
+  const v = LIB[key]; const a = mkAction(v[0]);
+  Object.assign(a, {key, phase:v[1], cat:v[2], disruption:v[3], time:v[4], reversible:v[5], evidence:v[6], tipoff:v[7], effort:v[8], approval:v[9], effect:v[10], ref:v[11], desc:v[12]});
+  return a;
+}
+// spec node shorthands: T(trigger), Q(decision), A(library key), O(outcome); children follow. via is set by the parent: Q children are answers.
+const TRG = (label, ...kids) => ({type:'trigger', label, kids});
+const Q = (label, ...kids) => ({type:'decision', label, kids});
+const A = (key, ...kids) => ({type:'action', key, kids});
+const O = (label, desc = '') => ({type:'outcome', label, desc, kids:[]});
+const ans = (answer, n) => Object.assign(n, {answer, via:'answer'});
+const fb = n => Object.assign(n, {via:'fallback'});
+const TEMPLATES = [
+  {id:'ransomware', cat:'Cybersecurity', name:'Ransomware: encryption in progress', side:'mitigation', domain:'cyber', root:'Operations disrupted by ransomware encryption',
+    src:'CISA #StopRansomware, CISA federal playbooks',
+    desc:'Contain fast without destroying evidence. Drastic network isolation is used only when several systems are affected, and powering devices off is the last resort.\n\nSources: ' + SRC.r + ', ' + SRC.fed,
+    spec:TRG('Encryption or ransom notes found on servers',
+      A('brief', Q('Are several systems or subnets affected?',
+        ans('Yes', A('switch_off', fb(A('unplug', fb(A('power_down')))),
+          A('image', Q('Is the attacker using remote access (VPN, RDP, SSO)?',
+            ans('Yes', A('remote_off', A('report_le', O('Contained: move to eradication', 'Reset credentials (`Reset passwords and rotate keys`), rebuild and restore. Declare containment complete when no new signs of compromise appear.')))),
+            ans('No or unknown', A('block_ioc', A('report_le', O('Contained: move to eradication')))))))),
+        ans('No, one or a few hosts', A('edr_iso', fb(A('unplug')), A('image', A('block_ioc', O('Contained: hunt for other footholds', 'Search for new admin accounts, unusual VPN logins and remote management tools before declaring containment.'))))))))},
+  {id:'bec', cat:'Cybersecurity', name:'Business email compromise or account takeover', side:'prevention', domain:'cyber', root:'Compromised credentials in use',
+    src:'CISA federal playbooks',
+    desc:'Start with low-impact, reversible steps while the sign-in is confirmed, and escalate for privileged or payment accounts.\n\nSource: ' + SRC.fed,
+    spec:TRG('Suspicious sign-in or new inbox rule on a user account',
+      Q('Is the activity confirmed malicious?',
+        ans('Not yet', A('revoke', O('Monitor and re-assess within 1 hour'))),
+        ans('No', O('Close as a false positive')),
+        ans('Yes', A('revoke', Q('Is it a privileged or payments account?',
+          ans('Yes', A('disable_acct', A('mail_rules', Q('Were fraudulent payment requests sent?',
+            ans('Yes', A('recall_pay', A('warn', O('Contained: review other accounts')))),
+            ans('No', A('purge_mail', O('Contained: review other accounts'))))))),
+          ans('No', A('reset_mfa', fb(A('disable_acct')), A('mail_rules', A('purge_mail', O('Contained: review other accounts', 'Check sign-in logs for the same source on other accounts. If several accounts are hit, consider conditional access.'))))))))))},
+  {id:'ami_hes', cat:'Electric Utility', name:'AMI head-end system outage', side:'mitigation', domain:'outage', root:'Loss of meter reads and remote operations', mtd:'3 days (billing window)', rto:'8 hours',
+    src:'NIST SP 800-34 contingency planning',
+    desc:'An outage with an unknown cause. Rule out a cyber cause first, then restore within the RTO or move to contingency operations.\n\nSource: ' + SRC.cp,
+    spec:TRG('Head-end system unavailable or meters not reporting',
+      A('vendor', Q('Is a cyber cause suspected?',
+        ans('Yes', A('isolate_hes', O('Hand off to the cyber incident trees', 'Switch to the ransomware or account takeover tree once the cause is known.'))),
+        ans('No', Q('Can service be restored within the RTO?',
+          ans('Yes', A('restart', fb(A('failover')), O('Restored: validate data and backfill reads'))),
+          ans('No', A('activate_cp', A('hold_rd', A('failover', fb(A('manual_reads')), A('cust_comms', O('Recovered: reconstitute and return to normal', 'Reconstitution phase: test and validate the system, then return to normal operations.\n\nSource: ' + SRC.cp)))))))))))},
+  {id:'scada_comms', cat:'Electric Utility', name:'Loss of SCADA communications', side:'mitigation', domain:'outage', root:'Loss of visibility and control of field devices',
+    src:'NIST SP 800-34, NERC CIP-008-7, EOP-008',
+    desc:'Restore visibility through backup paths first. If a cyber cause is suspected, isolate OT and meet the CIP-008 one-hour notification.\n\nSources: ' + SRC.cp + ', ' + SRC.cip,
+    spec:TRG('SCADA lost communications with substations',
+      A('notify_ops', A('backup_comms', Q('Did the backup path restore telemetry?',
+        ans('Yes', O('Monitor and find the root cause')),
+        ans('No', Q('Is a cyber cause suspected?',
+          ans('Yes', A('isolate_ot', A('cip_report', A('manual_ops', O('Contained: follow the CIP-008 response plan'))))),
+          ans('No', Q('Is the control center itself affected?',
+            ans('Yes', A('backup_cc', O('Operating from the backup control center'))),
+            ans('No', A('manual_ops', O('Operating manually until communications return')))))))))))}
+];
+// Adds a template's tree to file d, reusing library actions it already has (matched by key). Returns the new tree.
+function addTemplate(d, tpl){
+  const byKey = {}; for (const a of d.actions) if (a.key) byKey[a.key] = a;
+  const build = (s, via) => {
+    const n = mkNode(s.type, s.label || '', s.via || via);
+    if (s.answer) n.answer = s.answer;
+    if (s.desc) n.desc = s.desc;
+    if (s.type === 'action') { let a = byKey[s.key]; if (!a) { a = libAction(s.key); byKey[s.key] = a; d.actions.push(a); } n.actionId = a.id; }
+    n.children = s.kids.map(k => build(k, s.type === 'decision' ? 'answer' : 'then'));
+    return n;
+  };
+  const t = blankTree(tpl.name);
+  Object.assign(t, {side:tpl.side, domain:tpl.domain, root:tpl.root || '', mtd:tpl.mtd || '', rto:tpl.rto || '', desc:tpl.desc || '', node:build(tpl.spec, 'then')});
+  d.trees.push(t); d.cur = t.id;
+  return t;
+}
+function templateFile(id){
+  const d = {title:'Incident decision trees', settings:defaultSettings(), actions:[], trees:[], cur:''};
+  addTemplate(d, TEMPLATES.find(t => t.id === id) || TEMPLATES[0]);
+  return d;
+}
+
+/* ============================== markdown ============================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mdInline(s){
+  return s.replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function md(src){
+  const lines = esc(String(src || '')).split('\n');
+  let out = '', list = null, para = [];
+  const flushP = () => { if (para.length) { out += '<p>' + mdInline(para.join('<br>')) + '</p>'; para = []; } };
+  const flushL = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const raw of lines) {
+    const l = raw.trimEnd(); let m;
+    if (!l.trim()) { flushP(); flushL(); continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { flushP(); flushL(); const n = Math.min(6, m[1].length + 3); out += `<h${n}>${mdInline(m[2])}</h${n}>`; continue; }
+    if ((m = l.match(/^\s*[-*]\s+(.*)/))) { flushP(); if (list !== 'ul') { flushL(); out += '<ul>'; list = 'ul'; } out += `<li>${mdInline(m[1])}</li>`; continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { flushP(); if (list !== 'ol') { flushL(); out += '<ol>'; list = 'ol'; } out += `<li>${mdInline(m[1])}</li>`; continue; }
+    if ((m = l.match(/^&gt;\s?(.*)/))) { flushP(); flushL(); out += `<blockquote>${mdInline(m[1])}</blockquote>`; continue; }
+    flushL(); para.push(l);
+  }
+  flushP(); flushL();
+  return out;
+}
+function mdSummary(src, max){
+  const para = String(src || '').split(/\n\s*\n/).map(p => p.trim()).find(p => p && !/^#/.test(p) && !/^[-*]\s/.test(p) && !/^Sources?:/.test(p)) || '';
+  const t = para.replace(/\*\*|__|`/g, '').replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+  return max && t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
+}
+
+/* ============================== state ============================== */
+let D;
+let sel = null;        // selected node id (canvas)
+let selAction = null;  // selected library action id (table mode)
+let view = {x:0, y:0, k:1};
+const undoStack = [], redoStack = [];
+function loadInitial(){
+  try { const s = localStorage.getItem(STORE_KEY); if (s) return normalize(JSON.parse(s)); } catch(e) {}
+  return templateFile('ransomware');
+}
+function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
+function snapshot(){ return JSON.stringify(D); }
+function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
+function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
+function commit(){ render(); renderPanel(); persist(); updateButtons(); }
+function restore(s){ D = normalize(JSON.parse(s)); if (!findNode(sel)) sel = null; if (selAction && !actionById(selAction)) selAction = null; commit(); }
+function undo(){ if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo(){ if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+function updateButtons(){ $('#bUndo').disabled = !undoStack.length; $('#bRedo').disabled = !redoStack.length; }
+
+/* ============================== text ============================== */
+const mctx = document.createElement('canvas').getContext('2d');
+function tw(text, size, weight){ mctx.font = `${weight||400} ${size}px ${FONT}`; return mctx.measureText(text).width; }
+function wrap(text, maxW, size, weight){
+  const out = [];
+  for (const para of String(text||'').split('\n')) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(''); continue; }
+    let line = '';
+    for (let w of words) {
+      while (tw(w, size, weight) > maxW && w.length > 1) {
+        let i = w.length - 1; while (i > 1 && tw(w.slice(0,i)+'-', size, weight) > maxW) i--;
+        if (line) { out.push(line); line = ''; }
+        out.push(w.slice(0,i) + '-'); w = w.slice(i);
+      }
+      const t = line ? line + ' ' + w : w;
+      if (!line || tw(t, size, weight) <= maxW) line = t; else { out.push(line); line = w; }
+    }
+    out.push(line);
+  }
+  while (out.length > 1 && out[out.length-1] === '') out.pop();
+  return out.length ? out.slice(0, 12) : [''];
+}
+function ellipsize(text, maxW, size, weight){
+  if (tw(text, size, weight) <= maxW) return text;
+  let s = text; while (s.length && tw(s + '…', size, weight) > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+function textBlock(lines, cx, y0, size, weight, fill, lh, anchor = 'middle'){
+  return `<text x="${cx}" y="${y0}" text-anchor="${anchor}" font-family='${FONT}' font-size="${size}" font-weight="${weight}" fill="${fill}">` +
+    lines.map((l,i) => `<tspan x="${cx}" dy="${i ? lh : 0}">${esc(l) || ' '}</tspan>`).join('') + `</text>`;
+}
+
+/* ============================== measure & draw ============================== */
+const LH = 17, PADX = 12, PADY = 10, COLGAP = 92, ROWGAP = 22;
+function pillsFor(a){
+  if (!a || D.settings.showBadges === false) return [];
+  const p = [];
+  if (a.time) p.push({t:TIME[a.time].short});
+  if (a.reversible) p.push({t:REV[a.reversible].short, c:a.reversible === 'no' ? '#c4262e' : null});
+  if (a.approval) p.push({t:APPR[a.approval].short});
+  if (a.evidence === 'destroys') p.push({t:'Loses evidence', c:'#c4262e'});
+  return p;
+}
+function pillRows(pills, inner){
+  const rows = []; let row = [], w = 0;
+  for (const p of pills) { p.w = tw(p.t, 10, 600) + 12; if (row.length && w + p.w > inner) { rows.push(row); row = []; w = 0; } row.push(p); w += p.w + 4; }
+  if (row.length) rows.push(row);
+  return rows;
+}
+function measureNode(n){
+  const ty = TYPES[n.type], w = ty.w;
+  const strip = n.type === 'action' ? 6 : 0;
+  const inset = n.type === 'decision' ? 14 : 0;
+  const inner = w - PADX*2 - strip - inset*2;
+  const lines = wrap(nodeLabel(n), inner, 13, 600);
+  const a = n.type === 'action' ? actionById(n.actionId) : null;
+  const descSrc = a ? a.desc : n.desc;
+  const desc = (D.settings.showDesc && descSrc) ? wrap(mdSummary(descSrc, 140), inner, 11, 400).slice(0, 5) : [];
+  const pills = pillRows(pillsFor(a), inner);
+  let h = PADY*2 + 15 + lines.length*LH;
+  if (desc.length) h += 4 + desc.length*14;
+  if (pills.length) h += 6 + pills.length*19;
+  if (n.timebox) h += 15;
+  if (n.type === 'decision') h += 4;
+  return {w, h, lines, desc, pills, strip, inset, inner, a};
+}
+function drawNode(n, m, x, y, T, isSel, dim){
+  const w = m.w, h = m.h, P = T[n.type];
+  let s = `<g class="node" data-id="${esc(n.id)}"${dim ? ' opacity="0.22"' : ''}>`;
+  if (isSel) s += `<rect x="${x-5}" y="${y-5}" width="${w+10}" height="${h+10}" rx="12" fill="${ACCENT}" fill-opacity="0.08" stroke="${ACCENT}" stroke-width="2"/>`;
+  let shape;
+  if (n.type === 'decision') {
+    const i = m.inset;
+    shape = `M${x+i} ${y} H${x+w-i} L${x+w} ${y+h/2} L${x+w-i} ${y+h} H${x+i} L${x} ${y+h/2} Z`;
+    s += `<path d="${shape}" fill="${P.fill}" filter="url(#sh)"/><path d="${shape}" fill="none" stroke="${P.stroke}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  } else {
+    const rx = n.type === 'outcome' ? 18 : n.type === 'action' ? 6 : 10;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${P.fill}" filter="url(#sh)"/>`;
+    if (m.strip) {
+      const c = (DISR[m.a ? m.a.disruption : ''] || DISR['']).color;
+      s += `<path d="M${x+6} ${y} V${y+h} A6 6 0 0 1 ${x} ${y+h-6} V${y+6} A6 6 0 0 1 ${x+6} ${y} Z" fill="${c}"/>`;
+    }
+    const unassigned = n.type === 'action' && !m.a;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${unassigned ? '#e5484d' : P.stroke}" stroke-width="${n.type === 'action' ? 1.2 : 1.6}"${unassigned ? ' stroke-dasharray="5 3"' : ''}/>`;
+  }
+  const cx = x + m.strip + (w - m.strip)/2;
+  let ty = y + PADY + (n.type === 'decision' ? 2 : 0);
+  let cap = TYPES[n.type].title.toUpperCase(), capFill = P.cap;
+  if (n.type === 'action' && m.a) { cap += ' · ' + PHASE[m.a.phase].label.toUpperCase(); if (D.settings.theme !== 'print') capFill = PHASE[m.a.phase].color; }
+  s += `<text x="${cx}" y="${ty+9}" text-anchor="middle" font-family='${FONT}' font-size="9" font-weight="700" letter-spacing="1.2" fill="${capFill}">${esc(cap)}</text>`;
+  ty += 15;
+  s += textBlock(m.lines, cx, ty + 13, 13, 600, P.ink, LH);
+  ty += m.lines.length * LH;
+  if (m.desc.length) { s += textBlock(m.desc, cx, ty + 4 + 11, 11, 400, T.muted, 14); ty += 4 + m.desc.length*14; }
+  if (m.pills.length) {
+    ty += 6;
+    for (const row of m.pills) {
+      const tot = row.reduce((a, p) => a + p.w, 0) + 4 * (row.length - 1);
+      let px = cx - tot/2;
+      for (const p of row) {
+        const fill = p.c && D.settings.theme !== 'print' ? p.c : T.pill, ink = p.c && D.settings.theme !== 'print' ? '#ffffff' : T.pillInk;
+        s += `<rect x="${px}" y="${ty}" width="${p.w}" height="16" rx="8" fill="${fill}"/><text x="${px + p.w/2}" y="${ty + 11.5}" text-anchor="middle" font-family='${FONT}' font-size="10" font-weight="600" fill="${ink}">${esc(p.t)}</text>`;
+        px += p.w + 4;
+      }
+      ty += 19;
+    }
+  }
+  if (n.timebox) s += `<text x="${cx}" y="${ty + 11}" text-anchor="middle" font-family='${FONT}' font-size="10" font-style="italic" fill="${T.muted}">${esc(ellipsize('⏱ ' + n.timebox, m.inner, 10, 400))}</text>`;
+  return s + `</g>`;
+}
+
+/* ============================== layout ============================== */
+const edgeLabel = c => c.via === 'answer' ? (c.answer || '?') : c.via === 'fallback' ? 'if not possible' : c.via === 'parallel' ? 'in parallel' : '';
+// Tidy left-to-right tree: each column is as wide as its widest node; a node is centered on its children.
+function layoutTree(t){
+  const items = [], colW = [];
+  const meas = new Map();
+  walkNodes(t.node, (n, p, depth) => { const m = measureNode(n); meas.set(n.id, m); colW[depth] = Math.max(colW[depth] || 0, m.w); });
+  // the gap after a column leaves room for the answer labels of the next column
+  const gap = colW.map(() => COLGAP);
+  walkNodes(t.node, (n, p, depth) => { if (p) { const l = edgeLabel(n); if (l) gap[depth - 1] = Math.max(gap[depth - 1], Math.min(230, tw(l, 11, 700) + 60)); } });
+  const colX = []; let acc = 0; for (let i = 0; i < colW.length; i++) { colX[i] = acc; acc += colW[i] + gap[i]; }
+  let cursor = 0;
+  const place = (n, depth) => {
+    const m = meas.get(n.id);
+    let cy;
+    if (!n.children.length) { cy = cursor + m.h/2; cursor += m.h + ROWGAP; }
+    else {
+      const start = cursor;
+      const ys = n.children.map(c => place(c, depth + 1));
+      cy = (ys[0] + ys[ys.length - 1]) / 2;
+      // a tall parent must not overlap the next subtree
+      if (cy - m.h/2 < start) cy = start + m.h/2;
+      cursor = Math.max(cursor, cy + m.h/2 + ROWGAP);
+    }
+    const x = colX[depth] + (colW[depth] - m.w) / 2;
+    items.push({n, m, x, y:cy - m.h/2, cy, depth});
+    return cy;
+  };
+  place(t.node, 0);
+  const pos = new Map(items.map(i => [i.n.id, i]));
+  return {items, pos, width:acc - gap[gap.length - 1], height:cursor - ROWGAP};
+}
+
+/* ============================== filters (View mode) ============================== */
+const FLT = {disr:new Set(), time:new Set(), rev:new Set(), appr:new Set(), phase:new Set(), evid:new Set(), q:''};
+const FLT_FIELDS = {disr:'disruption', time:'time', rev:'reversible', appr:'approval', phase:'phase', evid:'evidence'};
+const fltActive = () => mode === 'view' && (Object.keys(FLT_FIELDS).some(k => FLT[k].size) || !!FLT.q);
+function fltClear(){ for (const k of Object.keys(FLT_FIELDS)) FLT[k].clear(); FLT.q = ''; }
+function actionMatches(a){
+  if (!a) return false;
+  for (const [k, f] of Object.entries(FLT_FIELDS)) if (FLT[k].size && !FLT[k].has(a[f])) return false;
+  if (FLT.q) { const q = FLT.q.toLowerCase(); if (![a.name, a.desc, a.owner, a.ref, a.barriers].some(s => String(s || '').toLowerCase().includes(q))) return false; }
+  return true;
+}
+
+/* ============================== build SVG ============================== */
+function buildSVG(opts){
+  const T = THEMES[D.settings.theme] || THEMES.light;
+  const t = tree();
+  const L = layoutTree(t);
+  const filt = opts.ui && fltActive();
+  const edges = [], labels = [];
+  for (const it of L.items) {
+    for (const c of it.n.children) {
+      const ci = L.pos.get(c.id); if (!ci) continue;
+      const x1 = it.x + it.m.w, y1 = it.cy, x2 = ci.x, y2 = ci.cy;
+      const mx = x1 + Math.min(34, (x2 - x1) / 2);
+      const r = Math.min(8, Math.abs(y2 - y1) / 2);
+      const dy = Math.sign(y2 - y1);
+      const d = dy === 0 ? `M${x1} ${y1} H${x2 - 2}` : `M${x1} ${y1} H${mx - r} Q${mx} ${y1} ${mx} ${y1 + dy*r} V${y2 - dy*r} Q${mx} ${y2} ${mx + r} ${y2} H${x2 - 2}`;
+      const isFb = c.via === 'fallback';
+      const col = isFb ? T.fb : T.line;
+      const dim = filt && c.type === 'action' && !actionMatches(actionById(c.actionId));
+      edges.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.5"${isFb ? ' stroke-dasharray="6 4"' : ''} marker-end="url(#${isFb ? 'arrFb' : 'arr'})"${dim ? ' opacity="0.3"' : ''}/>`);
+      let lab = edgeLabel(c);
+      if (lab) {
+        lab = ellipsize(lab, x2 - mx - 14, 11, 700);
+        const lw = tw(lab, 11, 700) + 12;
+        const lx = x2 - 6 - lw, ly = y2 - 21;
+        const fill = c.via === 'answer' ? T.decision.fill : T.bg, stroke = c.via === 'answer' ? T.decision.stroke : col;
+        labels.push(`<g${dim ? ' opacity="0.3"' : ''}><rect x="${lx}" y="${ly}" width="${lw}" height="16" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1"/><text x="${lx + lw/2}" y="${ly + 11.5}" text-anchor="middle" font-family='${FONT}' font-size="11" font-weight="700" fill="${c.via === 'answer' ? T.decision.ink : col}">${esc(lab)}</text></g>`);
+      }
+    }
+  }
+  let nodes = '';
+  for (const it of L.items) {
+    const dim = filt && it.n.type === 'action' && !actionMatches(it.m.a);
+    nodes += drawNode(it.n, it.m, it.x, it.y, T, opts.ui && sel === it.n.id, dim);
+  }
+  let minX = -10, minY = -10, maxX = L.width + 10, maxY = L.height + 10;
+  // title above the tree
+  const title = `<text x="0" y="-46" font-family='${FONT}' font-size="18" font-weight="700" fill="${T.ink}">${esc(t.name)}</text>` +
+    `<text x="0" y="-24" font-family='${FONT}' font-size="12" fill="${T.muted}">${esc([t.side === 'prevention' ? 'Prevention side' : 'Mitigation side', t.root ? (t.side === 'prevention' ? 'Threat: ' : 'Consequence: ') + t.root : '', t.rto ? 'RTO ' + t.rto : '', t.mtd ? 'MTD ' + t.mtd : ''].filter(Boolean).join(' · '))}</text>`;
+  minY = -70;
+  maxX = Math.max(maxX, tw(t.name, 18, 700) + 10);
+  let legend = '';
+  if (D.settings.legend !== false) {
+    let ly = maxY + 34, lx = 0;
+    legend += `<text x="0" y="${ly}" font-family='${FONT}' font-size="11" font-weight="700" fill="${T.muted}">Disruption</text>`; lx = 72;
+    for (const [k, v] of Object.entries(DISR)) { if (!k) continue; legend += `<rect x="${lx}" y="${ly - 9}" width="10" height="10" rx="2" fill="${v.color}"/><text x="${lx + 14}" y="${ly}" font-family='${FONT}' font-size="11" fill="${T.ink}">${esc(v.short)}</text>`; lx += 24 + tw(v.short, 11, 400); }
+    lx += 14;
+    legend += `<path d="M${lx} ${ly - 4} H${lx + 26}" stroke="${T.line}" stroke-width="1.5" marker-end="url(#arr)"/><text x="${lx + 32}" y="${ly}" font-family='${FONT}' font-size="11" fill="${T.ink}">then / answer</text>`; lx += 32 + tw('then / answer', 11, 400) + 16;
+    legend += `<path d="M${lx} ${ly - 4} H${lx + 26}" stroke="${T.fb}" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrFb)"/><text x="${lx + 32}" y="${ly}" font-family='${FONT}' font-size="11" fill="${T.ink}">if not possible (more drastic or slower fallback)</text>`;
+    lx += 32 + tw('if not possible (more drastic or slower fallback)', 11, 400);
+    maxX = Math.max(maxX, lx); maxY = ly + 10;
+  }
+  const defs = `<defs>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0b1020" flood-opacity="${T.shadow}"/></filter>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${T.line}"/></marker>
+    <marker id="arrFb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${T.fb}"/></marker>
+  </defs>`;
+  const pad = 40;
+  return {defs, body:title + edges.join('') + labels.join('') + nodes + legend, theme:T, layout:L, bbox:{x:minX - pad, y:minY - pad, w:(maxX - minX) + pad*2, h:(maxY - minY) + pad*2}};
+}
+
+/* ============================== render ============================== */
+const $ = q => document.querySelector(q);
+const stage = $('#stage'), vp = $('#vp');
+let lastBBox = null;
+function render(){
+  const out = buildSVG({ui:true});
+  lastBBox = out.bbox;
+  const T = out.theme;
+  stage.style.background = T.bg;
+  const gridDefs = `<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${T.grid}"/></pattern>`;
+  vp.innerHTML = out.defs.replace('<defs>', '<defs>' + gridDefs) + `<rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)" data-bg="1"/>` + out.body;
+  applyView();
+  renderTreeSel();
+  if (mode === 'table') renderTable();
+}
+function renderTreeSel(){
+  const s = $('#treeSel');
+  s.innerHTML = D.trees.map(t => `<option value="${esc(t.id)}"${t.id === D.cur ? ' selected' : ''}>${esc(ellipsize(t.name, 240, 13, 400))}</option>`).join('');
+}
+function applyView(){
+  vp.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
+  $('#zoomLabel').textContent = Math.round(view.k * 100) + '%';
+}
+function fit(){
+  if (!lastBBox) return;
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const k = Math.min(r.width / lastBBox.w, r.height / lastBBox.h, 1.2);
+  view.k = Math.max(0.1, k);
+  view.x = r.width/2 - (lastBBox.x + lastBBox.w/2) * view.k;
+  view.y = r.height/2 - (lastBBox.y + lastBBox.h/2) * view.k;
+  applyView();
+}
+function zoomAt(f, sx, sy){
+  const r = stage.getBoundingClientRect();
+  if (sx == null) { sx = r.width/2; sy = r.height/2; }
+  const k2 = Math.max(0.1, Math.min(4, view.k * f));
+  view.x = sx - (sx - view.x) * (k2 / view.k);
+  view.y = sy - (sy - view.y) * (k2 / view.k);
+  view.k = k2;
+  applyView();
+}
+
+/* ============================== panel ============================== */
+const opts = map => Object.entries(map).map(([v, o]) => [v, typeof o === 'string' ? o : o.label]);
+function fText(label, target, key, val, multi){
+  return `<label class="f">${label}</label>` + (multi
+    ? `<textarea data-target="${esc(target)}" data-bind="${key}" rows="3">${esc(val||'')}</textarea>`
+    : `<input type="text" data-target="${esc(target)}" data-bind="${key}" value="${esc(val||'')}">`);
+}
+function fSelect(label, target, key, val, options){
+  return `<label class="f">${label}</label><select data-target="${esc(target)}" data-bind="${key}">` +
+    options.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('') + `</select>`;
+}
+function fCheck(label, target, key, val){
+  return `<label class="check"><input type="checkbox" data-target="${esc(target)}" data-bind="${key}"${val ? ' checked' : ''}> ${label}</label>`;
+}
+function fMd(target, val, rows = 7){
+  return `<label class="f">Description (Markdown)</label><textarea data-target="${esc(target)}" data-bind="desc" rows="${rows}" class="mdedit">${esc(val || '')}</textarea>
+    <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><label class="f">Preview</label><div class="mdprev md" id="mdprev">${md(val)}</div>`;
+}
+const SECS_KEY = 'decision-trees.sections';
+let SECS = (() => { try { const o = JSON.parse(localStorage.getItem(SECS_KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch(e) { return {}; } })();
+const SEC_DEFAULTS = {trees:true, show:true, key:false, tree:true, attrs:true};
+const secOpen = id => (own(SECS, id) ? !!SECS[id] : SEC_DEFAULTS[id] !== false);
+function sec(id, title, body, extra = ''){
+  return `<details class="sec" data-sec="${id}"${secOpen(id) ? ' open' : ''}><summary><h3>${title}</h3>${extra}</summary><div class="secbody">${body}</div></details>`;
+}
+function badge(text, color){ return color ? `<span class="badge" style="--c:${color}">${esc(text)}</span>` : `<span class="badge plain">${esc(text)}</span>`; }
+function actionBadges(a){
+  const d = DISR[a.disruption] || DISR[''];
+  return `<div class="badges"><span class="badge disr" style="--c:${d.color}">Disruption: ${esc(d.label)}</span>` + badge(PHASE[a.phase].label, PHASE[a.phase].color) +
+    (a.time ? badge(TIME[a.time].label) : '') + (a.reversible ? badge(REV[a.reversible].label, REV[a.reversible].color) : '') +
+    (a.approval ? badge('Approval: ' + APPR[a.approval].label) : '') + (a.evidence === 'destroys' ? badge('Destroys volatile evidence', '#c4262e') : '') + `</div>`;
+}
+// Library action fields. The same action can sit in several trees, so edits apply everywhere.
+function actionFields(a){
+  let h = fText('Action name', a.id, 'name', a.name, true);
+  h += `<div class="attrgrid">` +
+    `<div>${fSelect('Phase', a.id, 'phase', a.phase, opts(PHASE))}</div><div>${fSelect('Category', a.id, 'cat', a.cat, [['', '—'], ...opts(CATS)])}</div></div>`;
+  h += `<label class="f">Disruption (how drastic)</label><div class="chips">` +
+    Object.entries(DISR).map(([v, e]) => `<span class="chip${a.disruption === v ? ' on' : ''}" data-disr="${v}" title="${esc(e.desc)}"><i style="background:${e.color}"></i>${esc(e.label)}</span>`).join('') + `</div>`;
+  h += `<div class="attrgrid">` +
+    `<div>${fSelect('Time to implement', a.id, 'time', a.time, opts(TIME))}</div>` +
+    `<div>${fSelect('Reversibility', a.id, 'reversible', a.reversible, opts(REV))}</div>` +
+    `<div>${fSelect('Evidence impact', a.id, 'evidence', a.evidence, opts(EVID))}</div>` +
+    `<div>${fSelect('Adversary tip-off risk', a.id, 'tipoff', a.tipoff, opts(TIP))}</div>` +
+    `<div>${fSelect('Approval level', a.id, 'approval', a.approval, opts(APPR))}</div>` +
+    `<div>${fSelect('Effort', a.id, 'effort', a.effort, opts(EFFORT))}</div>` +
+    `<div>${fSelect('Effectiveness', a.id, 'effect', a.effect, opts(EFFECT))}</div>` +
+    `<div>${fSelect('Cost', a.id, 'cost', a.cost, opts(COST))}</div></div>`;
+  h += fText('Owner', a.id, 'owner', a.owner);
+  h += fText('Framework reference (e.g. RS.MI-01 · CIP-008)', a.id, 'ref', a.ref);
+  h += fText('Bowtie barriers this action supports', a.id, 'barriers', a.barriers);
+  h += `<div class="hint">Barrier names for now, separated by commas. A direct link to Bowtie Studio barriers comes later.</div>`;
+  h += fMd(a.id, a.desc, 7);
+  return h;
+}
+function renderPanel(){
+  const p = $('#panel');
+  if (renderPanel.lastSel !== sel) { renderPanel.lastSel = sel; requestAnimationFrame(() => { p.scrollTop = 0; }); }
+  if (mode === 'view') { p.innerHTML = filterHTML() + viewBody(); return; }
+  if (mode === 'table') { p.innerHTML = tablePanel(); return; }
+  const f = findNode(sel);
+  if (!f) { sel = null; p.innerHTML = treePanel(); return; }
+  const n = f.node, info = TYPES[n.type];
+  let h = `<h2><span class="dot" style="background:${info.color}"></span>${info.title}</h2>`;
+  if (f.parent) h += `<div class="crumbs">after “${esc(ellipsize(nodeLabel(f.parent), 240, 12, 400))}”</div>`;
+  h += `<div class="actions addrow">`;
+  if (n.type === 'decision') h += `<button class="add-e" data-act="add-answer">+ Answer</button><button class="add-b" data-act="add-answer-yn">+ Yes / No</button>`;
+  else if (n.type !== 'outcome') h += `<button class="add-b" data-act="add-action">+ Next action</button><button class="add-e" data-act="add-decision">+ Decision</button><button class="add-c" data-act="add-outcome">+ Outcome</button>`;
+  h += `</div>`;
+  if (n.type === 'action') h += `<div class="actions addrow"><button class="add-e" data-act="add-fallback" title="A more drastic or slower option if this one cannot be done">+ If not possible…</button><button class="add-t" data-act="add-parallel">+ In parallel</button></div>`;
+  if (f.parent) h += `<div class="actions editrow"><button class="act-mv" data-act="up">↑ Move</button><button class="act-mv" data-act="down">↓ Move</button><button class="act-dup" data-act="dup">Duplicate</button><button data-act="del" class="danger">Delete</button></div>`;
+  if (f.parent) {
+    const viaOpts = f.parent.type === 'decision' ? [['answer', 'Answer'], ['fallback', 'If not possible']] : opts(VIA).filter(([v]) => v !== 'answer');
+    h += `<div class="attrgrid"><div>${fSelect('Reached by', n.id, 'via', n.via, viaOpts)}</div>` + (n.via === 'answer' ? `<div>${fText('Answer', n.id, 'answer', n.answer)}</div>` : '<div></div>') + `</div>`;
+  }
+  if (n.type === 'action') {
+    const a = actionById(n.actionId);
+    h += `<label class="f">Library action</label><select data-pickaction="1"><option value="">— pick an action —</option>` +
+      [...D.actions].sort((x, y) => x.name.localeCompare(y.name)).map(x => `<option value="${esc(x.id)}"${x.id === n.actionId ? ' selected' : ''}>${esc(x.name)}</option>`).join('') + `</select>`;
+    h += `<div class="actions"><button data-act="new-action">+ New library action</button>${a ? '<button data-act="copy-action" title="Make a separate copy just for this step">Make a copy</button>' : ''}</div>`;
+    if (a) {
+      const u = usesOf(a.id).length;
+      h += `<div class="used">${u > 1 ? `Used in ${u} places. Changes below apply to all of them.` : 'Used only here.'}</div>`;
+      h += sec('attrs', 'Action details', actionFields(a));
+    } else h += `<div class="warnbox">Pick an action from the library, or create a new one.</div>`;
+    h += fText('Time box for this step (e.g. re-assess after 30 min)', n.id, 'timebox', n.timebox);
+  } else {
+    h += fText(n.type === 'decision' ? 'Question' : n.type === 'trigger' ? 'What happened' : 'Outcome or hand-off', n.id, 'label', n.label, true);
+    h += fMd(n.id, n.desc, 6);
+  }
+  h += `<h3>Tips</h3><div class="hint">Double-click a box to edit its text. <kbd>Tab</kbd> adds a next step, <kbd>Enter</kbd> edits, <kbd>Del</kbd> deletes, <kbd>Esc</kbd> deselects. An “if not possible” step replaces the one before it, then the tree carries on from that step's next step.</div>`;
+  p.innerHTML = h;
+}
+function treePanel(){
+  const t = tree(), S = D.settings;
+  let nA = 0, nQ = 0; walkNodes(t.node, n => { if (n.type === 'action') nA++; if (n.type === 'decision') nQ++; });
+  let h = `<h2><span class="dot" style="background:${ACCENT}"></span>Decision tree</h2>`;
+  h += `<div class="stats"><div class="stat"><b>${nQ}</b><span>decisions</span></div><div class="stat"><b>${nA}</b><span>action steps</span></div><div class="stat"><b>${D.actions.length}</b><span>library actions</span></div><div class="stat"><b>${D.trees.length}</b><span>trees in file</span></div></div>`;
+  let b = fText('Tree name', t.id, 'name', t.name);
+  b += `<div class="attrgrid"><div>${fSelect('Bowtie side', t.id, 'side', t.side, [['prevention', 'Prevention (threat)'], ['mitigation', 'Mitigation (consequence)']])}</div><div>${fSelect('Incident type', t.id, 'domain', t.domain, [['cyber', 'Cyber'], ['outage', 'Operational outage']])}</div></div>`;
+  b += fText(t.side === 'prevention' ? 'Bowtie threat' : 'Bowtie consequence', t.id, 'root', t.root);
+  b += fText('Bowtie diagram (file or title)', t.id, 'bowtie', t.bowtie);
+  b += `<div class="attrgrid"><div>${fText('RTO', t.id, 'rto', t.rto)}</div><div>${fText('MTD', t.id, 'mtd', t.mtd)}</div></div>`;
+  b += `<div class="hint">Recovery time objective and maximum tolerable downtime of the affected service (NIST SP 800-34). Compare them with each action's time to implement.</div>`;
+  b += fText('Owner', t.id, 'owner', t.owner);
+  b += fMd(t.id, t.desc, 5);
+  h += sec('tree', 'This tree', b);
+  h += sec('trees', 'Trees in this file', `<div class="treelist">` + D.trees.map(x => `<div class="vlink${x.id === t.id ? ' on' : ''}" data-tree="${esc(x.id)}">${esc(x.name)}<small>${x.side === 'prevention' ? 'Prevention' : 'Mitigation'}</small></div>`).join('') + `</div>` +
+    `<div class="actions"><button data-act="add-tree">+ Blank tree</button><button data-act="dup-tree">Duplicate</button>${D.trees.length > 1 ? '<button class="danger" data-act="del-tree">Delete tree</button>' : ''}</div>` +
+    fText('File title', 'file', 'title', D.title), `<span class="cnt">${D.trees.length}</span>`);
+  h += sec('show', 'Show', fSelect('Theme', 'settings', 'theme', S.theme, Object.entries(THEMES).map(([k, v]) => [k, v.name])) +
+    fCheck('Attribute badges on actions (time, reversibility, approval)', 'settings', 'showBadges', S.showBadges !== false) +
+    fCheck('Description summaries', 'settings', 'showDesc', !!S.showDesc) + fCheck('Key at the bottom', 'settings', 'legend', S.legend !== false));
+  h += sec('key', 'How to read the boxes', keyHTML());
+  h += `<h3>Tips</h3><div class="hint">Click a box to edit it. <b>Templates</b> adds a starter tree from published guidance. Switch to <b>Table</b> to rate every library action on the same scales, and <b>Walk through</b> to step through a tree and record each decision.</div>`;
+  return h;
+}
+function keyHTML(){
+  return `<div class="hint"><b>Blue</b> trigger, <b>amber</b> decision, <b>white</b> action, <b>green</b> outcome. The strip on the left of an action shows how drastic it is:</div><div class="keyrow">` +
+    Object.entries(DISR).map(([, v]) => `<span title="${esc(v.desc)}"><i style="background:${v.color}"></i>${esc(v.label)}</span>`).join('') + `</div>` +
+    `<div class="hint">A dashed amber arrow is an <b>if not possible</b> fallback: a more drastic or slower option used only when the step before it cannot be done. A red badge marks an irreversible step or one that destroys evidence.</div>`;
+}
+/* View mode */
+function filterHTML(){
+  const chip = (k, v, label, color) => `<span class="chip${FLT[k].has(v) ? ' on' : ''}" data-flt="${k}" data-v="${esc(v)}">${color ? `<i style="background:${color}"></i>` : ''}${esc(label)}</span>`;
+  const grp = (title, k, list) => `<label class="f">${title}</label><div class="chips">${list.join('')}</div>`;
+  const t = tree(); let tot = 0, hit = 0; walkNodes(t.node, n => { if (n.type === 'action') { tot++; if (actionMatches(actionById(n.actionId))) hit++; } });
+  const on = fltActive();
+  let h = `<details class="filters"${render.fltOpen || on ? ' open' : ''}><summary>Filter actions</summary>`;
+  h += `<div class="fltrow"><input id="fltQ" type="search" placeholder="Search actions" value="${esc(FLT.q)}"><button class="fltclear" data-fltclear="1"${on ? '' : ' disabled'}>Clear filters</button></div>`;
+  h += grp('Disruption', 'disr', Object.entries(DISR).map(([v, o]) => chip('disr', v, o.label, o.color)));
+  h += grp('Time to implement', 'time', Object.entries(TIME).filter(([v]) => v).map(([v, o]) => chip('time', v, o.label)));
+  h += grp('Reversibility', 'rev', Object.entries(REV).filter(([v]) => v).map(([v, o]) => chip('rev', v, o.label, o.color)));
+  h += grp('Approval level', 'appr', Object.entries(APPR).filter(([v]) => v).map(([v, o]) => chip('appr', v, o.label)));
+  h += grp('Evidence impact', 'evid', Object.entries(EVID).filter(([v]) => v).map(([v, o]) => chip('evid', v, o.label)));
+  h += grp('Phase', 'phase', Object.entries(PHASE).map(([v, o]) => chip('phase', v, o.label, o.color)));
+  h += `</details>`;
+  if (on) h += `<div class="fltsum${hit ? '' : ' warn'}">${hit} of ${tot} action steps match. Others are dimmed.</div>`;
+  return h;
+}
+function viewBody(){
+  const f = findNode(sel);
+  if (!f) {
+    const t = tree();
+    return `<div class="vtitle">${esc(t.name)}</div><div class="badges">${badge(t.side === 'prevention' ? 'Prevention side' : 'Mitigation side')}${badge(t.domain === 'outage' ? 'Operational outage' : 'Cyber')}${t.rto ? badge('RTO ' + t.rto) : ''}${t.mtd ? badge('MTD ' + t.mtd) : ''}</div>` +
+      (t.root ? `<div class="hint">${t.side === 'prevention' ? 'Threat' : 'Consequence'}: ${esc(t.root)}</div>` : '') + `<div class="md">${md(t.desc)}</div>` + sec('key', 'How to read the boxes', keyHTML()) +
+      `<div class="hint">Click any box to read its details. Use the filter to find, for example, reversible actions that take under an hour and need no executive approval.</div>`;
+  }
+  const n = f.node;
+  let h = `<h2><span class="dot" style="background:${TYPES[n.type].color}"></span>${TYPES[n.type].title}</h2><div class="vtitle">${esc(nodeLabel(n))}</div>`;
+  if (n.via === 'answer' && f.parent) h += `<div class="crumbs">answer “${esc(n.answer)}” to “${esc(nodeLabel(f.parent))}”</div>`;
+  if (n.via === 'fallback' && f.parent) h += `<div class="crumbs">if “${esc(nodeLabel(f.parent))}” is not possible</div>`;
+  const a = n.type === 'action' ? actionById(n.actionId) : null;
+  if (a) {
+    h += actionBadges(a);
+    const row = (k, v) => v ? `<tr><td>${k}</td><td>${esc(v)}</td></tr>` : '';
+    h += `<table class="htable">${row('Category', CATS[a.cat])}${row('Evidence impact', a.evidence && EVID[a.evidence].label)}${row('Tip-off risk', a.tipoff && TIP[a.tipoff].label)}${row('Effort', a.effort && EFFORT[a.effort].label)}${row('Effectiveness', a.effect && EFFECT[a.effect].label)}${row('Cost', a.cost && COST[a.cost].label)}${row('Owner', a.owner)}${row('Reference', a.ref)}${row('Bowtie barriers', a.barriers)}${row('Time box', n.timebox)}</table>`;
+    h += `<div class="md">${md(a.desc)}</div>`;
+  } else h += `<div class="md">${md(n.desc)}</div>`;
+  if (n.children.length) h += `<h3>Next</h3>` + n.children.map(c => `<div class="vlink" data-goto="${esc(c.id)}">${c.via === 'answer' ? `<b>${esc(c.answer || '?')}:</b> ` : c.via === 'fallback' ? '<b>If not possible:</b> ' : c.via === 'parallel' ? '<b>In parallel:</b> ' : '→ '}${esc(nodeLabel(c))}</div>`).join('');
+  return h;
+}
+
+/* ============================== table mode (action library) ============================== */
+const TCOLS = [['name', 'Action'], ['phase', 'Phase', PHASE], ['cat', 'Category', CATS], ['disruption', 'Disruption', DISR], ['time', 'Time', TIME], ['reversible', 'Reversibility', REV],
+  ['evidence', 'Evidence', EVID], ['tipoff', 'Tip-off', TIP], ['approval', 'Approval', APPR], ['effort', 'Effort', EFFORT], ['effect', 'Effectiveness', EFFECT], ['cost', 'Cost', COST], ['owner', 'Owner'], ['ref', 'Reference'], ['barriers', 'Bowtie barriers']];
+function renderTable(){
+  const el = $('#tbl');
+  const rows = [...D.actions].sort((a, b) => (Object.keys(PHASE).indexOf(a.phase) - Object.keys(PHASE).indexOf(b.phase)) || (Number(a.disruption || 9) - Number(b.disruption || 9)) || a.name.localeCompare(b.name));
+  let h = `<div class="ttabs"><b>Action library</b><span class="cnt">${D.actions.length} actions, sorted by phase then least drastic first</span></div><div class="twrap"><table class="btable"><thead><tr>` +
+    TCOLS.map(([, l]) => `<th class="g-barrier">${l}</th>`).join('') + `<th class="g-barrier">Used</th><th class="g-barrier"></th></tr></thead><tbody>`;
+  for (const a of rows) {
+    h += `<tr data-row="${esc(a.id)}">`;
+    for (const [k, , map] of TCOLS) {
+      const cls = `c-${k}${a.id === selAction ? ' tsel' : ''}`;
+      if (map) {
+        const o = map === CATS ? [['', '—'], ...opts(CATS)] : opts(map);
+        const color = map === DISR ? (DISR[a.disruption] || DISR['']).color : map === PHASE ? PHASE[a.phase].color : map === REV ? (REV[a.reversible] || REV['']).color : '';
+        h += `<td class="${cls}" data-row="${esc(a.id)}"><select data-tid="${esc(a.id)}" data-tk="${k}"${color ? ` style="color:${color};font-weight:600"` : ''}>` + o.map(([v, l]) => `<option value="${esc(v)}"${a[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('') + `</select></td>`;
+      } else h += `<td class="${cls}${k === 'name' ? ' c-label' : ''}" data-row="${esc(a.id)}"><textarea rows="1" data-tid="${esc(a.id)}" data-tk="${k}">${esc(a[k])}</textarea></td>`;
+    }
+    h += `<td class="c-code" data-row="${esc(a.id)}">${usesOf(a.id).length}</td><td data-row="${esc(a.id)}"><button class="tb" data-tdel="${esc(a.id)}" title="Delete this action">✕</button></td></tr>`;
+  }
+  h += `</tbody></table></div><div class="tfoot"><button class="add-b" data-tadd="1">+ Action</button></div>`;
+  el.innerHTML = h;
+  el.querySelectorAll('textarea').forEach(autoGrow);
+}
+function autoGrow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+function tablePanel(){
+  const a = actionById(selAction);
+  if (!a) return `<h2><span class="dot" style="background:#2fb170"></span>Action library</h2><div class="hint">Each row is one action that trees can use. Rate every action on the same scales so trees can be compared and filtered. Click a row to see all of its fields and its description here.</div>` + sec('key', 'Scales', keyHTML() +
+    `<div class="hint"><b>Time to implement</b> is compared with the tree's RTO and MTD. <b>Approval level</b> follows NIST SP 800-61r3: leadership may hold authority for high-impact actions such as shutting down critical services. <b>Evidence</b> and <b>tip-off</b> come from CISA's containment trade-offs.</div>`);
+  const u = usesOf(a.id);
+  return `<h2><span class="dot" style="background:#2fb170"></span>Library action</h2>${actionBadges(a)}<div class="used">${u.length ? 'Used in: ' + u.map(x => esc(x.tree.name)).filter((v, i, l) => l.indexOf(v) === i).join(', ') : 'Not used in any tree yet.'}</div>` + actionFields(a);
+}
+function initTable(){
+  const el = $('#tbl');
+  let snap = null;
+  el.addEventListener('focusin', e => { if (e.target.dataset.tk) snap = snapshot(); });
+  el.addEventListener('input', e => {
+    const t = e.target, a = actionById(t.dataset.tid); if (!a || !TCOLS.some(c => c[0] === t.dataset.tk)) return;
+    a[t.dataset.tk] = t.value; if (t.tagName === 'TEXTAREA') autoGrow(t); persist(); render.lazy();
+  });
+  el.addEventListener('change', e => {
+    const t = e.target; if (!t.dataset.tk) return;
+    if (snap && snap !== snapshot()) pushUndo(snap); snap = snapshot();
+    if (t.tagName === 'SELECT') { render(); renderPanel(); }
+  });
+  el.addEventListener('click', e => {
+    const del = e.target.closest('[data-tdel]');
+    if (del) { const id = del.dataset.tdel; mutate(() => { D.actions = D.actions.filter(a => a.id !== id); for (const t of D.trees) walkNodes(t.node, n => { if (n.actionId === id) n.actionId = ''; }); if (selAction === id) selAction = null; }); toast('Deleted action (Undo to restore)'); return; }
+    if (e.target.closest('[data-tadd]')) { const a = mkAction(); mutate(() => { D.actions.push(a); selAction = a.id; }); const t = $(`#tbl textarea[data-tid="${CSS.escape(a.id)}"][data-tk="name"]`); if (t) { t.focus(); t.select(); } return; }
+    const r = e.target.closest('[data-row]');
+    if (r && r.dataset.row !== selAction) { selAction = r.dataset.row; el.querySelectorAll('td.tsel').forEach(x => x.classList.remove('tsel')); el.querySelectorAll(`td[data-row="${CSS.escape(selAction)}"]`).forEach(x => x.classList.add('tsel')); renderPanel(); }
+  });
+}
+render.lazy = () => { clearTimeout(render.lt); render.lt = setTimeout(() => { if (mode !== 'table') render(); else { const out = buildSVG({ui:true}); lastBBox = out.bbox; } renderPanel.soft(); }, 250); };
+renderPanel.soft = () => { if (mode === 'table' && !$('#panel').contains(document.activeElement)) renderPanel(); };
+
+/* ============================== walk-through ============================== */
+let W = null; // {node, log:[{t, step, choice, note}], hist:[]}
+function nextOptions(n, f){
+  const opts = n.children.filter(c => c.via !== 'fallback');
+  if (opts.length || n.via !== 'fallback') return opts;
+  // a fallback that finished carries on with the next step of the step it replaced
+  let cur = f;
+  while (cur && cur.node.via === 'fallback' && cur.parent) {
+    const p = findNode(cur.parent.id); if (!p) break;
+    const o = p.node.children.filter(c => c.via !== 'fallback');
+    if (o.length) return o;
+    cur = p;
+  }
+  return [];
+}
+function openWalk(){
+  W = {node:tree().node.id, log:[], hist:[], started:new Date().toISOString()};
+  document.body.classList.add('presenting');
+  $('#walk').hidden = false; renderWalk();
+}
+function closeWalk(){ $('#walk').hidden = true; document.body.classList.remove('presenting'); W = null; document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); }
+const hhmm = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function renderWalk(){
+  const f = findNode(W.node), t = tree();
+  let card = '';
+  if (!f) card = `<div class="wcap">Finished</div><div class="wtitle">End of the tree</div>`;
+  else {
+    const n = f.node, a = n.type === 'action' ? actionById(n.actionId) : null;
+    card += `<div class="wcap" style="color:${TYPES[n.type].color}">${TYPES[n.type].title}${a ? ' · ' + PHASE[a.phase].label : ''}</div><div class="wtitle">${esc(nodeLabel(n))}</div>`;
+    if (a) card += actionBadges(a) + `<div class="md">${md(a.desc)}</div>` + (n.timebox ? `<div class="hint">⏱ ${esc(n.timebox)}</div>` : '');
+    else card += `<div class="md">${md(n.desc)}</div>`;
+    card += `<textarea class="wnote" id="wNote" rows="2" placeholder="Note for the log (optional): who decided, what you saw"></textarea><div class="wchoices">`;
+    if (n.type === 'decision') card += n.children.map(c => `<button class="primary" data-wgo="${esc(c.id)}" data-wchoice="${esc(c.via === 'fallback' ? 'Not possible' : (c.answer || nodeLabel(c)))}">${esc(c.via === 'fallback' ? 'Not possible' : (c.answer || nodeLabel(c)))}</button>`).join('');
+    else if (n.type === 'outcome') card += `<button class="primary" data-wend="1">Finish</button>`;
+    else {
+      const nx = nextOptions(n, f);
+      const word = n.type === 'trigger' ? 'Start' : 'Done';
+      if (nx.length === 1) card += `<button class="primary" data-wgo="${esc(nx[0].id)}" data-wchoice="${word}">${word}: next step</button>`;
+      else if (nx.length > 1) card += nx.map(c => `<button class="primary" data-wgo="${esc(c.id)}" data-wchoice="${word}">${word}: ${esc(ellipsize(nodeLabel(c), 260, 14, 400))}</button>`).join('');
+      else card += `<button class="primary" data-wend="1" data-wchoice="${word}">${word}: end of tree</button>`;
+      const fbk = n.children.find(c => c.via === 'fallback');
+      if (fbk) card += `<button class="fb" data-wgo="${esc(fbk.id)}" data-wchoice="Not possible">Not possible: ${esc(ellipsize(nodeLabel(fbk), 220, 14, 400))}</button>`;
+    }
+    card += `</div>`;
+  }
+  const log = W.log.length ? `<ol>${W.log.map(l => `<li><time>${hhmm(l.t)}</time><b>${esc(l.step)}</b> → ${esc(l.choice)}${l.note ? `<div class="hint">${esc(l.note)}</div>` : ''}</li>`).join('')}</ol>` : `<div class="hint">Each choice is recorded here with the time, for the after-action review.</div>`;
+  $('#walk').innerHTML = `<div class="ptools"><button id="wClose">← Back to tree</button><b>${esc(t.name)}</b><span class="spacer"></span><button id="wBack"${W.hist.length ? '' : ' disabled'}>↶ Back one step</button><button id="wRestart">Restart</button><button id="wExport" class="primary"${W.log.length ? '' : ' disabled'}>Export log</button></div>` +
+    `<div class="wbody"><div class="wcard">${card}</div><div class="wlog"><b>Decision log</b>${log}</div></div>`;
+}
+function walkStep(goId, choice, end){
+  const f = findNode(W.node); if (!f) return;
+  const note = ($('#wNote') && $('#wNote').value.trim()) || '';
+  W.hist.push(JSON.stringify({node:W.node, log:W.log}));
+  W.log.push({t:new Date().toISOString(), step:nodeLabel(f.node), choice:end ? (choice ? choice + ' (end)' : 'Finished') : choice, note});
+  W.node = end ? '' : goId;
+  renderWalk();
+}
+function exportLog(){
+  const t = tree();
+  const lines = [`# Decision log: ${t.name}`, '', `Started ${W.started}`, ''];
+  W.log.forEach((l, i) => { lines.push(`${i + 1}. ${l.t} | ${l.step} | ${l.choice}`); if (l.note) lines.push(`   Note: ${l.note}`); });
+  download(new Blob([lines.join('\n') + '\n'], {type:'text/markdown'}), fileBase(t.name) + '-log.md'); toast('Exported decision log');
+}
+$('#walk').addEventListener('click', e => {
+  if (!W) return;
+  if (e.target.closest('#wClose')) { closeWalk(); return; }
+  if (e.target.closest('#wRestart')) { W = {node:tree().node.id, log:[], hist:[], started:new Date().toISOString()}; renderWalk(); return; }
+  if (e.target.closest('#wBack')) { const s = W.hist.pop(); if (s) Object.assign(W, JSON.parse(s)); renderWalk(); return; }
+  if (e.target.closest('#wExport')) { exportLog(); return; }
+  const g = e.target.closest('[data-wgo]'); if (g) { walkStep(g.dataset.wgo, g.dataset.wchoice); return; }
+  const en = e.target.closest('[data-wend]'); if (en) walkStep('', en.dataset.wchoice || '', true);
+});
+
+/* ============================== modes ============================== */
+let mode = (() => { try { const m = localStorage.getItem('decision-trees.mode'); return ['edit', 'view', 'table'].includes(m) ? m : 'edit'; } catch(e) { return 'edit'; } })();
+function setMode(m){
+  if (!['edit', 'view', 'table', 'present'].includes(m)) m = 'edit';
+  if (m === 'present') { endInline(false); openWalk(); return; }
+  mode = m; try { localStorage.setItem('decision-trees.mode', m); } catch(e) {}
+  document.body.classList.toggle('view-mode', m === 'view');
+  document.body.classList.toggle('table-mode', m === 'table');
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  endInline(false); render(); renderPanel();
+  if (m !== 'table') requestAnimationFrame(fit);
+}
+function togglePanel(force){
+  const c = force != null ? force : !document.body.classList.contains('collapsed');
+  document.body.classList.toggle('collapsed', c);
+  try { localStorage.setItem('decision-trees.panel', c ? 'collapsed' : 'open'); } catch(e) {}
+  $('#bPanel').textContent = c ? '⟨ Panel' : 'Panel ⟩';
+  requestAnimationFrame(applyView);
+}
+
+/* ============================== help ============================== */
+const HELP = {
+  edit:{title:'Edit mode', body:`
+<h4>What a decision tree shows</h4>
+<p>Each tree starts from one situation and helps the team choose which measures to take, in what order, knowing that some are more drastic or slower than others. It pairs with a bowtie: prevention-side trees start from a <b>threat</b>, mitigation-side trees from a <b>consequence</b>.</p>
+<ul><li><b>Trigger</b> (blue): what was observed.</li>
+<li><b>Decision</b> (amber): a question; each answer leads to its own branch.</li>
+<li><b>Action</b> (white): a measure to take. Its left strip shows how drastic it is, and badges show time to implement, reversibility and who must approve it.</li>
+<li><b>Outcome</b> (green): an end state or a hand-off to the next phase or another tree.</li>
+<li>A dashed amber arrow is <b>if not possible</b>: a fallback that replaces the step before it, then the tree carries on from that step's next step.</li></ul>
+<h4>Build a tree</h4>
+<ul><li><b>Templates</b> adds a starter tree built from CISA, NIST and NERC guidance. <b>+ Tree</b> adds a blank one. A file can hold many trees that share one action library; switch between them with the drop-down in the toolbar.</li>
+<li>Select a box and use the buttons at the top of the panel to add the next action, a decision, an outcome, an answer, or an <b>if not possible</b> fallback.</li>
+<li>Action steps point to the <b>action library</b>. Rate each action once; every tree that uses it shows the same ratings. <b>Make a copy</b> splits a step off when it needs different ratings.</li></ul>
+<h4>Keyboard</h4>
+<ul><li><kbd>Tab</kbd> adds a next step (an answer on a decision) · <kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
+<li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
+<h4>Tips</h4>
+<ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
+<li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools. Note the bowtie threat or consequence on each tree, and the barriers each action supports, so the two can be linked.</li></ul>`},
+  view:{title:'View mode: reading a decision tree', body:`
+<h4>Read from left to right</h4>
+<ul><li>Start at the trigger, answer each amber question, and follow the arrows to the actions and outcomes.</li>
+<li>Prefer the mildest action that works. Drastic options sit behind <b>if not possible</b> arrows or behind questions that justify them.</li>
+<li>Red badges mark irreversible steps and steps that destroy evidence. Check who must approve before you start them.</li></ul>
+<h4>Filter</h4>
+<ul><li>Open <b>Filter actions</b> to show only actions with certain ratings, for example reversible actions under 1 hour that an incident lead can approve. Other actions are dimmed.</li>
+<li>Click any box to read its full description, ratings and sources.</li></ul>`},
+  table:{title:'Table mode: the action library', body:`
+<h4>Rate every action on the same scales</h4>
+<ul><li>Each row is one library action. Trees point to these actions, so a change here shows in every tree that uses it.</li>
+<li><b>Disruption</b> is how drastic the action is, from 1 None to 5 Severe. <b>Time</b> is how long it takes to put in place; compare it with the tree's RTO and MTD.</li>
+<li><b>Reversibility</b>, <b>Evidence</b> and <b>Tip-off</b> come from CISA's containment trade-offs. <b>Approval</b> records who may authorize it.</li>
+<li>Rows are sorted by phase and then least drastic first. Click a row to edit its description in the panel. <b>+ Action</b> adds a row; ✕ deletes one (Undo restores it).</li></ul>`},
+  present:{title:'Walk through', body:`
+<h4>Step through a tree</h4>
+<ul><li>Use it in a live incident or a tabletop exercise. Each card shows the current question or action with its ratings and guidance.</li>
+<li>Answer the question, or mark an action <b>Done</b> or <b>Not possible</b>. Add a note to record who decided and why.</li>
+<li>The decision log on the right records each step with the time. <b>Export log</b> saves it as a Markdown file for the after-action review.</li>
+<li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
+};
+function openHelp(which){
+  let cur = which || (!$('#walk').hidden ? 'present' : mode);
+  if (!own(HELP, cur)) cur = 'edit';
+  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'present' ? 'Walk through' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
+  $('#helpClose').onclick = closeModal;
+}
+
+/* ============================== modals ============================== */
+const modal = $('#modal');
+function openModal(title, body, foot){ $('#mTitle').textContent = title; $('#mBody').innerHTML = body; $('#mFoot').innerHTML = foot || ''; modal.hidden = false; }
+function closeModal(){ modal.hidden = true; $('#mBody').onclick = null; }
+$('#mClose').onclick = closeModal;
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+function openTemplates(){
+  const cats = [...new Set(TEMPLATES.map(t => t.cat))];
+  const body = `<div class="hint" style="margin-bottom:12px">A starter tree is added to this file as a new tree, and its actions join the library (actions it shares with trees already here are reused). Undo removes it.</div>` +
+    cats.map(c => `<div class="cat">${esc(c)}</div><div class="cards">` + TEMPLATES.filter(t => t.cat === c).map(t =>
+      `<div class="card" data-tpl="${t.id}"><b>${esc(t.name)}</b><div class="te">${t.side === 'prevention' ? 'Threat' : 'Consequence'}: ${esc(t.root)}</div><div class="meta">${esc(mdSummary(t.desc, 160))}</div><div class="src">${esc(t.src)}</div></div>`).join('') + `</div>`).join('');
+  openModal('Starter trees', body);
+  $('#mBody').onclick = e => { const c = e.target.closest('[data-tpl]'); if (!c) return; const tpl = TEMPLATES.find(t => t.id === c.dataset.tpl); mutate(() => { addTemplate(D, tpl); sel = null; }); closeModal(); requestAnimationFrame(fit); toast('Added ' + tpl.name); };
+}
+
+/* ============================== actions ============================== */
+function select(id, focusLabel){
+  sel = id; render(); renderPanel();
+  if (focusLabel) { const el = $('#panel [data-bind="label"], #panel [data-bind="name"]'); if (el) { el.focus(); el.select(); } }
+}
+function addChild(type, via, opt = {}){
+  const f = findNode(sel); if (!f) return;
+  const n = mkNode(type, opt.label || (type === 'decision' ? 'New question?' : type === 'outcome' ? 'New outcome' : ''), via);
+  if (opt.answer) n.answer = opt.answer;
+  if (type === 'action') { const a = mkAction(); n.actionId = a.id; mutate(() => { D.actions.push(a); f.node.children.push(n); sel = n.id; }); }
+  else mutate(() => { f.node.children.push(n); sel = n.id; });
+  select(n.id, true);
+}
+function cloneNode(n){ const c = JSON.parse(JSON.stringify(n)); walkNodes(c, x => { x.id = uid(); }); return c; }
+function doAct(act){
+  const f = findNode(sel);
+  if (act === 'add-tree') { const t = blankTree(); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); requestAnimationFrame(fit); return; }
+  if (act === 'dup-tree') { const t0 = tree(); const t = JSON.parse(JSON.stringify(t0)); t.id = uid(); t.name = t0.name + ' (copy)'; t.node = cloneNode(t0.node); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); return; }
+  if (act === 'del-tree') { if (D.trees.length < 2) return; const id = D.cur; mutate(() => { D.trees = D.trees.filter(t => t.id !== id); D.cur = D.trees[0].id; sel = null; }); toast('Deleted tree (Undo to restore)'); requestAnimationFrame(fit); return; }
+  if (!f) return;
+  const n = f.node;
+  if (act === 'add-action') return addChild('action', n.type === 'decision' ? 'answer' : 'then', n.type === 'decision' ? {answer:'Answer'} : {});
+  if (act === 'add-decision') return addChild('decision', 'then');
+  if (act === 'add-outcome') return addChild('outcome', 'then');
+  if (act === 'add-fallback') return addChild('action', 'fallback');
+  if (act === 'add-parallel') return addChild('action', 'parallel');
+  if (act === 'add-answer') return addChild('action', 'answer', {answer:'Answer'});
+  if (act === 'add-answer-yn') {
+    const y = mkNode('action', '', 'answer'), no = mkNode('action', '', 'answer'); y.answer = 'Yes'; no.answer = 'No';
+    const ay = mkAction(), an = mkAction(); y.actionId = ay.id; no.actionId = an.id;
+    mutate(() => { D.actions.push(ay, an); n.children.push(y, no); sel = y.id; }); return;
+  }
+  if (act === 'new-action') { const a = mkAction(); mutate(() => { D.actions.push(a); n.actionId = a.id; }); select(n.id, true); return; }
+  if (act === 'copy-action') { const a0 = actionById(n.actionId); if (!a0) return; const a = Object.assign({}, a0, {id:uid(), key:'', name:a0.name + ' (copy)'}); mutate(() => { D.actions.push(a); n.actionId = a.id; }); return; }
+  if (!f.parent) return;
+  const list = f.parent.children, i = list.indexOf(n);
+  if (act === 'del') { mutate(() => { list.splice(i, 1); sel = f.parent.id; }); return; }
+  if (act === 'dup') { const c = cloneNode(n); mutate(() => { list.splice(i + 1, 0, c); sel = c.id; }); return; }
+  if (act === 'up' && i > 0) mutate(() => { list.splice(i, 1); list.splice(i - 1, 0, n); });
+  if (act === 'down' && i < list.length - 1) mutate(() => { list.splice(i, 1); list.splice(i + 1, 0, n); });
+}
+
+/* ============================== panel events ============================== */
+let editSnap = null;
+const panel = $('#panel');
+panel.addEventListener('focusin', e => { if (e.target.dataset.bind) editSnap = snapshot(); });
+function bindTarget(el){
+  const t = el.dataset.target;
+  if (t === 'file') return D;
+  if (t === 'settings') return D.settings;
+  const tr = D.trees.find(x => x.id === t); if (tr) return tr;
+  const a = actionById(t); if (a) return a;
+  const f = findNode(t); return f && f.node;
+}
+const BINDABLE = new Set(['title', 'theme', 'showBadges', 'showDesc', 'legend', 'name', 'side', 'domain', 'root', 'bowtie', 'mtd', 'rto', 'owner', 'desc', 'label', 'via', 'answer', 'timebox',
+  'phase', 'cat', 'disruption', 'time', 'reversible', 'evidence', 'tipoff', 'effort', 'approval', 'effect', 'cost', 'ref', 'barriers']);
+function onField(e){
+  const el = e.target, key = el.dataset.bind;
+  if (el.id === 'fltQ') { FLT.q = el.value.trim(); render.fltOpen = true; render(); clearTimeout(onField.ft); onField.ft = setTimeout(() => { const pos = el.selectionStart; renderPanel(); const n = $('#fltQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 350); return; }
+  if (!key || !BINDABLE.has(key)) return;
+  const tgt = bindTarget(el); if (!tgt) return;
+  tgt[key] = el.type === 'checkbox' ? el.checked : el.value;
+  if (key === 'desc' && $('#mdprev')) $('#mdprev').innerHTML = md(el.value);
+  if (mode === 'table') { render.lazy(); persist(); return; }
+  render(); persist();
+}
+panel.addEventListener('input', onField);
+panel.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('filters')) { render.fltOpen = d.open; return; } if (!d.dataset || !d.dataset.sec) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
+panel.addEventListener('change', e => {
+  if (e.target.dataset.pickaction) { const f = findNode(sel); const v = e.target.value; if (f && (!v || actionById(v))) mutate(() => { f.node.actionId = v; }); return; }
+  onField(e);
+  if (editSnap && editSnap !== snapshot()) { pushUndo(editSnap); editSnap = snapshot(); }
+  const k = e.target.dataset.bind;
+  if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox' || k === 'name' || k === 'side') { if (mode === 'table') render(); renderPanel(); }
+});
+panel.addEventListener('click', e => {
+  const tr = e.target.closest('[data-tree]'); if (tr) { if (D.trees.some(t => t.id === tr.dataset.tree)) { D.cur = tr.dataset.tree; sel = null; commit(); requestAnimationFrame(fit); } return; }
+  const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
+  const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
+  const fl = e.target.closest('[data-flt]');
+  if (fl && own(FLT_FIELDS, fl.dataset.flt)) { const set = FLT[fl.dataset.flt]; const v = fl.dataset.v; set.has(v) ? set.delete(v) : set.add(v); render.fltOpen = true; render(); renderPanel(); return; }
+  if (e.target.closest('[data-fltclear]')) { fltClear(); render(); renderPanel(); return; }
+  const ds = e.target.closest('[data-disr]');
+  if (ds && own(DISR, ds.dataset.disr)) { const a = mode === 'table' ? actionById(selAction) : (findNode(sel) && actionById(findNode(sel).node.actionId)); if (a) mutate(() => { a.disruption = ds.dataset.disr; }); }
+});
+
+/* ============================== stage events ============================== */
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  if (e.target.closest('[data-id]')) return;
+  drag = {sx:e.clientX, sy:e.clientY, vx:view.x, vy:view.y, moved:false};
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; stage.classList.add('panning'); }
+  view.x = drag.vx + dx; view.y = drag.vy + dy; applyView();
+});
+stage.addEventListener('pointerup', () => { if (drag && !drag.moved && sel) select(null); drag = null; stage.classList.remove('panning'); });
+stage.addEventListener('click', e => { const node = e.target.closest('[data-id]'); if (node && node.dataset.id !== sel) select(node.dataset.id); });
+stage.addEventListener('dblclick', e => { const node = e.target.closest('[data-id]'); if (node) { select(node.dataset.id); if (mode === 'edit') startInline(node.dataset.id); } });
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  if (e.ctrlKey || !e.shiftKey) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  else { view.x -= e.deltaY; applyView(); }
+}, {passive:false});
+window.addEventListener('resize', () => applyView());
+
+/* inline editor */
+const inline = $('#inline');
+let inlineId = null;
+function startInline(id){
+  const el = stage.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  const f = findNode(id);
+  if (!el || !f) return;
+  const n = f.node, a = n.type === 'action' ? actionById(n.actionId) : null;
+  if (n.type === 'action' && !a) return;
+  const r = el.getBoundingClientRect(), mr = $('#main').getBoundingClientRect();
+  inlineId = id;
+  const w = Math.max(r.width, 170), h = Math.max(r.height, 60);
+  Object.assign(inline.style, {display:'block', left:(r.left - mr.left + r.width/2 - w/2) + 'px', top:(r.top - mr.top + r.height/2 - h/2) + 'px', width:w + 'px', height:h + 'px'});
+  inline.value = a ? a.name : n.label;
+  inline.focus(); inline.select();
+}
+function endInline(save){
+  if (!inlineId) return;
+  const id = inlineId; inlineId = null;
+  inline.style.display = 'none';
+  const f = findNode(id); if (!save || !f) return;
+  const a = f.node.type === 'action' ? actionById(f.node.actionId) : null, v = inline.value;
+  if (a && v !== a.name) mutate(() => { a.name = v; });
+  else if (!a && v !== f.node.label) mutate(() => { f.node.label = v; });
+}
+inline.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); endInline(true); }
+  if (e.key === 'Escape') { e.preventDefault(); endInline(false); }
+  e.stopPropagation();
+});
+inline.addEventListener('blur', () => endInline(true));
+
+/* keyboard */
+document.addEventListener('keydown', e => {
+  if (!modal.hidden) { if (e.key === 'Escape') closeModal(); return; }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveJSON(); return; }
+  if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+  if (e.key === '?') { openHelp(); return; }
+  if (!$('#walk').hidden) { if (e.key === 'Escape') closeWalk(); return; }
+  if (e.key === '\\') { togglePanel(); return; }
+  if (mode === 'table') { if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } return; }
+  if (mode === 'view') { if (e.key === 'Escape') select(null); else if (e.key === 'f' || e.key === 'F') fit(); return; }
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  const f = findNode(sel);
+  if (e.key === 'Escape') { select(null); return; }
+  if (e.key === 'f' || e.key === 'F') { fit(); return; }
+  if (e.key === '+' || e.key === '=') { zoomAt(1.2); return; }
+  if (e.key === '-') { zoomAt(1/1.2); return; }
+  if (!f) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && f.parent) { e.preventDefault(); doAct('del'); }
+  else if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); startInline(sel); }
+  else if (e.key === 'Tab' && f.node.type !== 'outcome') { e.preventDefault(); doAct(f.node.type === 'decision' ? 'add-answer' : 'add-action'); }
+});
+
+/* ============================== file I/O ============================== */
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+function fileBase(name){ return String(name || D.title || 'decision-trees').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 80) || 'decision-trees'; }
+function download(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function saveJSON(){
+  download(new Blob([JSON.stringify(Object.assign({format:'decision-trees', version:1}, D), null, 2)], {type:'application/json'}), fileBase() + '.dtree.json');
+  toast('Saved ' + fileBase() + '.dtree.json');
+}
+function exportSVGString(){
+  const out = buildSVG({ui:false});
+  const b = out.bbox;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(b.w)}" height="${Math.ceil(b.h)}" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">` +
+    out.defs + `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${out.theme.bg}"/>` + out.body + `</svg>`;
+}
+function exportSVG(){ download(new Blob([exportSVGString()], {type:'image/svg+xml'}), fileBase(tree().name) + '.svg'); toast('Exported SVG'); }
+function exportPNG(){
+  const svg = exportSVGString();
+  const m = svg.match(/width="(\d+)" height="(\d+)"/);
+  const scale = 2, w = +m[1], h = +m[2];
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = w * scale; c.height = h * scale;
+    const g = c.getContext('2d'); g.scale(scale, scale); g.drawImage(img, 0, 0, w, h);
+    c.toBlob(bl => { download(bl, fileBase(tree().name) + '.png'); toast('Exported PNG'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed – try SVG');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+$('#file').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  file.text().then(txt => {
+    try { const raw = JSON.parse(txt); if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Open it in Bowtie Studio.'); const d = normalize(raw); mutate(() => { D = d; sel = null; selAction = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
+    catch (err) { toast('Could not open: ' + err.message); }
+  });
+  e.target.value = '';
+});
+
+/* toolbar */
+$('#bNew').onclick = () => { mutate(() => { D = blankFile(); sel = null; selAction = null; }); fit(); toast('New file (Undo to get the old one back)'); };
+$('#bTemplates').onclick = openTemplates;
+$('#bAddTree').onclick = () => doAct('add-tree');
+$('#treeSel').onchange = e => { if (D.trees.some(t => t.id === e.target.value)) { D.cur = e.target.value; sel = null; commit(); requestAnimationFrame(fit); } };
+$('#bOpen').onclick = () => $('#file').click();
+$('#bSave').onclick = saveJSON;
+$('#bUndo').onclick = undo;
+$('#bRedo').onclick = redo;
+$('#bZoomIn').onclick = () => zoomAt(1.2);
+$('#bZoomOut').onclick = () => zoomAt(1/1.2);
+$('#bFit').onclick = fit;
+$('#bSvg').onclick = exportSVG;
+$('#bPng').onclick = exportPNG;
+
+/* ============================== boot ============================== */
+D = loadInitial();
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#bPanel').onclick = () => togglePanel();
+$('#bHelp').onclick = () => openHelp();
+document.body.classList.toggle('view-mode', mode === 'view');
+document.body.classList.toggle('table-mode', mode === 'table');
+initTable();
+document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+try { if (localStorage.getItem('decision-trees.panel') === 'collapsed') togglePanel(true); } catch(e) {}
+render(); renderPanel(); updateButtons();
+requestAnimationFrame(fit);
+window.__dtree = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openWalk, addTemplate, TEMPLATES };
+</script>
+</body>
+</html>

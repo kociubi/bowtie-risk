@@ -246,9 +246,13 @@ button.helpbtn{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight
 kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc}
 .w-sm{display:none}
 header>*{flex-shrink:0}
-@media (max-width:1760px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
+@media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+a.btn{text-decoration:none}
+.seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
+.seg.tool a:hover{background:#fff}
+.seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -257,6 +261,8 @@ header>*{flex-shrink:0}
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
     <span class="brandname">Bowtie Studio</span>
   </div>
+  <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a></div>
+  <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the diagram">Edit</button><button data-mode="view" title="Read-only: click a box to see its details">View</button><button data-mode="table" title="Enter and edit the diagram as a table">Table</button><button data-mode="present" title="Paginated presentation and PDF">Present</button></div>
   <div class="sep"></div>
   <button id="bNew" class="edit-only" title="New blank diagram">New</button>

@@ -11,7 +11,7 @@ python tests/run_all.py table_mode security_xss   # just these
 ```
 
 A test fails if it raises, exits non-zero, reports page errors, or (XSS test) any injected script runs.
-Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` to test another copy of the app.
+Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` (or `DTREE_APP` for the decision tree page) to test another copy of the app.
 
 | Test | What it covers |
 |---|---|
@@ -32,3 +32,5 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | type_categories / type_category_edge_cases | Threat and consequence type icons |
 | collapsible_sections / editor_button_rows | Panel sections and editor button layout |
 | table_mode | Table mode: editing, add, delete, undo, column toggles |
+| dtree_basics | Decision tree page: every starter tree builds, editing, undo, inline rename, View filters, Table mode, walk-through with an "if not possible" fallback, decision log export, save and reopen, SVG/PNG export, Help, links between the two pages |
+| dtree_security | Decision tree page: hostile strings in every field and id across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
