@@ -167,6 +167,7 @@ code.code{font-size:11px;margin-left:auto}
 .filters .chips{gap:4px}.filters .chip{font-size:12px;padding:3px 8px}
 .fltsum{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fltsum.warn{color:#b45309}
 .fltsum button{font-size:12px;padding:2px 8px}
+.chip.cat{display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}.chip.cat svg{flex:0 0 auto}.badge.cat{display:inline-flex;align-items:center;gap:4px}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -304,7 +305,7 @@ const mkBarrier = (label='New barrier', eff='unknown', type='', owner='', withEs
 const mkEF = (label='New escalation factor') => ({id:uid(), label, desc:'', barriers:[]});
 const mkThreat = (label='New threat', likelihood='') => ({id:uid(), label, desc:'', likelihood, barriers:[]});
 const mkCons = (label='New consequence', severity='') => ({id:uid(), label, desc:'', severity, barriers:[]});
-const defaultSettings = () => ({theme:'light', showDesc:false, showType:true, showOwner:true, showRef:false, showStatus:true, legend:true, showApps:true});
+const defaultSettings = () => ({theme:'light', showDesc:false, showType:true, showOwner:true, showRef:false, showStatus:true, legend:true, showApps:true, showCats:true});
 
 function blankDiagram(){
   return { title:'Untitled bowtie', settings:defaultSettings(),
@@ -353,7 +354,7 @@ function safeSettings(x){
   const def = defaultSettings(), o = Object.assign({}, def);
   if (x && typeof x === 'object') {
     if ('showMeta' in x) o.showType = o.showOwner = !!x.showMeta;   // older files had one combined toggle
-    for (const k of ['showDesc','showType','showOwner','showRef','showStatus','legend','showHosting','showCodes','showApps']) if (k in x) o[k] = !!x[k];
+    for (const k of ['showDesc','showType','showOwner','showRef','showStatus','legend','showHosting','showCodes','showApps','showCats']) if (k in x) o[k] = !!x[k];
   }
   if (x && typeof x.theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, x.theme)) o.theme = x.theme;
   return o;
@@ -382,8 +383,8 @@ function normalize(d){
     topEvent: {id:'top', apps:apps(d.topEvent && d.topEvent.apps), label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
     hosting: safeMap(d.hosting, k => own(SYS, k), v => own(HOSTING_OPTS, v)),
     scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
-    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
-    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
+    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', cat: 'cat' in t ? (own(THREAT_CATS, t.cat) ? t.cat : '') : undefined, gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
+    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', cat: 'cat' in c ? (own(CONS_CATS, c.cat) ? c.cat : '') : undefined, gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
   };
 }
 
@@ -1185,7 +1186,7 @@ function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0]
 function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) c.desc = describe('cons', key); return c; }
 
 function buildFromSpec(spec){
-  if (spec.builtin === 'example') { const x = exampleDiagram(); fillDescriptions(x); tagApps(x, 'pipeline'); return x; }
+  if (spec.builtin === 'example') { const x = exampleDiagram(); fillDescriptions(x); tagApps(x, 'pipeline'); tagCats(x); return x; }
   if (spec.preset != null) { const p = LIB_PRESETS[spec.preset]; spec = Object.assign({hazard:p[0], top:p[1], title:spec.title || p[1]}, spec); }
   const d = {title:spec.title, settings:Object.assign(defaultSettings(), {showRef:true}),
     hazard:{id:'hazard', label:spec.hazard, desc:'The **hazard** is the source of potential harm that the organization needs to keep under control. It is not bad in itself; it becomes a problem only when control is lost (the top event).'},
@@ -1208,7 +1209,7 @@ function buildFromSpec(spec){
     if (spec.tailor !== false) tailorToHosting(d);
   }
   fillDescriptions(d);
-  tagApps(d, spec.id);
+  tagApps(d, spec.id); tagCats(d);
   for (const t of d.threats) if (!t.likelihood) t.likelihood = 'possible';   // template default where no better guess exists
   return d;
 }
@@ -1610,6 +1611,87 @@ function appBadges(it){
   return (it.apps || []).filter(a => APP[a]).map(a => `<span class="badge app" style="--c:${APP[a].c}" title="${esc(APP[a].name)}">${esc(APP[a].code)}</span>`).join('');
 }
 
+/* ============================== threat & consequence categories (one primary each) ============================== */
+// Icons are 24x24 stroke paths, drawn small in the box corner.
+const ICONS = {
+  people:'<circle cx="12" cy="7.5" r="3.6"/><path d="M4.5 20c0-4.2 3.4-7 7.5-7s7.5 2.8 7.5 7"/>',
+  software:'<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/>',
+  hardware:'<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/>',
+  environment:'<path d="M7 17.5h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 6.8 9 4.3 4.3 0 0 0 7 17.5z"/><path d="m12.5 13-2 3.5h3l-2 3.5"/>',
+  third_party:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  process:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3H9zM8.5 11l1.5 1.5 3-3M8.5 16.5l1.5 1.5 3-3"/>',
+  financial:'<path d="M12 3v18M16.5 7.5C16 6 14.3 5 12 5c-2.8 0-4.5 1.4-4.5 3.3 0 4.6 9.3 2.6 9.3 7.4 0 2-1.9 3.3-4.8 3.3-2.5 0-4.3-1.1-4.8-2.8"/>',
+  legal:'<path d="M12 3.5v17M7 20.5h10M5 7h14M5 7l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>',
+  reputational:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  operational:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  safety:'<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.3"/>',
+  customer:'<path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  privacy:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  env_harm:'<path d="M5 19c0-8 5-13.5 14-14-.3 9-5.5 14-13 14"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/>'
+};
+const THREAT_CATS = {
+  people:{label:'People', desc:'Human action or error: phishing, insiders, mistakes, social engineering, field staff'},
+  software:{label:'Software', desc:'Code, firmware, configuration, vulnerabilities and malware'},
+  hardware:{label:'Hardware', desc:'Equipment and device failures, tampering, physical components'},
+  environment:{label:'Environment', desc:'Weather, natural hazards and loss of external power'},
+  third_party:{label:'Third party', desc:'Carriers, vendors, SaaS providers, suppliers and partners'},
+  process:{label:'Process', desc:'Procedures, change control, provisioning, lifecycle and expiry'}
+};
+const CONS_CATS = {
+  financial:{label:'Financial', desc:'Revenue loss, costs, fraud, ransom'},
+  legal:{label:'Legal / regulatory', desc:'Penalties, violations, litigation, regulator action'},
+  reputational:{label:'Reputational', desc:'Brand damage, loss of trust, media attention'},
+  operational:{label:'Operational', desc:'Disrupted operations, lost visibility or control, data loss'},
+  customer:{label:'Customer', desc:'Customer outages, wrong bills, service impact'},
+  safety:{label:'Safety', desc:'Injury, fire, hazardous conditions'},
+  privacy:{label:'Privacy / data', desc:'Exposure or misuse of personal or confidential data'},
+  env_harm:{label:'Environmental', desc:'Harm to the environment'}
+};
+const catsFor = side => side === 'L' ? THREAT_CATS : CONS_CATS;
+// First matching rule wins, so the most specific categories come first.
+const THREAT_CAT_RULES = [
+  ['environment', /weather|storm|lightning|flooding|wildfire|vegetation|grid outage|lose power|site power|loss of (grid|utility) power|\bheat\b|earthquake|corrosion/i],
+  ['third_party', /carrier|supplier|vendor|third.party|\bSaaS\b|marketplace|supply chain|\bMSP\b|partner|sunset|outsourc|hosting|open.source package|software update or dependency/i],
+  ['people', /business email|\bBEC\b|ballistic|vandal/i],
+  ['software', /firmware|\bimage\b|abuse|compromise|exploit|malware|ransomware|zero.day|attack on|cyber attack|unpatched|vulnerab|exposed remote/i],
+  ['process', /provisioning|not provisioned|expired|expiry|certificate|configuration change|change control|network change|upgrade|license|procedure|misconfig|configuration error|clock|time.sync|backlog|interface data|integration failure|over.broad access|reveals|error flags/i],
+  ['people', /phish|insider|employee|social engineering|vishing|help.desk|\bBEC\b|business email|impersonat|credential|password|operator|technician|rogue|\berror\b|mistake|misdirected|shortage|trespass|vandal|ballistic|theft|physical access|site access|departing|lost or stolen|wrong (meter|program)|unauthorized person|premise access/i],
+  ['hardware', /hardware|failure|battery|collector|access point|\bNIC\b|radio|module|equipment|device|tamper|optical|jamming|interference|coverage|cell site|tower|\bHSM\b|overpressure|de.energized/i],
+  ['software', /software|bug|defect|\bapp\b|apps|update|\bAPI\b|DDoS|denial of service|flood|drive.by|malvertis|removable|living off|powershell|code execution|session|token|secret|database|corrupt|analytics|attack|peer.to.peer|identit/i]
+];
+const CONS_CAT_RULES = [
+  ['safety', /safety|injur|fire|explosion|hazard|medical|life|heating or cooling/i],
+  ['env_harm', /environment/i],
+  ['financial', /lost revenue|sla penalt/i],
+  ['legal', /regulat|penalt|legal|lawsuit|litigation|\bNERC\b|compliance|GDPR|\bSEC\b|HIPAA|violation|liabil|\bfines?\b|jurisdiction|residency/i],
+  ['privacy', /privacy|personal data|exfiltrat|breach|disclos|expos|confidential|customer behavio|surveillance/i],
+  ['reputational', /reputa|brand|trust|churn|media|public|our identity|impersonat/i],
+  ['financial', /revenue|financ|\bcost|fraud|ransom|extortion|payment|unbilled|theft|loss of funds/i],
+  ['customer', /customer|premise|\bbill/i],
+  ['operational', /visibility|unavailable|non.communicating|data gaps|missed|interval|not delivered/i],
+  ['customer', /disconnect|outage/i],
+  ['operational', /./]
+];
+function catFor(side, label){
+  const rules = side === 'L' ? THREAT_CAT_RULES : CONS_CAT_RULES;
+  for (const [k, re] of rules) if (re.test(label || '') && catsFor(side)[k]) return k;
+  return '';
+}
+// Fill a category where none is set yet (cat undefined); an explicitly cleared category ('') is kept.
+function tagCats(d){
+  for (const t of d.threats) if (t.cat === undefined) t.cat = catFor('L', t.label);
+  for (const c of d.consequences) if (c.cat === undefined) c.cat = catFor('R', c.label);
+}
+function catIcon(side, k, x, y, size, color){
+  if (!k || !ICONS[k] || !catsFor(side)[k]) return '';
+  const sc = size / 24;
+  return `<g transform="translate(${x} ${y}) scale(${sc})" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><title>${esc(catsFor(side)[k].label)}</title>${ICONS[k]}</g>`;
+}
+function catIconHTML(side, k, size = 14){
+  if (!k || !ICONS[k] || !catsFor(side)[k]) return '';
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+}
+
 /* ============================== state ============================== */
 let D;
 let sel = null;
@@ -1720,6 +1802,7 @@ function drawNode(kind, it, m, cx, cy, T, isSel){
   s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${dashed ? STATUS[st].color : P.stroke}" stroke-width="${dashed ? 1.6 : sw}"${dashed ? ' stroke-dasharray="5 3"' : ''}/>`;
   if (st) s += statusIcon(st, x + w - 12, y, 8);
   if (RO.codes) s += codePill(RO.codes[it.id], x + 8, y, T);
+  if ((kind === 'threat' || kind === 'cons') && it.cat && D.settings.showCats !== false) s += catIcon(kind === 'threat' ? 'L' : 'R', it.cat, x + w - 19, y + 5, 14, P.cap);
   const tcx = cx + m.strip/2;
   let ty = y + PADY + (kind === 'hazard' ? 10 : 0);
   if (CAPTION[kind]) {
@@ -1978,6 +2061,26 @@ function buildSVG(opts){
     }
   }
 
+  let catSvg = '';
+  if (D.settings.showCats !== false) {
+    const items = [];
+    for (const [side, rows, title] of [['L', D.threats, 'Threat type'], ['R', D.consequences, 'Consequence type']]) {
+      const used = new Set(rows.map(r => r.cat).filter(Boolean));
+      const list = Object.entries(catsFor(side)).filter(([k]) => used.has(k));
+      if (list.length) items.push({title, side, list});
+    }
+    let cy = maxY + 34;
+    for (const it of items) {
+      const widths = it.list.map(([, v]) => 18 + tw(v.label, 11, 400) + 18);
+      const headW = tw(it.title, 11, 700) + 14;
+      const tot = headW + widths.reduce((a, b) => a + b, 0);
+      let x = -tot/2;
+      catSvg += `<text x="${x}" y="${cy + 4}" font-family='${FONT}' font-size="11" font-weight="700" fill="${T.muted}">${it.title}</text>`; x += headW;
+      it.list.forEach(([k, v], i) => { catSvg += catIcon(it.side, k, x, cy - 7, 14, T.ink) + `<text x="${x + 18}" y="${cy + 4}" font-family='${FONT}' font-size="11" fill="${T.ink}">${esc(v.label)}</text>`; x += widths[i]; });
+      ext(-tot/2, cy - 10, tot/2, cy + 10); cy += 24;
+    }
+  }
+
   const defs = `<defs>
     <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0b1020" flood-opacity="${T.shadow}"/></filter>
     <pattern id="hz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="${T.hazard.a}"/><rect width="7" height="14" fill="${T.hazard.b}"/></pattern>
@@ -1991,7 +2094,7 @@ function buildSVG(opts){
   for (const n of nodes) body += drawNode(n.kind, n.it, n.m, n.x, n.y, T, ui && sel === n.it.id);
   body += drawTop(D.topEvent, top, T, ui && sel === 'top');
   if (RO.codes) body += codePill('TE', -12, -R - 4, T);
-  body += titleSvg + legendSvg + hostSvg + appSvg + uiSvg;
+  body += titleSvg + legendSvg + hostSvg + appSvg + catSvg + uiSvg;
 
   const pad = 40;
   return {defs, body, theme:T, geom, bbox:{x:minX - pad, y:minY - pad, w:(maxX - minX) + pad*2, h:(maxY - minY) + pad*2}};
@@ -2003,7 +2106,7 @@ const stage = $('#stage'), vp = $('#vp');
 let lastBBox = null;
 
 function render(){
-  tagApps(D);
+  tagApps(D); tagCats(D);
   if (D !== render.lastD) { render.lastD = D; mergeDiagramOwners(D); }
   const out = buildCurrent({ui:true, codes: D.settings.showCodes ? computeCodes(D) : null});
   lastBBox = out.bbox;
@@ -2128,6 +2231,11 @@ function renderPanel(){
     h += fText('Framework reference (e.g. CIS 6 · PR.AA)', it.id, 'ref', it.ref);
   }
   if (k === 'cons') h += fSelect('Severity', it.id, 'severity', it.severity, Object.entries(SEV).map(([v, s]) => [v, s.label]));
+  if (k === 'threat' || k === 'cons') {
+    const side = k === 'threat' ? 'L' : 'R';
+    h += `<label class="f">${k === 'threat' ? 'Threat type' : 'Consequence type'} (one primary)</label><div class="chips">` +
+      [['', {label:'None'}], ...Object.entries(catsFor(side))].map(([v, c]) => `<span class="chip cat${(it.cat || '') === v ? ' on' : ''}" data-cat="${v}" title="${esc(c.desc || '')}">${catIconHTML(side, v, 13)}${c.label}</span>`).join('') + `</div>`;
+  }
   if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
   h += appPicker(it);
   h += `<div class="actions">`;
@@ -2167,6 +2275,7 @@ function diagramPanel(){
   h += fCheck('Description summaries on boxes', 'settings', 'showDesc', S.showDesc);
   h += fCheck('Reference codes (T1.2, C3…)', 'settings', 'showCodes', S.showCodes);
   h += fCheck('Application tags & key', 'settings', 'showApps', S.showApps !== false);
+  h += fCheck('Threat & consequence type icons', 'settings', 'showCats', S.showCats !== false);
   h += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   h += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
   h += `<h3>Your applications</h3>` + (customApps().length ? `<div class="myapps">` + customApps().map(a =>
@@ -2453,16 +2562,17 @@ function badgesHTML(f){
     if (it.type) out.push(`<span class="badge plain">${esc(it.type)}</span>`);
     if (it.owner) out.push(`<span class="badge plain">Owner: ${esc(it.owner)}</span>`);
   }
+  if ((k === 'threat' || k === 'cons') && it.cat) { const side = k === 'threat' ? 'L' : 'R', c = catsFor(side)[it.cat]; if (c) out.push(`<span class="badge plain cat">${catIconHTML(side, it.cat, 12)}${esc(c.label)}</span>`); }
   if (k === 'threat' && it.likelihood && LIKE[it.likelihood]) out.push(`<span class="badge" style="--c:${LIKE[it.likelihood].color}">Likelihood: ${LIKE[it.likelihood].label}</span>`);
   if (k === 'cons' && it.severity) out.push(`<span class="badge" style="--c:${SEV[it.severity].color}">Severity: ${SEV[it.severity].label}</span>`);
   return out.join('') + appBadges(it);
 }
 function kindTitle(f){ return f.kind === 'barrier' ? (f.side === 'L' ? 'Preventive barrier' : 'Mitigating barrier') : KIND_INFO[f.kind].title; }
 /* ============================== View-mode filters ============================== */
-const FLT = {like:new Set(), sev:new Set(), apps:new Set(), owners:new Set(), status:new Set(), eff:new Set(), q:''};
+const FLT = {tcat:new Set(), ccat:new Set(), like:new Set(), sev:new Set(), apps:new Set(), owners:new Set(), status:new Set(), eff:new Set(), q:''};
 const fltItemActive = () => FLT.apps.size || FLT.owners.size || FLT.status.size || FLT.eff.size || FLT.q;
-const fltActive = () => mode === 'view' && (FLT.like.size || FLT.sev.size || fltItemActive());
-function fltClear(){ for (const k of ['like','sev','apps','owners','status','eff']) FLT[k].clear(); FLT.q = ''; }
+const fltActive = () => mode === 'view' && (FLT.like.size || FLT.sev.size || FLT.tcat.size || FLT.ccat.size || fltItemActive());
+function fltClear(){ for (const k of ['tcat','ccat','like','sev','apps','owners','status','eff']) FLT[k].clear(); FLT.q = ''; }
 function itemMatches(it, isBarrier){
   if (FLT.apps.size && !(it.apps || []).some(a => FLT.apps.has(a))) return false;
   if (FLT.owners.size && !(isBarrier && FLT.owners.has(it.owner || ''))) return false;
@@ -2478,6 +2588,8 @@ function filteredDiagram(){
   const keep = (r, side) => {
     if (side === 'L' && FLT.like.size && !FLT.like.has(r.likelihood || '')) return false;
     if (side === 'R' && FLT.sev.size && !FLT.sev.has(r.severity || '')) return false;
+    if (side === 'L' && FLT.tcat.size && !FLT.tcat.has(r.cat || '')) return false;
+    if (side === 'R' && FLT.ccat.size && !FLT.ccat.has(r.cat || '')) return false;
     if (!itemsOn) { focus.add(r.id); for (const b of r.barriers) { focus.add(b.id); for (const e of b.escalations) { focus.add(e.id); e.barriers.forEach(x => focus.add(x.id)); } } return true; }
     let any = false;
     if (itemMatches(r, false)) { any = true; focus.add(r.id); }
@@ -2507,7 +2619,10 @@ function filterHTML(){
   const usedS = new Set(); D.consequences.forEach(c => usedS.add(c.severity || ''));
   const apps = appsUsed(D), owners = ownersInDiagram(D).sort((a, b) => a.localeCompare(b));
   const grp = (title, body) => body ? `<div class="appgrp">${title}</div><div class="chips">${body}</div>` : '';
-  let h = grp('Threat likelihood', Object.entries(LIKE).filter(([v]) => used.has(v)).map(([v, o]) => chip('like', v, o.label, o.color)).join(''));
+  const catChips = (grpK, side, rows) => { const u = new Set(rows.map(r => r.cat || '')); return Object.entries(catsFor(side)).filter(([v]) => u.has(v)).map(([v, o]) =>
+    `<span class="chip cat${FLT[grpK].has(v) ? ' on' : ''}" data-flt="${grpK}" data-v="${v}">${catIconHTML(side, v, 12)}${esc(o.label)}</span>`).join(''); };
+  let h = grp('Threat type', catChips('tcat', 'L', D.threats)) + grp('Consequence type', catChips('ccat', 'R', D.consequences));
+  h += grp('Threat likelihood', Object.entries(LIKE).filter(([v]) => used.has(v)).map(([v, o]) => chip('like', v, o.label, o.color)).join(''));
   h += grp('Consequence severity', Object.entries(SEV).filter(([v]) => usedS.has(v)).map(([v, o]) => chip('sev', v, o.label, o.color)).join(''));
   h += grp('Application', apps.map(a => chip('apps', a, APP[a].code, APP[a].c, APP[a].name)).join(''));
   h += grp('Barrier owner', owners.map(o => chip('owners', o, o)).join(''));
@@ -2519,7 +2634,7 @@ function filterHTML(){
     summary = `<div class="fltsum">Showing ${d.threats.length} of ${D.threats.length} threats and ${d.consequences.length} of ${D.consequences.length} consequences <button data-fltclear="1">Clear</button></div>`;
     if (!d.threats.length && !d.consequences.length) summary = `<div class="fltsum warn">Nothing matches every filter, so the whole diagram is shown. <button data-fltclear="1">Clear</button></div>`;
   }
-  const n = FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
+  const n = FLT.tcat.size + FLT.ccat.size + FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
   return `<details class="filters"${fltActive() || render.fltOpen ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
     <input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}">${h}</details>${summary}`;
 }
@@ -2751,6 +2866,8 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
+  const ct = e.target.closest('[data-cat]');
+  if (ct) { const f = findNode(sel); if (f) mutate(() => { f.item.cat = ct.dataset.cat; }); return; }
   const fl = e.target.closest('[data-flt]');
   if (fl) { const set = FLT[fl.dataset.flt]; const v = fl.dataset.v; set.has(v) ? set.delete(v) : set.add(v); render.fltOpen = true; render(); renderPanel(); setTimeout(fit, 0); return; }
   if (e.target.closest('[data-fltclear]')) { fltClear(); render(); renderPanel(); setTimeout(fit, 0); return; }
