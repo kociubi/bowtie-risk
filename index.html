@@ -197,6 +197,45 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+/* table mode */
+#tbl textarea{min-height:0}
+.btable td.c-desc textarea{max-height:72px;overflow:auto}.btable td.c-desc textarea:focus{max-height:320px}
+#tbl{display:none;position:absolute;inset:0;overflow:auto;background:#f7f8fb;padding:14px 16px 40px}
+body.table-mode #tbl{display:block}
+body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
+#tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
+#tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
+#tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
+.btable{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.btable th,.btable td{border-right:1px solid #e8ebf1;border-bottom:1px solid #e8ebf1;padding:4px 5px;vertical-align:top;text-align:left}
+.btable thead th{position:sticky;background:#fff;z-index:1;font-size:11.5px;font-weight:700;color:#3d4559;white-space:nowrap}
+.btable thead tr:first-child th{top:0;height:30px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.btable thead tr:nth-child(2) th{top:30px}
+.btable th.g-threat{background:#eaf1ff;color:#1e45b8}.btable th.g-cons{background:#ffeeee;color:#a3262b}
+.btable th.g-barrier{background:#e8f7ef;color:#14683d}.btable th.g-ef{background:#fff6dc;color:#7a5300}.btable th.g-efb{background:#fbf6e6;color:#6b5a1f}
+.btable td.g-threat{background:#f7faff}.btable td.g-cons{background:#fff8f8}.btable td.g-ef{background:#fffbef}
+.btable th.gh{border-bottom:2px solid currentColor}
+.btable td.tsel{box-shadow:inset 0 0 0 2px var(--accent)}
+.btable td.tblank{background:#fafbfc}
+.btable textarea,.btable input,.btable select{font:inherit;font-size:12.5px;width:100%;border:1px solid transparent;border-radius:5px;background:transparent;padding:3px 4px;color:var(--ink)}
+.btable textarea{resize:none;overflow:hidden;line-height:1.35;display:block}
+.btable textarea:hover,.btable input:hover,.btable select:hover{border-color:#dfe3ea;background:#fff}
+.btable textarea:focus,.btable input:focus,.btable select:focus{outline:none;border-color:var(--accent);background:#fff}
+.btable td.c-label{min-width:190px;width:230px}.btable td.c-desc{min-width:220px}.btable td.c-code{white-space:nowrap;color:var(--muted);font-size:11.5px;padding-top:8px}
+.btable td.c-cat,.btable td.c-likelihood,.btable td.c-severity,.btable td.c-eff,.btable td.c-status{min-width:108px}
+.btable td.c-type,.btable td.c-owner{min-width:130px}.btable td.c-ref{min-width:120px}.btable td.c-apps{min-width:90px}
+.btable td.g-threat.c-label textarea{font-weight:600;color:#16306f}.btable td.g-cons.c-label textarea{font-weight:600;color:#741a1f}.btable td.g-ef.c-label textarea{color:#5c3f00}
+.btable .tacts{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px;opacity:.55}.btable td:hover .tacts,.btable td.tsel .tacts{opacity:1}
+.btable .tb{font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:5px;background:#fff}
+.btable .tapps{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border:1px dashed transparent;background:transparent;width:100%;min-height:24px}.btable .tapps:hover{border-color:#cfd5e0;background:#fff}
+.btable .tapps .chip{font-size:10px;padding:1px 5px}.btable .tnone{color:#a3aab8;font-size:11px}
+.btable td[class*=" lv-"] select,.btable td[class*=" sv-"] select,.btable td[class*=" ef-"] select,.btable td[class*=" st-"] select{font-weight:600}
+.btable .lv-rare select,.btable .sv-low select,.btable .ef-effective select,.btable .st-implemented select{color:#1f8a52}
+.btable .lv-unlikely select{color:#5c8f1e}.btable .lv-possible select,.btable .sv-medium select,.btable .ef-adequate select{color:#a77a00}
+.btable .lv-likely select,.btable .sv-high select{color:#c2620c}.btable .lv-almost_certain select,.btable .sv-critical select,.btable .ef-weak select,.btable .st-not_implemented select{color:#c4262e}
+.btable .st-in_progress select{color:#2563eb}.btable .st-planned select{color:#7c3aed}.btable .ef-unknown select{color:#8a92a3}
+#tbl .tfoot{margin-top:10px}
 </style>
 </head>
 <body>
@@ -205,7 +244,7 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
     Bowtie Studio
   </div>
-  <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the diagram">Edit</button><button data-mode="view" title="Read-only: click a box to see its details">View</button><button data-mode="present" title="Paginated presentation and PDF">Present</button></div>
+  <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the diagram">Edit</button><button data-mode="view" title="Read-only: click a box to see its details">View</button><button data-mode="table" title="Enter and edit the diagram as a table">Table</button><button data-mode="present" title="Paginated presentation and PDF">Present</button></div>
   <div class="sep"></div>
   <button id="bNew" class="edit-only" title="New blank diagram">New</button>
   <button id="bTemplates" class="edit-only" title="Start from a standard bowtie">Templates</button>
@@ -233,6 +272,7 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
 <main id="main">
   <svg id="stage" xmlns="http://www.w3.org/2000/svg"><g id="vp"></g></svg>
   <textarea id="inline"></textarea>
+  <div id="tbl"></div>
   <div id="toast"></div>
 </main>
 <div id="modal" class="modal" hidden><div class="sheet"><div class="sheet-head"><h1 id="mTitle"></h1><button id="mClose" title="Close (Esc)">✕</button></div><div class="sheet-body" id="mBody"></div><div class="sheet-foot" id="mFoot"></div></div></div>
@@ -2458,6 +2498,7 @@ function render(){
   vp.innerHTML = out.defs.replace('<defs>', '<defs>' + gridDefs) +
     `<rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)" data-bg="1"/>` + out.body;
   applyView();
+  if (mode === 'table') renderTable();
 }
 function applyView(){
   vp.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
@@ -2905,8 +2946,10 @@ function setMode(m){
   if (m === 'present') { openPresentation(); return; }
   mode = m; try { localStorage.setItem('bowtie-studio.mode', m); } catch(e) {}
   document.body.classList.toggle('view-mode', m === 'view');
+  document.body.classList.toggle('table-mode', m === 'table');
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   endInline(false); render(); renderPanel();
+  if (m !== 'table') requestAnimationFrame(fit);
 }
 function togglePanel(force){
   const c = force != null ? force : !document.body.classList.contains('collapsed');
@@ -3134,6 +3177,145 @@ function closePresentation(){
   $('#present').hidden = true; $('#present').innerHTML = ''; document.body.classList.remove('presenting');
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
 }
+
+/* ============================== table mode ============================== */
+// A grouped register: one row per leaf (barrier, or escalation barrier when escalations are shown). Parent cells span their children.
+let TBL = (() => { try { return Object.assign({side:'L', esc:true}, JSON.parse(localStorage.getItem('bowtie-studio.table') || '{}')); } catch(e) { return {side:'L', esc:true}; } })();
+if (TBL.side !== 'L' && TBL.side !== 'R') TBL.side = 'L';
+const saveTbl = () => { try { localStorage.setItem('bowtie-studio.table', JSON.stringify({side:TBL.side, esc:!!TBL.esc})); } catch(e) {} };
+function tblCols(kind){
+  const S = D.settings, c = [];
+  if (S.showCodes) c.push('code');
+  c.push('label');
+  if (kind === 'threat' || kind === 'cons') { if (S.showCats !== false) c.push('cat'); c.push(kind === 'threat' ? 'likelihood' : 'severity'); }
+  if (kind === 'barrier' || kind === 'efb') { if (S.showType !== false) c.push('type'); if (S.showOwner !== false) c.push('owner'); c.push('eff'); if (S.showStatus) c.push('status'); if (S.showRef) c.push('ref'); }
+  if (S.showApps !== false) c.push('apps');
+  if (S.showDesc) c.push('desc');
+  return c;
+}
+const TBL_HEAD = {code:'Ref', label:'', cat:'Type', likelihood:'Likelihood', severity:'Severity', type:'Barrier type', owner:'Owner', eff:'Effectiveness', status:'Status', ref:'Framework ref.', apps:'Apps', desc:'Description'};
+function tblSel(id, key, val, opts){
+  return `<select data-tid="${id}" data-tk="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === (val || '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+}
+function tblCell(kind, it, col, codes, span){
+  const rs = span > 1 ? ` rowspan="${span}"` : '';
+  const cls = `g-${kind}${it.id === sel ? ' tsel' : ''}`;
+  const td = (inner, extra = '') => `<td class="${cls} c-${col}${extra}" data-row="${it.id}"${rs}>${inner}</td>`;
+  const side = TBL.side;
+  switch (col) {
+    case 'code': return td(`<span class="tcode">${esc(codes[it.id] || '')}</span>`);
+    case 'label': {
+      const acts = [];
+      if (kind === 'threat' || kind === 'cons') acts.push(`<button class="tb add-b" data-tact="add-barrier" data-tid="${it.id}" title="Add a ${side === 'L' ? 'preventive' : 'mitigating'} barrier">+ Barrier</button>`);
+      if (kind === 'barrier' && TBL.esc) acts.push(`<button class="tb add-e" data-tact="add-ef" data-tid="${it.id}" title="Add an escalation factor">+ Factor</button>`);
+      if (kind === 'ef') acts.push(`<button class="tb add-b" data-tact="add-efb" data-tid="${it.id}" title="Add an escalation barrier">+ Barrier</button>`);
+      acts.push(`<button class="tb act-mv" data-tact="up" data-tid="${it.id}" title="Move up">↑</button><button class="tb act-mv" data-tact="down" data-tid="${it.id}" title="Move down">↓</button><button class="tb danger" data-tact="del" data-tid="${it.id}" title="Delete (and everything under it)">✕</button>`);
+      return td(`<textarea rows="1" data-tid="${it.id}" data-tk="label" aria-label="${kind} name">${esc(it.label)}</textarea><div class="tacts">${acts.join('')}</div>`);
+    }
+    case 'cat': return td(tblSel(it.id, 'cat', it.cat, [['', '—'], ...Object.entries(catsFor(side)).map(([k, v]) => [k, v.label])]));
+    case 'likelihood': return td(tblSel(it.id, 'likelihood', it.likelihood, Object.entries(LIKE).map(([k, v]) => [k, k ? v.label : '—'])), ` lv-${it.likelihood || 'none'}`);
+    case 'severity': return td(tblSel(it.id, 'severity', it.severity, Object.entries(SEV).map(([k, v]) => [k, k ? v.label : '—'])), ` sv-${it.severity || 'none'}`);
+    case 'type': return td(tblSel(it.id, 'type', it.type, BARRIER_TYPES.map(t => [t, t || '—'])));
+    case 'owner': { const l = ownersList().slice(); if (it.owner && !l.includes(it.owner)) l.unshift(it.owner); return td(tblSel(it.id, 'owner', it.owner, [['', '—'], ...l.map(o => [o, o])])); }
+    case 'eff': return td(tblSel(it.id, 'eff', it.eff || 'unknown', Object.entries(EFF).map(([k, v]) => [k, v.label])), ` ef-${it.eff || 'unknown'}`);
+    case 'status': return td(tblSel(it.id, 'status', it.status, [['', '—'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])]), ` st-${it.status || 'none'}`);
+    case 'ref': return td(`<input data-tid="${it.id}" data-tk="ref" value="${esc(it.ref || '')}" aria-label="Framework reference">`);
+    case 'apps': return td(`<button class="tapps" data-tpick="${it.id}" title="Edit applications in the panel">${(it.apps || []).filter(a => APP[a]).map(a => `<span class="chip app on" style="--c:${APP[a].c}">${esc(APP[a].code)}</span>`).join('') || '<span class="tnone">+ apps</span>'}</button>`);
+    case 'desc': return td(`<textarea rows="1" data-tid="${it.id}" data-tk="desc" aria-label="Description">${esc(it.desc || '')}</textarea>`);
+  }
+  return td('');
+}
+function renderTable(){
+  const el = $('#tbl'); if (!el || mode !== 'table') return;
+  const side = TBL.side, list = side === 'L' ? D.threats : D.consequences;
+  const rk = side === 'L' ? 'threat' : 'cons', esc2 = TBL.esc;
+  const codes = computeCodes(D);
+  const groups = [[rk, side === 'L' ? 'Threat' : 'Consequence'], ['barrier', side === 'L' ? 'Preventive barrier' : 'Mitigating barrier']];
+  if (esc2) groups.push(['ef', 'Escalation factor'], ['efb', 'Escalation barrier']);
+  const cols = Object.fromEntries(groups.map(([k]) => [k, tblCols(k)]));
+  const leavesB = b => esc2 && b.escalations && b.escalations.length ? b.escalations.reduce((n, e) => n + Math.max(1, e.barriers.length), 0) : 1;
+  const leavesR = r => r.barriers.length ? r.barriers.reduce((n, b) => n + leavesB(b), 0) : 1;
+  const blank = (k, why) => `<td class="g-${k} tblank" colspan="${cols[k].length}">${why || ''}</td>`;
+  const rows = [];
+  list.forEach(r => {
+    let first = true;
+    const rowStart = () => { const s = first ? cols[rk].map(c => tblCell(rk, r, c, codes, leavesR(r))).join('') : ''; first = false; return s; };
+    if (!r.barriers.length) { rows.push(rowStart() + blank('barrier', `<span class="hint">No barriers yet</span>`) + (esc2 ? blank('ef') + blank('efb') : '')); return; }
+    r.barriers.forEach(b => {
+      let bfirst = true;
+      const bStart = () => { const s = bfirst ? cols.barrier.map(c => tblCell('barrier', b, c, codes, leavesB(b))).join('') : ''; bfirst = false; return s; };
+      if (!esc2 || !b.escalations || !b.escalations.length) { rows.push(rowStart() + bStart() + (esc2 ? blank('ef') + blank('efb') : '')); return; }
+      b.escalations.forEach(e => {
+        const n = Math.max(1, e.barriers.length);
+        if (!e.barriers.length) { rows.push(rowStart() + bStart() + cols.ef.map(c => tblCell('ef', e, c, codes, 1)).join('') + blank('efb')); return; }
+        e.barriers.forEach((x, i) => rows.push(rowStart() + bStart() + (i === 0 ? cols.ef.map(c => tblCell('ef', e, c, codes, n)).join('') : '') + cols.efb.map(c => tblCell('efb', x, c, codes, 1)).join('')));
+      });
+    });
+  });
+  const head1 = groups.map(([k, t]) => `<th class="g-${k} gh" colspan="${cols[k].length}">${t}</th>`).join('');
+  const head2 = groups.map(([k, t]) => cols[k].map(c => `<th class="g-${k} c-${c}">${c === 'label' ? t : TBL_HEAD[c]}</th>`).join('')).join('');
+  const nT = D.threats.length, nC = D.consequences.length;
+  el.innerHTML = `<div class="ttop">
+      <div class="tcenter"><label class="f">Hazard</label><textarea rows="1" data-tid="hazard" data-tk="label">${esc(D.hazard.label)}</textarea></div>
+      <div class="tcenter"><label class="f">Top event</label><textarea rows="1" data-tid="top" data-tk="label">${esc(D.topEvent.label)}</textarea></div>
+    </div>
+    <div class="ttabs"><div class="seg"><button data-tside="L" class="${side === 'L' ? 'on' : ''}">Threats & preventive barriers <span class="cnt">${nT}</span></button><button data-tside="R" class="${side === 'R' ? 'on' : ''}">Consequences & mitigating barriers <span class="cnt">${nC}</span></button></div>
+      <label class="check"><input type="checkbox" id="tEsc"${esc2 ? ' checked' : ''}> Escalation factors</label>
+      <span class="hint">Columns follow the <b>Show</b> settings in the panel. Click a row to edit its details there.</span></div>
+    <div class="twrap"><table class="btable"><thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${rows.map(r => `<tr>${r}</tr>`).join('') ||
+      `<tr><td class="tblank" colspan="99"><span class="hint">Nothing here yet.</span></td></tr>`}</tbody></table></div>
+    <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
+  el.querySelectorAll('textarea').forEach(autoGrow);
+}
+function autoGrow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+function tblFocusRow(id){
+  if (!id || id === sel) return;
+  sel = id; renderPanel();
+  document.querySelectorAll('#tbl td.tsel').forEach(td => td.classList.remove('tsel'));
+  document.querySelectorAll(`#tbl td[data-row="${CSS.escape(id)}"]`).forEach(td => td.classList.add('tsel'));
+}
+let tblSnap = null;
+function initTable(){
+  const el = $('#tbl');
+  el.addEventListener('focusin', e => {
+    const t = e.target; if (t.dataset.tk) tblSnap = snapshot();
+    const td = t.closest('td[data-row]'); if (td) tblFocusRow(td.dataset.row);
+    else if (t.dataset.tid === 'hazard' || t.dataset.tid === 'top') tblFocusRow(t.dataset.tid);
+  });
+  const write = t => {
+    const f = findNode(t.dataset.tid); if (!f) return;
+    const k = t.dataset.tk; let v = t.value;
+    if (k === 'label') v = v.replace(/\s*\n\s*/g, ' ');
+    if (k === 'cat' && v === '') v = '';
+    f.item[k] = v; persist();
+  };
+  el.addEventListener('input', e => { const t = e.target; if (!t.dataset.tk) return; if (t.tagName === 'TEXTAREA') autoGrow(t); write(t); });
+  el.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'tEsc') { TBL.esc = t.checked; saveTbl(); renderTable(); return; }
+    if (!t.dataset.tk) return;
+    write(t);
+    if (tblSnap && tblSnap !== snapshot()) { pushUndo(tblSnap); tblSnap = snapshot(); }
+    if (t.tagName === 'SELECT') { const td = t.closest('td'); if (td) td.className = td.className.replace(/\b(lv|sv|ef|st)-\S+/, (m, p) => `${p}-${t.value || (p === 'ef' ? 'unknown' : 'none')}`); }
+    if (t.dataset.tid === sel) renderPanel();
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && e.target.dataset.tk === 'label') { e.preventDefault(); e.target.blur(); } });
+  el.addEventListener('click', e => {
+    const s = e.target.closest('[data-tside]'); if (s) { TBL.side = s.dataset.tside; saveTbl(); renderTable(); return; }
+    const p = e.target.closest('[data-tpick]'); if (p) { sel = null; tblFocusRow(p.dataset.tpick); togglePanel(false); const a = panel.querySelector('.appchips, [data-sec=apps]'); if (a && a.scrollIntoView) a.scrollIntoView({block:'center'}); return; }
+    const b = e.target.closest('[data-tact]'); if (!b) return;
+    const act = b.dataset.tact;
+    if (act === 'add-row') { const k = TBL.side === 'L' ? 'threat' : 'cons'; let n; mutate(() => { n = k === 'threat' ? mkThreat() : mkCons(); (k === 'threat' ? D.threats : D.consequences).push(n); sel = n.id; });
+      tblFocusAfter(n.id); return; }
+    sel = b.dataset.tid;
+    const before = new Set(); eachId(before);
+    doAct(act);
+    const after = new Set(); eachId(after); const added = [...after].find(x => !before.has(x));
+    if (added) tblFocusAfter(added);
+  });
+}
+function eachId(set){ for (const r of [...D.threats, ...D.consequences]) { set.add(r.id); for (const b of r.barriers) { set.add(b.id); for (const e of (b.escalations || [])) { set.add(e.id); e.barriers.forEach(x => set.add(x.id)); } } } }
+function tblFocusAfter(id){ renderTable(); const t = document.querySelector(`#tbl textarea[data-tid="${CSS.escape(id)}"][data-tk="label"]`); if (t) { t.focus(); t.select(); } }
 
 /* ============================== actions ============================== */
 function select(id, focusLabel){
@@ -3423,6 +3605,8 @@ D = loadInitial();
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $('#bPanel').onclick = () => togglePanel();
 document.body.classList.toggle('view-mode', mode === 'view');
+document.body.classList.toggle('table-mode', mode === 'table');
+initTable();
 document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
 try { if (localStorage.getItem('bowtie-studio.panel') === 'collapsed') togglePanel(true); } catch(e) {}
 render(); renderPanel(); updateButtons();
