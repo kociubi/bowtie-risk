@@ -180,6 +180,8 @@ details.subsec{margin:2px 0}
 details.subsec>summary{list-style:none;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0;display:flex;align-items:center;gap:6px}
 details.subsec>summary::before{content:'';width:5px;height:5px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
 details.subsec[open]>summary::before{transform:rotate(45deg)}
+.actions.addrow{flex-wrap:nowrap}.actions.addrow{gap:6px}.actions.addrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;min-width:0;font-size:12.5px}
+.actions.editrow{flex-wrap:nowrap;margin-top:6px}.actions.editrow{gap:6px}.actions.editrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;font-size:12.5px}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -2262,19 +2264,21 @@ function renderPanel(){
   }
   if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
   h += appPicker(it);
-  h += `<div class="actions">`;
+  h += `<div class="actions addrow">`;
   if (k === 'threat') h += `<button data-act="add-barrier">+ Preventive barrier</button><button data-act="add-sibling">+ Threat below</button>`;
   if (k === 'cons') h += `<button data-act="add-barrier">+ Mitigating barrier</button><button data-act="add-sibling">+ Consequence below</button>`;
   if (k === 'barrier') h += `<button data-act="add-sibling">+ Barrier after</button><button data-act="add-ef">+ Escalation factor</button>`;
   if (k === 'ef') h += `<button data-act="add-efb">+ Escalation barrier</button><button data-act="add-sibling">+ Another factor</button>`;
   if (k === 'efb') h += `<button data-act="add-sibling">+ Barrier below</button>`;
+  h += `</div>`;
   if (f.list) {
+    h += `<div class="actions editrow">`;
     const horizontal = k === 'barrier';
     h += `<button data-act="up" title="Move">${horizontal ? '← Move' : '↑ Move'}</button><button data-act="down" title="Move">${horizontal ? 'Move →' : '↓ Move'}</button>`;
     h += `<button data-act="dup">Duplicate</button>`;
     h += `<button data-act="del" class="danger">Delete</button>`;
+    h += `</div>`;
   }
-  h += `</div>`;
   h += libSection(f);
   h += `<h3>Tips</h3><div class="hint">Double-click a box to edit its text in place. <kbd>Tab</kbd> adds a child, <kbd>Enter</kbd> edits, <kbd>Del</kbd> deletes, <kbd>Esc</kbd> deselects.</div>`;
   p.innerHTML = h;
