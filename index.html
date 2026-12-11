@@ -161,6 +161,7 @@ code.code{font-size:11px;margin-left:auto}
 .addapp .row{display:flex;gap:8px;align-items:flex-end}.addapp .row>div{flex:1}.addapp input[type=color]{width:42px;height:32px;padding:2px}
 .myapps{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}.myapp{display:flex;align-items:center;gap:8px;font-size:13px}
 .myapp span:nth-child(2){flex:1}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
+.ownerren{flex:1;padding:4px 8px;font-size:13px}.myapp span.cnt{flex:0 0 auto;color:var(--muted);font-size:12px}.addowner{display:flex;gap:8px;margin-top:6px}.addowner>div:first-child{flex:1}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -290,7 +291,7 @@ const mkBarrier = (label='New barrier', eff='unknown', type='', owner='', withEs
 const mkEF = (label='New escalation factor') => ({id:uid(), label, desc:'', barriers:[]});
 const mkThreat = (label='New threat') => ({id:uid(), label, desc:'', barriers:[]});
 const mkCons = (label='New consequence', severity='') => ({id:uid(), label, desc:'', severity, barriers:[]});
-const defaultSettings = () => ({theme:'light', showDesc:false, showMeta:true, showRef:false, showStatus:true, legend:true, showApps:true});
+const defaultSettings = () => ({theme:'light', showDesc:false, showType:true, showOwner:true, showRef:false, showStatus:true, legend:true, showApps:true});
 
 function blankDiagram(){
   return { title:'Untitled bowtie', settings:defaultSettings(),
@@ -337,7 +338,10 @@ function exampleDiagram(){
 const safeId = v => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(v)) ? v : uid();
 function safeSettings(x){
   const def = defaultSettings(), o = Object.assign({}, def);
-  if (x && typeof x === 'object') for (const k of ['showDesc','showMeta','showRef','showStatus','legend','showHosting','showCodes','showApps']) if (k in x) o[k] = !!x[k];
+  if (x && typeof x === 'object') {
+    if ('showMeta' in x) o.showType = o.showOwner = !!x.showMeta;   // older files had one combined toggle
+    for (const k of ['showDesc','showType','showOwner','showRef','showStatus','legend','showHosting','showCodes','showApps']) if (k in x) o[k] = !!x[k];
+  }
   if (x && typeof x.theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, x.theme)) o.theme = x.theme;
   return o;
 }
@@ -1590,7 +1594,7 @@ const undoStack = [], redoStack = [];
 
 function loadInitial(){
   loadCustomApps();
-  try { const s = localStorage.getItem(STORE_KEY); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); tagApps(d); return d; } } catch(e) {}
+  try { const s = localStorage.getItem(STORE_KEY); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); tagApps(d); mergeDiagramOwners(d); return d; } } catch(e) {}
   return buildFromSpec(TEMPLATES[0]);
 }
 function persist(){ D.customApps = diagramCustomApps(D); try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
@@ -1646,7 +1650,7 @@ function measureNode(kind, it){
   const lines = wrap(it.label || 'Untitled', inner, 13, 600);
   const desc = (S.showDesc && it.desc) ? wrap(mdSummary(it.desc, 150), inner, 11, 400) : [];
   let meta = '';
-  if ((kind === 'barrier' || kind === 'efb') && S.showMeta) meta = [it.type, it.owner].filter(Boolean).join(' · ');
+  if (kind === 'barrier' || kind === 'efb') meta = [S.showType !== false && it.type, S.showOwner !== false && it.owner].filter(Boolean).join(' · ');
   if (kind === 'cons' && it.severity) meta = 'sev';
   let h = PADY*2 + lines.length*LH;
   if (CAPTION[kind]) h += 15;  // caption line (hosting rows add a suffix on the same line)
@@ -1975,6 +1979,7 @@ let lastBBox = null;
 
 function render(){
   tagApps(D);
+  if (D !== render.lastD) { render.lastD = D; mergeDiagramOwners(D); }
   const out = buildSVG({ui:true, codes: D.settings.showCodes ? computeCodes(D) : null});
   lastBBox = out.bbox;
   const T = out.theme;
@@ -2049,6 +2054,34 @@ function addAppForm(){
     <div class="actions"><button data-act="add-app">Add${sel ? ' and tag this box' : ''}</button></div>
     <div class="hint">Your applications are saved in this browser and inside any diagram file that uses them.</div></details>`;
 }
+/* ---------- reusable owner list (saved in this browser; owners found in opened diagrams are added) ---------- */
+const OWNERS_KEY = 'bowtie-studio.owners';
+const DEFAULT_OWNERS = ['Utility', 'AMI operations', 'Meter services', 'Field operations', 'Grid operations', 'OT / SCADA team',
+  'Customer service', 'Billing', 'IT operations', 'Network team', 'Identity team', 'Security operations (SOC)', 'Cloud team',
+  'Compliance', 'Legal', 'Finance', 'HR', 'Procurement / vendor management', 'Vendor', 'Carrier (contract)'];
+let OWNERS = null;
+const cleanOwner = v => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+function ownersList(){
+  if (!OWNERS) { try { const l = JSON.parse(localStorage.getItem(OWNERS_KEY)); OWNERS = Array.isArray(l) ? l.map(cleanOwner).filter(Boolean) : DEFAULT_OWNERS.slice(); } catch(e) { OWNERS = DEFAULT_OWNERS.slice(); } }
+  return OWNERS;
+}
+function saveOwners(){ try { localStorage.setItem(OWNERS_KEY, JSON.stringify(ownersList())); } catch(e) {} }
+function addOwner(v){ v = cleanOwner(v); if (!v) return ''; const l = ownersList(); const hit = l.find(o => o.toLowerCase() === v.toLowerCase()); if (hit) return hit; l.push(v); l.sort((a, b) => a.localeCompare(b)); saveOwners(); return v; }
+function eachBarrier(d, fn){ for (const r of [...d.threats, ...d.consequences]) for (const b of r.barriers) { fn(b); for (const e of b.escalations) e.barriers.forEach(fn); } }
+function ownersInDiagram(d){ const s = new Set(); eachBarrier(d, b => { if (b.owner) s.add(b.owner); }); return [...s]; }
+function mergeDiagramOwners(d){ const l = ownersList(); let ch = false; for (const o of ownersInDiagram(d)) if (!l.some(x => x.toLowerCase() === o.toLowerCase())) { l.push(o); ch = true; } if (ch) { l.sort((a, b) => a.localeCompare(b)); saveOwners(); } }
+function ownerField(it){
+  const l = ownersList().slice(); if (it.owner && !l.includes(it.owner)) l.unshift(it.owner);
+  return fSelect('Owner', it.id, 'owner', it.owner || '', [['', '—'], ...l.map(o => [o, o])]) +
+    `<details class="addapp"><summary>+ New owner</summary><div class="row"><div><input id="ownerNew" maxlength="80" placeholder="e.g. Substation engineering"></div>
+     <div style="flex:0 0 auto"><button data-act="add-owner">Add${it ? ' & assign' : ''}</button></div></div></details>`;
+}
+function ownersSection(){
+  const used = {}; eachBarrier(D, b => { if (b.owner) used[b.owner] = (used[b.owner] || 0) + 1; });
+  return `<h3>Owners</h3><div class="hint">Pick owners from this list in the barrier editor. Renaming here updates every barrier in this diagram.</div><div class="myapps">` +
+    ownersList().map(o => `<div class="myapp"><input class="ownerren" data-owner="${esc(o)}" value="${esc(o)}" maxlength="80"><span class="cnt">${used[o] ? used[o] + '×' : ''}</span><button class="x" data-delowner="${esc(o)}" title="Remove from the list and clear it from barriers in this diagram">×</button></div>`).join('') +
+    `</div><div class="row addowner"><div><input id="ownerNew" maxlength="80" placeholder="New owner"></div><div style="flex:0 0 auto"><button data-act="add-owner">Add</button></div></div>`;
+}
 function renderPanel(){
   const p = $('#panel');
   if (mode === 'view') { viewPanel(); return; }
@@ -2066,7 +2099,7 @@ function renderPanel(){
       Object.entries(EFF).map(([v, e]) => `<span class="chip${it.eff === v ? ' on' : ''}" data-eff="${v}"><i style="background:${e.color}"></i>${e.label}</span>`).join('') + `</div>`;
     h += `<label class="f">Implementation status</label><div class="chips">` +
       [['', {label:'Not set', color:'#c3c8d3'}], ...Object.entries(STATUS)].map(([v, e]) => `<span class="chip${(it.status || '') === v ? ' on' : ''}" data-status="${v}"><i style="background:${e.color}"></i>${e.label}</span>`).join('') + `</div>`;
-    h += `<div class="row"><div>${fSelect('Type', it.id, 'type', it.type, BARRIER_TYPES.map(t => [t, t || '—']))}</div><div>${fText('Owner', it.id, 'owner', it.owner)}</div></div>`;
+    h += `<div class="row"><div>${fSelect('Type', it.id, 'type', it.type, BARRIER_TYPES.map(t => [t, t || '—']))}</div><div>${ownerField(it)}</div></div>`;
     h += fText('Framework reference (e.g. CIS 6 · PR.AA)', it.id, 'ref', it.ref);
   }
   if (k === 'cons') h += fSelect('Severity', it.id, 'severity', it.severity, Object.entries(SEV).map(([v, s]) => [v, s.label]));
@@ -2100,7 +2133,8 @@ function diagramPanel(){
   h += fText('Title', 'diagram', 'title', D.title);
   h += fSelect('Theme', 'settings', 'theme', S.theme, Object.entries(THEMES).map(([k, t]) => [k, t.name]));
   h += `<h3>Show</h3>`;
-  h += fCheck('Barrier type & owner', 'settings', 'showMeta', S.showMeta);
+  h += fCheck('Barrier type', 'settings', 'showType', S.showType !== false);
+  h += fCheck('Barrier owner', 'settings', 'showOwner', S.showOwner !== false);
   h += fCheck('Implementation status badges', 'settings', 'showStatus', S.showStatus);
   if (D.hosting) h += fCheck('Systems & hosting strip', 'settings', 'showHosting', S.showHosting !== false);
   h += fCheck('Framework references (CIS / NIST / NERC)', 'settings', 'showRef', S.showRef);
@@ -2112,6 +2146,7 @@ function diagramPanel(){
   h += `<h3>Your applications</h3>` + (customApps().length ? `<div class="myapps">` + customApps().map(a =>
       `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button></div>`).join('') + `</div>`
       : `<div class="hint">Add applications beyond the built-in list here, or from any box's editor.</div>`) + addAppForm();
+  h += ownersSection();
   h += libSection(null);
   h += `<h3>Summary</h3><div class="stats">
     <div class="stat"><b>${D.threats.length}</b><span>Threats</span></div>
@@ -2524,6 +2559,13 @@ function select(id, focusLabel){
   if (focusLabel) { const el = $('#panel [data-bind="label"]'); if (el) { el.focus(); el.select(); } }
 }
 function doAct(act){
+  if (act === 'add-owner') {
+    const inp = $('#ownerNew'); const v = addOwner(inp ? inp.value : '');
+    if (!v) { toast('Type an owner name first'); if (inp) inp.focus(); return; }
+    const f = findNode(sel);
+    mutate(() => { if (f && (f.kind === 'barrier' || f.kind === 'efb')) f.item.owner = v; });
+    toast(f ? `Owner set to ${v}` : `Added ${v}`); return;
+  }
   if (act === 'add-app') {
     const a = sanitizeApp({code:$('#appCode').value, name:$('#appName').value, c:$('#appColor').value});
     if (!a) { toast('Enter a short code for the application'); $('#appCode').focus(); return; }
@@ -2597,7 +2639,16 @@ function onField(e){
   render(); persist();
 }
 panel.addEventListener('input', onField);
+panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ownerNew') { e.preventDefault(); doAct('add-owner'); } if (e.key === 'Enter' && e.target.classList.contains('ownerren')) e.target.blur(); });
 panel.addEventListener('change', e => {
+  if (e.target.classList.contains('ownerren')) {
+    const from = e.target.dataset.owner, to = cleanOwner(e.target.value);
+    if (!to || to === from) { e.target.value = from; return; }
+    const l = ownersList(); const i = l.indexOf(from); if (i >= 0) l.splice(i, 1);
+    if (!l.some(x => x.toLowerCase() === to.toLowerCase())) l.push(to); l.sort((a, b) => a.localeCompare(b)); saveOwners();
+    mutate(() => eachBarrier(D, b => { if (b.owner === from) b.owner = to; }));
+    return;
+  }
   onField(e);
   if (editSnap && editSnap !== snapshot()) { pushUndo(editSnap); editSnap = snapshot(); }
   if (e.target.dataset.target === 'settings' || e.target.dataset.target === 'diagram') { const a = document.activeElement; if (a && a.type !== 'text') renderPanel(); }
@@ -2606,6 +2657,8 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
+  const dow = e.target.closest('[data-delowner]');
+  if (dow) { const o = dow.dataset.delowner; OWNERS = ownersList().filter(x => x !== o); saveOwners(); mutate(() => eachBarrier(D, b => { if (b.owner === o) b.owner = ''; })); return; }
   const da = e.target.closest('[data-delapp]');
   if (da) { const id = da.dataset.delapp; mutate(() => { const strip = it => { if (it.apps) it.apps = it.apps.filter(x => x !== id); };
       strip(D.hazard); strip(D.topEvent); for (const r of [...D.threats, ...D.consequences]) { strip(r); for (const b of r.barriers) { strip(b); for (const e2 of b.escalations) { strip(e2); e2.barriers.forEach(strip); } } }
@@ -2747,7 +2800,7 @@ function exportPNG(){
 $('#file').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
   file.text().then(txt => {
-    try { const d = normalize(JSON.parse(txt)); fillDescriptions(d); tagApps(d); mutate(() => { D = d; sel = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
+    try { const d = normalize(JSON.parse(txt)); fillDescriptions(d); tagApps(d); mergeDiagramOwners(d); mutate(() => { D = d; sel = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
     catch (err) { toast('Could not open: ' + err.message); }
   });
   e.target.value = '';

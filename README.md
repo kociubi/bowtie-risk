@@ -4,7 +4,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 
 ## Features
 - Automatic bowtie layout: hazard, top event, threats, preventive and mitigating barriers, consequences, escalation factors and their controls
-- Barrier effectiveness, type, owner, framework reference and implementation status (implemented / in progress / planned / not implemented)
+- Barrier effectiveness, type, owner (picked from a reusable owner list), framework reference and implementation status (implemented / in progress / planned / not implemented)
 - Template library and guided builder:
   - Cybersecurity (ransomware, data breach, BEC, privileged account takeover, cloud exposure, DDoS, supply chain, insider, OT historian)
   - Electric utility / AMI (cellular backhaul loss, meter non-communication, remote disconnect, firmware, head-end outage, data integrity)
