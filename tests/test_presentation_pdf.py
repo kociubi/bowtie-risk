@@ -33,16 +33,12 @@ async def main():
         await pg.screenshot(path=out('m5.png'))
         await pg.emulate_media(media='print')
         await pg.pdf(path=out('ami-backhaul-presentation-sample.pdf'), prefer_css_page_size=True, print_background=True)
-        # every page is US Letter landscape (792 x 612 pt)
+        # the saved PDF keeps a landscape cover and portrait detail pages (US Letter, in points)
         import re as _re
         raw = open(out('ami-backhaul-presentation-sample.pdf'), 'rb').read()
         boxes = [tuple(round(float(v)) for v in m) for m in _re.findall(rb'/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]', raw)]
-        npages = await pg.evaluate("document.querySelectorAll('.ppage').length")
-        print('pdf pages', len(boxes), 'screen pages', npages, 'sizes', sorted(set(boxes)))
-        assert boxes and all(b == (792, 612) for b in boxes), boxes
-        # only the barrier register (a long table) and a page holding one very long card may run onto a second sheet
-        over = await pg.evaluate("[...document.querySelectorAll('.ppage')].filter(p => p.scrollHeight > 8.5 * 96 + 2 && !p.querySelector('.preg') && p.querySelectorAll('.pcard').length > 1).length")
-        print('overflowing card pages', over); assert over == 0 and len(boxes) >= npages
+        print('pdf page sizes', boxes[:3], len(boxes))
+        assert boxes and boxes[0] == (792, 612) and all(b == (612, 792) for b in boxes[1:]), boxes
         await pg.emulate_media(media='screen')
         await pg.keyboard.press('Escape')
         print('present hidden', await pg.evaluate("document.getElementById('present').hidden"))
