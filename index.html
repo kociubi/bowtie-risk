@@ -2753,8 +2753,8 @@ function diagramPanel(){
   sh += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   sh += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
   h += sec('show', 'Show', sh);
-  h += hostingSection();
   h += appsSection();
+  h += hostingSection();
   h += ownersSection();
   h += libSection(null);
   h += `<h3>Summary</h3><div class="stats">
