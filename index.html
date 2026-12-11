@@ -750,8 +750,23 @@ const UTIL = {
   }
 };
 for (const g of Object.keys(UTIL)) Object.assign(LIB[g], UTIL[g]);
-const domainOf = key => key.startsWith('u_') ? 'util' : key.startsWith('h_') ? 'hosting' : 'cyber';
-const DOMAINS = {all:'All industries', cyber:'Cybersecurity (general)', util:'Electric utility & AMI', hosting:'Hosting & cloud'};
+// Categories. Utility keys: u_gm_ = grid modernization; other u_ keys used only by "Other" templates = other; the rest = AMI.
+let KEY_DOM = null;
+const domainOf = key => {
+  if (key.startsWith('h_')) return 'hosting';
+  if (!key.startsWith('u_')) return 'cyber';
+  if (key.startsWith('u_gm_')) return 'gridmod';
+  if (!KEY_DOM) { KEY_DOM = {}; const seen = {};
+    for (const t of TEMPLATES) { const dm = tplDom(t), ks = [...(t.threats || []).flatMap(r => [r[0], ...(r[1] || [])]), ...(t.cons || []).flatMap(r => [r[0], ...(r[1] || [])]), ...Object.entries(t.esc || {}).flat(2)];
+      for (const k of ks) if (typeof k === 'string') (seen[k] = seen[k] || new Set()).add(dm); }
+    for (const [k, v] of Object.entries(seen)) KEY_DOM[k] = v.size === 1 ? [...v][0] : (v.has('ami') ? 'ami' : [...v].find(x => x !== 'cyber') || 'ami');
+  }
+  const d = KEY_DOM[key]; return d === 'gridmod' || d === 'util_other' ? d : 'ami';
+};
+const DOMAINS = {all:'All categories', cyber:'Cybersecurity', ami:'Electric Utility - AMI', gridmod:'Electric Utility - Grid Modernization', util_other:'Electric Utility - Other', hosting:'Hosting & cloud'};
+const CAT_DOM = {'Cybersecurity':'cyber', 'Electric Utility - AMI':'ami', 'Electric Utility - Grid Modernization':'gridmod', 'Electric Utility - Other':'util_other'};
+const tplDom = t => CAT_DOM[t.cat] || 'other';
+const isUtilDom = dm => dm === 'ami' || dm === 'gridmod' || dm === 'util_other';
 /* ---------- AMI 2.0 / distributed intelligence & field interaction (keys u_) ---------- */
 // Informed by Itron Distributed Intelligence (Enterprise Application Center, DI apps, P2P) and
 // Landis+Gyr Revelo / Gridstream Connect app ecosystem (App Marketplace, App Manager, App Lab).
@@ -1240,7 +1255,7 @@ LIB_PRESETS.push(
 );
 const GM_TEMPLATES = (() => {
   const P = i => LIB_PRESETS.length - 8 + i;
-  const cat = 'Electric utility – grid modernization';
+  const cat = 'Electric Utility - Grid Modernization';
   return [
     {id:'gm_tlm', systems:{mdms:'I',edp:'AI',oms:'I'}, cat, name:'Transformer load management', source:'AMI-based transformer analytics practice; DOE OE smart-grid experience', preset:P(0),
       threats:[['u_gm_connectivity',['u_gm_conn_validation','u_gm_gis_feedback']],['u_gm_missing_interval',['u_gm_data_quality_flags','u_gm_min_coverage']],['u_gm_ev_solar_growth',['u_gm_der_detection','u_gm_interconnect_reg','u_gm_tlm_alerts']],['u_gm_model_ratings',['u_gm_asset_data','u_gm_model_calibration']],['u_di_false_analytics',['u_di_validation','u_gm_field_verify']]],
@@ -1343,61 +1358,63 @@ const TEMPLATES = [
     threats:[['Unauthorized configuration change',['mfa','change_mgmt','Configuration baseline monitoring']],['Unauthorized code execution',['app_allowlist','Code baseline monitoring']],['Exploitation of software vulnerability (incl. zero-day)',['asr','Server Core install','nac']],['Living off the land – OS tools (PowerShell)',['asr','Credential Guard','least_priv']],['Living off the land – historian application',['Application attack surface reduction','User access control']]],
     cons:[['Extortion',['decryptors','insurance']],['Productivity drop',['high_avail','bcp']],['Cost of recovery',['ir_plan','rebuild']],['Damage to brand',['comms_plan']],['Regulatory penalty',['legal']],['ot_impact',['kill_switch','seg_contain','ot_manual']]],
     esc:{change_mgmt:['config_drift'],kill_switch:['key_people']}},
-  {id:'ami_backhaul', systems:{backhaul:'A',nan:'A',hes:'A',oms:'A'}, cat:'Electric utility – AMI', name:'Cellular backhaul unavailable', source:'Common utility AMI practice', preset:9,
+  {id:'ami_backhaul', systems:{backhaul:'A',nan:'A',hes:'A',oms:'A'}, cat:'Electric Utility - AMI', name:'Cellular backhaul unavailable', source:'Common utility AMI practice', preset:9,
     threats:[['u_carrier_outage',['u_dual_carrier','u_carrier_sla','u_backhaul_monitor'],{backhaul:'vendor'}],['u_cell_site_power',['u_carrier_priority','u_private_lte'],{backhaul:'vendor'}],['u_sim_apn',['u_sim_mgmt','u_backhaul_monitor'],{backhaul:'vendor'}],['u_collector_hw',['u_collector_battery','u_mesh_redundancy','u_device_health']],['u_weather',['u_hardened_mount','u_spares']],['u_vpn_cert',['u_cert_lifecycle']],['u_sunset',['u_asset_registry','u_sunset_plan'],{backhaul:'vendor'}]],
     cons:[['u_missed_reads',['u_meter_storage','u_store_forward','u_backfill']],['u_permanent_loss',['u_manual_read','u_vee_est']],['u_outage_blind',['u_oms_fallback','u_grid_coord']],['u_estimated_bills',['u_vee_est','u_billing_hold','u_customer_comms']],['u_no_remote_ops',['u_truck_roll','u_customer_comms']],['u_dr_fail',['u_grid_coord']],['u_reg_metrics',['u_reg_report']]],
     esc:{u_collector_battery:['u_ext_outage'],u_dual_carrier:['u_same_carrier'],u_meter_storage:['u_storage_full'],u_backfill:['u_backfill_congestion'],u_backhaul_monitor:['u_alarm_flood']}},
-  {id:'ami_noncomm', systems:{nan:'A',hes:'I',mdms:'I',cis:'I'}, cat:'Electric utility – AMI', name:'Individual meter communication errors', source:'Common utility AMI practice', preset:10,
+  {id:'ami_noncomm', systems:{nan:'A',hes:'I',mdms:'I',cis:'I'}, cat:'Electric Utility - AMI', name:'Individual meter communication errors', source:'Common utility AMI practice', preset:10,
     threats:[['u_rf_coverage',['u_rf_design','u_range_extender','u_noncomm_report']],['u_nic_failure',['u_vendor_quality','u_meter_test']],['u_install_error',['u_field_app','u_commission_check','u_hes_mdms_recon']],['u_meter_cert',['u_cert_lifecycle']],['u_fw_defect',['u_fw_lab','u_staged_rollout']],['u_deenergized',['u_premise_sync']],['u_meter_tamper',['u_seals','u_tamper_alarms']]],
     cons:[['u_estimated_bills',['u_vee_est','u_manual_read','u_customer_comms']],['u_revenue_loss',['u_theft_analytics','u_revenue_recovery']],['u_premise_outage',['u_oms_fallback']],['u_no_remote_ops',['u_truck_roll']],['u_field_cost',['u_field_surge']],['u_reg_metrics',['u_reg_report']]],
     esc:{u_rf_design:['u_vegetation'],u_noncomm_report:['u_report_ignored'],u_fw_lab:['u_lab_mismatch'],u_cert_lifecycle:['u_cert_gaps']}},
-  {id:'ami_disconnect', systems:{hes:'C',cis:'I'}, cat:'Electric utility – AMI', name:'Unauthorized remote disconnect', source:'Common utility AMI practice; NISTIR 7628 themes', preset:11,
+  {id:'ami_disconnect', systems:{hes:'C',cis:'I'}, cat:'Electric Utility - AMI', name:'Unauthorized remote disconnect', source:'Common utility AMI practice; NISTIR 7628 themes', preset:11,
     threats:[['u_hes_account',['mfa_phish','pam','u_cmd_approval']],['insider_malicious',['least_priv','u_cmd_approval']],['u_hes_vuln',['u_ami_segmentation','vuln_mgmt','patch']],['u_integration_abuse',['api_gateway','u_cmd_limits']],['u_mesh_attack',['u_c1222_security','u_device_certs']],['u_billing_flag_error',['u_lifesupport_flag','u_disconnect_review']]],
     cons:[['u_customers_off',['u_cmd_anomaly','u_rapid_reconnect']],['u_safety',['u_rapid_reconnect','u_customer_comms']],['u_grid_instability',['u_grid_coord']],['regulatory',['u_reg_report','legal']],['reputation',['comms_plan']]],
     esc:{u_cmd_approval:['u_threshold_override'],u_lifesupport_flag:['u_stale_flags'],pam:['privilege_creep']}},
-  {id:'ami_firmware', systems:{hes:'I',apps:'I'}, cat:'Electric utility – AMI', name:'Defective firmware rollout', source:'Common utility AMI practice', preset:12,
+  {id:'ami_firmware', systems:{hes:'I',apps:'I'}, cat:'Electric Utility - AMI', name:'Defective firmware rollout', source:'Common utility AMI practice', preset:12,
     threats:[['u_fw_defect',['u_fw_lab','u_staged_rollout']],['u_fw_wrong_image',['u_asset_registry','u_fw_compat']],['u_fw_interrupt',['u_fw_compat','u_dual_image']],['u_fw_supply',['u_fw_signing','vendor_risk']],['Meter program / configuration change error',['change_mgmt','u_config_audit']]],
     cons:[['u_meters_bricked',['u_fw_halt','u_fw_rollback','u_field_surge']],['u_billing_errors',['u_vee_est','u_billing_hold']],['u_relay_fault',['u_truck_roll','u_rapid_reconnect']],['u_outage_blind',['u_oms_fallback']],['u_field_cost',['u_vendor_support']]],
     esc:{u_fw_lab:['u_lab_mismatch'],u_field_surge:['u_vendor_lockin']}},
-  {id:'ami_hes', systems:{hes:'AC',mdms:'I',oms:'A'}, cat:'Electric utility – AMI', name:'Head-end system outage', source:'Common utility AMI practice', preset:13,
+  {id:'ami_hes', systems:{hes:'AC',mdms:'I',oms:'A'}, cat:'Electric Utility - AMI', name:'Head-end system outage', source:'Common utility AMI practice', preset:13,
     threats:[['u_hes_hw',['u_hes_ha','u_hes_monitor'],{hes:'self'}],['u_hes_upgrade',['u_staging_env','change_mgmt','u_rollback_plan']],['u_ami_ransomware',['u_ami_segmentation','edr','u_offline_backup']],['Expired head-end certificates or licenses',['u_cert_lifecycle']],['u_saas_outage',['u_vendor_sla','u_hes_ha'],{hes:'vendor'}],['u_db_corrupt',['u_offline_backup']]],
     cons:[['u_missed_reads',['u_ami_dr','u_meter_storage','u_backfill']],['u_outage_blind',['u_oms_fallback','u_grid_coord']],['u_no_remote_ops',['u_truck_roll']],['u_estimated_bills',['u_vee_est','u_billing_hold']],['u_dr_fail',['u_grid_coord']]],
     esc:{u_ami_dr:['untested_restore'],u_backfill:['u_backfill_congestion'],u_hes_monitor:['u_alarm_flood'],u_offline_backup:['backup_creds']}},
-  {id:'ami_data', systems:{hes:'I',mdms:'AI',cis:'I',edp:'I'}, cat:'Electric utility – AMI', name:'Meter data integrity', source:'Common utility AMI practice', preset:14,
+  {id:'ami_data', systems:{hes:'I',mdms:'AI',cis:'I',edp:'I'}, cat:'Electric Utility - AMI', name:'Meter data integrity', source:'Common utility AMI practice', preset:14,
     threats:[['u_clock',['u_time_sync','u_vee']],['u_config',['u_meter_test','u_config_audit']],['u_meter_tamper',['u_seals','u_tamper_alarms','u_theft_analytics']],['u_interface_loss',['u_hes_mdms_recon','u_hes_monitor']],['u_install_error',['u_field_app','u_commission_check']]],
     cons:[['u_billing_errors',['u_billing_hold','u_revenue_recovery']],['u_complaints',['u_customer_comms']],['u_revenue_loss',['u_revenue_recovery']],['u_reg_metrics',['u_reg_report']]],
     esc:{u_vee:['u_vee_misconfig'],u_hes_mdms_recon:['u_report_ignored']}},
-  {id:'di_app', systems:{apps:'CI',marketplace:'CI',hes:'C'}, cat:'Electric utility \u2013 AMI 2.0 (distributed intelligence)', name:'Malicious or faulty meter app', source:'Based on Itron DI & Landis+Gyr Revelo app ecosystems', preset:17, systems:{apps:'CI',hes:'C'},
+  {id:'di_app', systems:{apps:'CI',marketplace:'CI',hes:'C'}, cat:'Electric Utility - AMI', name:'Malicious or faulty meter app', source:'Based on Itron DI & Landis+Gyr Revelo app ecosystems', preset:17, systems:{apps:'CI',hes:'C'},
     threats:[['u_di_malicious_app',['u_di_app_vetting','u_di_sandbox','u_di_least_priv_api']],['u_di_marketplace_supply',['u_di_signed_deploy','u_di_sbom','vendor_risk']],['u_di_app_manager',['mfa_phish','pam','u_cmd_approval']],['u_di_bad_update',['u_di_pilot','u_di_canary']],['u_di_interop',['u_asset_registry','u_fw_compat']]],
     cons:[['u_fleet_compromise',['u_di_monitor','u_di_kill','u_ami_ir']],['u_metrology_impact',['u_di_fallback','u_billing_hold']],['u_meters_bricked',['u_di_rollback','u_field_surge']],['u_customers_off',['u_cmd_anomaly','u_rapid_reconnect']],['u_privacy_breach',['u_privacy_response','breach_notify']]],
     esc:{u_di_app_vetting:['u_di_vetting_scope'],u_di_least_priv_api:['u_di_perm_creep'],u_di_pilot:['u_di_mixed_fw']}},
-  {id:'di_edge', systems:{apps:'AI',partner:'I',oms:'I'}, cat:'Electric utility \u2013 AMI 2.0 (distributed intelligence)', name:'Edge analytics & control errors', source:'Based on Itron DI apps (outage, transformer load, high impedance, EV / solar awareness) & L+G grid-sensing apps', preset:18, systems:{apps:'AI'},
+  {id:'di_edge', systems:{apps:'AI',partner:'I',oms:'I'}, cat:'Electric Utility - AMI', name:'Edge analytics & control errors', source:'Based on Itron DI apps (outage, transformer load, high impedance, EV / solar awareness) & L+G grid-sensing apps', preset:18, systems:{apps:'AI'},
     threats:[['u_di_false_analytics',['u_di_validation','u_di_pilot']],['u_di_control_action',['u_di_safety_limits','u_di_pilot']],['u_di_resource',['u_di_sandbox','u_di_resource_monitor']],['u_di_p2p',['u_di_p2p_auth','u_device_certs']],['u_clock',['u_time_sync']],['u_di_license',['u_di_license_mgmt']]],
     cons:[['u_bad_grid_decisions',['u_grid_coord','u_di_kill']],['u_der_misoperation',['u_di_kill','u_grid_coord','u_customer_comms']],['u_missed_hazard',['u_truck_roll','u_customer_comms']],['u_app_outage',['u_di_rollback','u_oms_fallback']]],
     esc:{u_di_pilot:['u_di_mixed_fw'],u_di_resource_monitor:['u_alarm_flood']}},
-  {id:'di_privacy', systems:{partner:'C',mdms:'C',edp:'C'}, cat:'Electric utility \u2013 AMI 2.0 (distributed intelligence)', name:'Customer privacy from high-resolution data', source:'Common utility practice', preset:19, systems:{apps:'C',mdms:'C',edp:'C'},
+  {id:'di_privacy', systems:{partner:'C',mdms:'C',edp:'C'}, cat:'Electric Utility - AMI', name:'Customer privacy from high-resolution data', source:'Common utility practice', preset:19, systems:{apps:'C',mdms:'C',edp:'C'},
     threats:[['u_di_privacy',['u_di_data_min','u_di_consent']],['u_di_third_party_cloud',['vendor_risk','u_di_dpa','u_di_data_min']],['u_edp_access',['least_priv','classification','u_edp_masking']],['insider_malicious',['least_priv','ueba']],['misconfig',['cspm','baseline']]],
     cons:[['u_privacy_breach',['u_privacy_response','breach_notify','tokenization']],['regulatory',['legal']],['reputation',['comms_plan']],['u_complaints',['u_customer_comms']]],
     esc:{u_di_dpa:['u_partner_subprocessors'],least_priv:['privilege_creep'],cspm:['config_drift']}},
-  {id:'field_local', systems:{field_tools:'C',hes:'I'}, cat:'Electric utility \u2013 field operations', name:'Manual meter access & reprogramming', source:'Common utility practice (optical port / ANSI C12.18 field tools)', preset:20, systems:{hes:'I'},
+  {id:'field_local', systems:{field_tools:'C',hes:'I'}, cat:'Electric Utility - AMI', name:'Manual meter access & reprogramming', source:'Common utility practice (optical port / ANSI C12.18 field tools)', preset:20, systems:{hes:'I'},
     threats:[['u_field_laptop',['disk_encryption','mdm','u_field_creds']],['u_optical_default',['u_optical_pw_rotation','u_optical_logging']],['u_manual_reprogram_error',['u_program_library','u_readback']],['u_rogue_tech',['u_field_id','u_optical_logging','u_tamper_alarms']],['u_field_software_vuln',['u_field_tool_mgmt','patch']],['u_han_attack',['u_han_join_control','u_device_certs']]],
     cons:[['u_meter_unauth_change',['u_optical_alarm_response','u_field_audit']],['u_billing_errors',['u_billing_hold','u_revenue_recovery']],['u_revenue_loss',['u_theft_analytics','u_revenue_recovery']],['u_meter_left_noncomm',['u_commission_check','u_noncomm_report']]],
     esc:{u_field_creds:['u_shared_field_kit'],u_optical_logging:['u_alarm_not_reviewed'],u_field_id:['u_contractor_field']}},
-  {id:'field_reads', systems:{field_tools:'AI',mdms:'I',cis:'I'}, cat:'Electric utility \u2013 field operations', name:'Manual meter reads', source:'Common utility practice', preset:21, systems:{mdms:'I',cis:'I'},
+  {id:'field_reads', systems:{field_tools:'AI',mdms:'I',cis:'I'}, cat:'Electric Utility - AMI', name:'Manual meter reads', source:'Common utility practice', preset:21, systems:{mdms:'I',cis:'I'},
     threats:[['u_manual_read_error',['u_handheld_validation','u_field_app']],['u_read_access',['u_access_notes','u_customer_comms']],['u_reader_shortage',['u_route_planning']],['u_field_laptop',['mdm','disk_encryption']]],
     cons:[['u_estimated_bills',['u_vee_est','u_customer_comms']],['u_billing_errors',['u_billing_hold','u_revenue_recovery']],['u_complaints',['u_customer_comms']],['u_reader_injury',['u_lone_worker','u_arc_flash']]],
     esc:{u_vee_est:['u_vee_misconfig']}},
-  {id:'grid_scada', systems:{scada:'AC'}, cat:'Electric utility – grid operations', name:'Loss of SCADA communications', source:'Common utility practice; NERC CIP / EOP references', preset:15,
+  {id:'grid_scada', systems:{scada:'AC'}, cat:'Electric Utility - Other', name:'Loss of SCADA communications', source:'Common utility practice; NERC CIP / EOP references', preset:15,
     threats:[['u_scada_comms',['u_redundant_paths','u_diverse_routes','u_link_monitor']],['u_comms_site_power',['u_site_backup_power','u_link_monitor']],['u_scada_cyber',['u_esp','segmentation','remote_access']],['u_net_change',['change_mgmt','u_staging_env']],['u_weather',['u_hardened_mount','u_spares']]],
     cons:[['u_scada_blind',['u_backup_cc','u_manual_switching']],['u_extended_outage',['u_mutual_aid','u_customer_comms']],['u_grid_instability',['u_grid_coord']],['u_nerc_violation',['u_reg_report','u_ami_ir']]],
     esc:{u_redundant_paths:['u_common_mode'],u_site_backup_power:['u_ext_outage'],u_manual_switching:['key_people']}},
-  {id:'grid_substation', systems:{scada:'C'}, cat:'Electric utility – grid operations', name:'Substation physical intrusion', source:'Common utility practice; NERC CIP-006 / CIP-014 references', preset:16,
+  {id:'grid_substation', systems:{scada:'C'}, cat:'Electric Utility - Other', name:'Substation physical intrusion', source:'Common utility practice; NERC CIP-006 / CIP-014 references', preset:16,
     threats:[['u_trespass',['u_perimeter','u_intrusion_detect','u_cctv']],['u_ballistic',['u_ballistic_barrier','u_intrusion_detect']],['physical',['badge_access','nac']],['u_insider_site',['jml','badge_access','u_cctv']]],
     cons:[['u_equipment_damage',['u_spare_transformer','u_mutual_aid']],['u_extended_outage',['u_manual_switching','u_customer_comms']],['Cyber compromise via local network access',['logging','u_ami_ir']],['u_safety',['u_customer_comms']]],
     esc:{u_intrusion_detect:['u_alarm_flood'],u_spare_transformer:['u_vendor_lockin']}},
   {id:'pipeline', cat:'Process safety', name:'Pipeline loss of containment', source:'Generic process-safety example', builtin:'example'}
 ];
 TEMPLATES.push(...GM_TEMPLATES);
+for (const t of TEMPLATES) for (const pr of LIB_PRESETS) if (pr[2] === 'util' && (LIB_PRESETS[t.preset] === pr || t.hazard === pr[0])) pr[2] = tplDom(t);
+for (const pr of LIB_PRESETS) if (pr[2] === 'util') pr[2] = 'ami';
 
 const libLabel = {};  // "group:label" -> key, to recognize library items already in a diagram
 for (const g of ['threats','prev','mit','cons','esc']) for (const [k, v] of Object.entries(LIB[g])) libLabel[g + ':' + v[0]] = k;
@@ -2486,7 +2503,7 @@ function appPicker(it){
   const grp = (dom, title) => `<div class="appgrp">${title}</div><div class="chips apps">` + APPS.filter(a => a.dom === dom).map(a =>
     `<span class="chip app${on.has(a.id) ? ' on' : ''}" data-app="${a.id}" title="${esc(a.name)}" style="--c:${a.c}">${esc(a.code)}</span>`).join('') + `</div>`;
   const names = [...on].filter(a => APP[a]).map(a => APP[a].name).join(', ');
-  return `<label class="f">Applications involved</label>` + grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
+  return `<label class="f">Applications involved</label>` + grp('util', 'Electric utility') + grp('it', 'Enterprise IT & security') +
     (customApps().length ? grp('custom', 'Your applications') : '') +
     `<div class="hint">${names ? esc(names) : 'None tagged. Click a code to tag this box.'}</div>` + addAppForm();
 }
@@ -2531,7 +2548,7 @@ function appsSection(){
     (a.dom === 'custom' ? `<button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button>` : `<span class="x" title="Built-in">·</span>`) + `</div>`;
   const grp = (dom, title) => { const l = APPS.filter(a => a.dom === dom); return l.length ? `<div class="appgrp">${title}</div><div class="myapps">${l.map(row).join('')}</div>` : ''; };
   const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one. For apps used in this diagram, set where each is hosted: vendor or third-party operation shows as a dashed tag, cloud hosting as ☁.</div>` +
-    grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
+    grp('util', 'Electric utility') + grp('it', 'Enterprise IT & security') +
     (customApps().length ? grp('custom', 'Your applications') : `<div class="appgrp">Your applications</div><div class="hint">None yet. Add one below or from any box's editor.</div>`) + addAppForm();
   return sec('myapps', 'Applications', body, `<span class="cnt">${APPS.length}</span>`);
 }
@@ -2736,9 +2753,11 @@ function loadDiagram(d){ mutate(() => { D = d; sel = null; }); closeModal(); req
 
 function openTemplates(){
   const cats = {};
+  for (const c of Object.keys(CAT_DOM)) cats[c] = [];
   for (const t of TEMPLATES) (cats[t.cat] = cats[t.cat] || []).push(t);
   let h = '';
   for (const [cat, list] of Object.entries(cats)) {
+    if (!list.length) continue;
     h += `<div class="cat">${esc(cat)}</div><div class="cards">`;
     for (const t of list) {
       const d = buildFromSpec(Object.assign({}, t, {tailor:false}));
@@ -2766,14 +2785,14 @@ function openTemplates(){
 }
 
 function openBuilder(tplId){
-  let dom = libDomain === 'all' || libDomain === 'hosting' ? 'util' : libDomain;
+  let dom = libDomain === 'all' || libDomain === 'hosting' ? 'ami' : libDomain;
   let tpl = tplId ? TEMPLATES.find(t => t.id === tplId) : null;
-  if (tpl) dom = tpl.cat.startsWith('Electric') ? 'util' : 'cyber';
+  if (tpl) dom = tplDom(tpl);
   let systems = {};   // id -> role letters
   const host = savedHosting();
-  const scenarios = () => TEMPLATES.filter(t => !t.builtin && (dom === 'all' || (dom === 'util') === t.cat.startsWith('Electric')));
+  const scenarios = () => TEMPLATES.filter(t => !t.builtin && (dom === 'all' || tplDom(t) === dom));
   const h = `
-    <div class="row"><div><label class="f">Industry</label><select id="wDom">${Object.entries(DOMAINS).filter(([k]) => k !== 'hosting').map(([k, v]) => `<option value="${k}"${k === dom ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="row"><div><label class="f">Category</label><select id="wDom">${Object.entries(DOMAINS).filter(([k]) => k !== 'hosting').map(([k, v]) => `<option value="${k}"${k === dom ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
     <div><label class="f">1 · Scenario</label><select id="wScen"></select></div></div>
     <div class="row"><div><label class="f">Diagram title</label><input type="text" id="wTitle"></div></div>
     <div class="row"><div><label class="f">Hazard</label><input type="text" id="wHazard"></div><div><label class="f">Top event</label><input type="text" id="wTop"></div></div>
@@ -2818,7 +2837,7 @@ function openBuilder(tplId){
     return `<label class="pick"><input type="checkbox" data-g="${group}" value="${esc(k)}"${checked ? ' checked' : ''}><span>${esc(rowLabel(group, k))}<small>${esc(note || sub)}</small></span></label>`;
   };
   const fillLists = () => {
-    const ok = k => dom === 'all' || domainOf(k) === dom || (tpl && (tpl.threats.some(r => r[0] === k) || tpl.cons.some(r => r[0] === k)));
+    const ok = k => dom === 'all' || domainOf(k) === dom || (isUtilDom(dom) && isUtilDom(domainOf(k))) || (tpl && (tpl.threats.some(r => r[0] === k) || tpl.cons.some(r => r[0] === k)));
     const tT = tpl ? tpl.threats : [], tC = tpl ? tpl.cons : [];
     const condNote = c => c ? 'Only if ' + Object.entries(c).map(([s, w]) => `${SYS[s].name.replace(/ \(.*\)/, '')} is ${w === 'vendor' ? 'vendor-hosted' : 'utility-hosted'}`).join(', ') : '';
     $('#wThreats').innerHTML = `<div class="libsub" style="padding:4px 8px">Threats</div>` +
