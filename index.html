@@ -2156,7 +2156,13 @@ function measureNode(kind, it){
   const lines = wrap(it.label || 'Untitled', inner, 13, 600);
   const desc = (S.showDesc && it.desc) ? wrap(mdSummary(it.desc, 150), inner, 11, 400) : [];
   let meta = '';
-  if (kind === 'barrier' || kind === 'efb') meta = [S.showType !== false && it.type, S.showOwner !== false && it.owner].filter(Boolean).join(' · ');
+  let metaLines = [];
+  if (kind === 'barrier' || kind === 'efb') {
+    const parts = [S.showType !== false && it.type, S.showOwner !== false && it.owner].filter(Boolean);
+    meta = parts.join(' · ');
+    // type and owner share a line only when both fit; otherwise each gets its own line
+    metaLines = parts.length > 1 && tw(meta, 10, 400) > inner ? parts : (meta ? [meta] : []);
+  }
   if (kind === 'cons' && it.severity) meta = 'sev';
   if (kind === 'threat' && it.likelihood && LIKE[it.likelihood]) meta = 'like';
   let h = PADY*2 + lines.length*LH;
@@ -2164,11 +2170,11 @@ function measureNode(kind, it){
   if (kind === 'hazard') h += 10;
   if (desc.length) h += 4 + desc.length*14;
   const ref = ((kind === 'barrier' || kind === 'efb') && S.showRef && it.ref) ? it.ref : '';
-  if (meta) h += 19;
+  if (meta) h += 19 + Math.max(0, metaLines.length - 1) * 13;
   if (ref) h += meta ? 13 : 19;
   const apps = (S.showApps !== false && it.apps && it.apps.length) ? appRows(it.apps.filter(a => APP[a]), inner) : [];
   if (apps.length) h += 6 + apps.length * (APP_CHIP_H + 3);
-  return {w, h, lines, desc, meta, ref, strip, inner, apps};
+  return {w, h, lines, desc, meta, metaLines, ref, strip, inner, apps};
 }
 
 function textBlock(lines, cx, y0, size, weight, fill, lh){
@@ -2221,7 +2227,9 @@ function drawNode(kind, it, m, cx, cy, T, isSel){
       s += `<text x="${tcx}" y="${ty+15.5}" text-anchor="middle" font-family='${FONT}' font-size="10" font-weight="700" fill="#fff">${esc(label)}</text>`;
     } else {
       s += `<line x1="${x + m.strip + 10}" x2="${x+w-10}" y1="${ty+5}" y2="${ty+5}" stroke="${P.stroke}" stroke-width="1"/>`;
-      s += `<text x="${tcx}" y="${ty+17}" text-anchor="middle" font-family='${FONT}' font-size="10" fill="${T.muted}">${esc(ellipsize(m.meta, m.inner, 10, 400))}</text>`;
+      const ml = m.metaLines && m.metaLines.length ? m.metaLines : [m.meta];
+      ml.forEach((l, i) => { s += `<text x="${tcx}" y="${ty + 17 + i * 13}" text-anchor="middle" font-family='${FONT}' font-size="10" fill="${T.muted}">${esc(ellipsize(l, m.inner, 10, 400))}</text>`; });
+      ty += (ml.length - 1) * 13;
     }
     ty += 19;
   }
@@ -2654,7 +2662,7 @@ function renderPanel(){
       Object.entries(EFF).map(([v, e]) => `<span class="chip${it.eff === v ? ' on' : ''}" data-eff="${v}"><i style="background:${e.color}"></i>${e.label}</span>`).join('') + `</div>`;
     h += `<label class="f">Implementation status</label><div class="chips">` +
       [['', {label:'Not set', color:'#c3c8d3'}], ...Object.entries(STATUS)].map(([v, e]) => `<span class="chip${(it.status || '') === v ? ' on' : ''}" data-status="${v}"><i style="background:${e.color}"></i>${e.label}</span>`).join('') + `</div>`;
-    h += `<div class="row"><div>${fSelect('Type', it.id, 'type', it.type, BARRIER_TYPES.map(t => [t, t || '—']))}</div><div>${ownerField(it)}</div></div>`;
+    h += fSelect('Type', it.id, 'type', it.type, BARRIER_TYPES.map(t => [t, t || '—'])) + ownerField(it);
     h += fText('Framework reference (e.g. CIS 6 · PR.AA)', it.id, 'ref', it.ref);
   }
   if (k === 'cons') h += fSelect('Severity', it.id, 'severity', it.severity, Object.entries(SEV).map(([v, s]) => [v, s.label]));
