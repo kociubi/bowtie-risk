@@ -157,6 +157,10 @@ code.code{font-size:11px;margin-left:auto}
 .chips.apps{gap:4px}
 .appgrp{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 4px}
 .badge.app{font-weight:700}
+.addapp{margin:8px 0 4px}.addapp summary{cursor:pointer;color:var(--accent);font-size:13px}
+.addapp .row{display:flex;gap:8px;align-items:flex-end}.addapp .row>div{flex:1}.addapp input[type=color]{width:42px;height:32px;padding:2px}
+.myapps{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}.myapp{display:flex;align-items:center;gap:8px;font-size:13px}
+.myapp span:nth-child(2){flex:1}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -346,6 +350,7 @@ function normalize(d){
   if (!d || typeof d !== 'object') throw new Error('Not a bowtie file');
   const str = v => (v == null ? '' : String(v));
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  if (Array.isArray(d.customApps)) { d.customApps.slice(0, 200).map(sanitizeApp).forEach(registerApp); saveCustomApps(); }
   const apps = v => Array.isArray(v) ? sortApps(v.filter(x => typeof x === 'string' && own(APP, x))) : undefined;
   const nb = (b, withEsc) => {
     const o = {id:safeId(b.id), apps:apps(b.apps), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
@@ -1435,6 +1440,38 @@ const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
 const APP_ORDER = Object.fromEntries(APPS.map((a, i) => [a.id, i]));
 const sortApps = a => [...new Set(a)].filter(x => APP[x]).sort((p, q) => APP_ORDER[p] - APP_ORDER[q]);
 
+/* ---------- user-defined applications ----------
+   Kept in this browser (so they are offered in every diagram) and written into each saved
+   diagram that uses them (so the file opens correctly elsewhere). Imported values are validated. */
+const CUSTOM_APPS_KEY = 'bowtie-studio.apps';
+const CUSTOM_COLORS = ['#0f766e','#7c2d12','#1d4ed8','#9d174d','#4338ca','#047857','#b91c1c','#6b21a8','#0e7490','#a16207'];
+function sanitizeApp(a){
+  if (!a || typeof a !== 'object') return null;
+  const code = String(a.code || '').replace(/[^A-Za-z0-9&/+ ._-]/g, '').trim().slice(0, 8);
+  if (!code) return null;
+  const name = String(a.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) || code;
+  let id = typeof a.id === 'string' && /^x_[a-z0-9_-]{1,40}$/.test(a.id) ? a.id : 'x_' + code.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
+  if (id === 'x_') id = 'x_app';
+  const c = typeof a.c === 'string' && /^#[0-9a-fA-F]{6}$/.test(a.c) ? a.c.toLowerCase() : CUSTOM_COLORS[APPS.filter(x => x.dom === 'custom').length % CUSTOM_COLORS.length];
+  return {id, code, name, c, dom:'custom'};
+}
+function registerApp(a){
+  if (!a) return null;
+  if (APP[a.id] && APP[a.id].dom !== 'custom') return APP[a.id];   // never override a built-in
+  if (APP[a.id]) { Object.assign(APP[a.id], a); return APP[a.id]; }
+  APPS.push(a); APP[a.id] = a; APP_ORDER[a.id] = APPS.length - 1; return a;
+}
+function unregisterApp(id){
+  if (!APP[id] || APP[id].dom !== 'custom') return;
+  APPS.splice(APPS.findIndex(a => a.id === id), 1); delete APP[id];
+  APPS.forEach((a, i) => APP_ORDER[a.id] = i); delete APP_ORDER[id];
+}
+const customApps = () => APPS.filter(a => a.dom === 'custom');
+function saveCustomApps(){ try { localStorage.setItem(CUSTOM_APPS_KEY, JSON.stringify(customApps().map(({id, code, name, c}) => ({id, code, name, c})))); } catch(e) {} }
+function loadCustomApps(){ try { const l = JSON.parse(localStorage.getItem(CUSTOM_APPS_KEY)); if (Array.isArray(l)) l.slice(0, 200).map(sanitizeApp).forEach(registerApp); } catch(e) {} }
+// The custom apps a diagram uses, to store alongside it.
+function diagramCustomApps(d){ return appsUsed(d).filter(id => APP[id].dom === 'custom').map(id => { const {code, name, c} = APP[id]; return {id, code, name, c}; }); }
+
 // Best-guess tagging by keywords in a box's label. Order does not matter; all matches apply.
 const APP_RULES = [
   [/\bmeters?\b|metrology|firmware|register|meter tamper|tamper (detection|seal|alarm|event)|remote (dis)?connect|disconnect switch|meter program|meter config|optical port|last.gasp|\bC12\b/i, ['meter']],
@@ -1552,10 +1589,11 @@ let view = {x:0, y:0, k:1};
 const undoStack = [], redoStack = [];
 
 function loadInitial(){
+  loadCustomApps();
   try { const s = localStorage.getItem(STORE_KEY); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); tagApps(d); return d; } } catch(e) {}
   return buildFromSpec(TEMPLATES[0]);
 }
-function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
+function persist(){ D.customApps = diagramCustomApps(D); try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
 function snapshot(){ return JSON.stringify(D); }
 function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
 function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
@@ -2000,7 +2038,16 @@ function appPicker(it){
     `<span class="chip app${on.has(a.id) ? ' on' : ''}" data-app="${a.id}" title="${esc(a.name)}" style="--c:${a.c}">${esc(a.code)}</span>`).join('') + `</div>`;
   const names = [...on].filter(a => APP[a]).map(a => APP[a].name).join(', ');
   return `<label class="f">Applications involved</label>` + grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
-    `<div class="hint">${names ? esc(names) : 'None tagged. Click a code to tag this box.'}</div>`;
+    (customApps().length ? grp('custom', 'Your applications') : '') +
+    `<div class="hint">${names ? esc(names) : 'None tagged. Click a code to tag this box.'}</div>` + addAppForm();
+}
+function addAppForm(){
+  return `<details class="addapp"><summary>+ Add an application</summary>
+    <div class="row"><div style="flex:0 0 92px"><label class="f">Code</label><input id="appCode" maxlength="8" placeholder="e.g. GIS"></div>
+    <div><label class="f">Name</label><input id="appName" maxlength="80" placeholder="e.g. Geographic Information System"></div>
+    <div style="flex:0 0 46px"><label class="f">Color</label><input id="appColor" type="color" value="${CUSTOM_COLORS[customApps().length % CUSTOM_COLORS.length]}"></div></div>
+    <div class="actions"><button data-act="add-app">Add${sel ? ' and tag this box' : ''}</button></div>
+    <div class="hint">Your applications are saved in this browser and inside any diagram file that uses them.</div></details>`;
 }
 function renderPanel(){
   const p = $('#panel');
@@ -2062,6 +2109,9 @@ function diagramPanel(){
   h += fCheck('Application tags & key', 'settings', 'showApps', S.showApps !== false);
   h += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   h += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
+  h += `<h3>Your applications</h3>` + (customApps().length ? `<div class="myapps">` + customApps().map(a =>
+      `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button></div>`).join('') + `</div>`
+      : `<div class="hint">Add applications beyond the built-in list here, or from any box's editor.</div>`) + addAppForm();
   h += libSection(null);
   h += `<h3>Summary</h3><div class="stats">
     <div class="stat"><b>${D.threats.length}</b><span>Threats</span></div>
@@ -2474,6 +2524,14 @@ function select(id, focusLabel){
   if (focusLabel) { const el = $('#panel [data-bind="label"]'); if (el) { el.focus(); el.select(); } }
 }
 function doAct(act){
+  if (act === 'add-app') {
+    const a = sanitizeApp({code:$('#appCode').value, name:$('#appName').value, c:$('#appColor').value});
+    if (!a) { toast('Enter a short code for the application'); $('#appCode').focus(); return; }
+    const dup = APPS.find(x => x.code.toLowerCase() === a.code.toLowerCase());
+    if (dup) { toast(`${dup.code} is already in the list (${dup.name})`); return; }
+    mutate(() => { registerApp(a); saveCustomApps(); const f = findNode(sel); if (f) f.item.apps = sortApps([...(f.item.apps || []), a.id]); });
+    toast(`Added ${a.code}`); return;
+  }
   if (act === 'filldesc') { let n = 0; mutate(() => { n = fillDescriptions(D); }); toast(n ? `Added ${n} descriptions from the library` : 'Every box already has a description'); return; }
   const f = findNode(sel);
   if (!f) return;
@@ -2548,6 +2606,10 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
+  const da = e.target.closest('[data-delapp]');
+  if (da) { const id = da.dataset.delapp; mutate(() => { const strip = it => { if (it.apps) it.apps = it.apps.filter(x => x !== id); };
+      strip(D.hazard); strip(D.topEvent); for (const r of [...D.threats, ...D.consequences]) { strip(r); for (const b of r.barriers) { strip(b); for (const e2 of b.escalations) { strip(e2); e2.barriers.forEach(strip); } } }
+      unregisterApp(id); saveCustomApps(); }); return; }
   const ap = e.target.closest('[data-app]');
   if (ap) { const f = findNode(sel); if (f) mutate(() => { const s = new Set(f.item.apps || []); s.has(ap.dataset.app) ? s.delete(ap.dataset.app) : s.add(ap.dataset.app); f.item.apps = sortApps([...s]); }); return; }
   const st = e.target.closest('[data-status]');
@@ -2658,6 +2720,7 @@ function download(blob, name){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function saveJSON(){
+  D.customApps = diagramCustomApps(D);
   download(new Blob([JSON.stringify(Object.assign({format:'bowtie-studio', version:1}, D), null, 2)], {type:'application/json'}), fileBase() + '.bowtie.json');
   toast('Saved ' + fileBase() + '.bowtie.json');
 }

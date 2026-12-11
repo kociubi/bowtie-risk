@@ -10,7 +10,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
   - Electric utility / AMI (cellular backhaul loss, meter non-communication, remote disconnect, firmware, head-end outage, data integrity)
   - AMI 2.0 / distributed intelligence (meter apps and app stores, edge compute, privacy) and field operations (optical port reprogramming, manual reads)
 - Hosting-aware tailoring: set where each system (HES, MDMS, CIS, data platform, NAN, etc.) is hosted, and threats, controls, owners and consequences adapt
-- Application tags on every box (HES, MDMS, CIS, NAN, IAM, EMAIL, ...) with a key at the bottom; auto-assigned in templates and editable per box
+- Application tags on every box (HES, MDMS, CIS, NAN, IAM, EMAIL, ...) with a key at the bottom; auto-assigned in templates and editable per box; add your own applications (saved in the browser and in diagram files)
 - Markdown descriptions with framework mapping (CIS v8, NIST CSF 2.0, NERC CIP, NISTIR 7628, IEC 62351, ANSI C12)
 - Edit, View and Present modes; collapsible side panel (`\`)
 - Presentation export to paginated PDF (via the browser's print dialog)
