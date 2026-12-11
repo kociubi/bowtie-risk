@@ -182,6 +182,9 @@ details.subsec>summary::before{content:'';width:5px;height:5px;border-right:1.6p
 details.subsec[open]>summary::before{transform:rotate(45deg)}
 .actions.addrow{flex-wrap:nowrap}.actions.addrow{gap:6px}.actions.addrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;min-width:0;font-size:12.5px}
 .actions.editrow{flex-wrap:nowrap;margin-top:6px}.actions.editrow{gap:6px}.actions.editrow button{flex:1 1 auto;white-space:nowrap;padding-left:7px;padding-right:7px;font-size:12.5px}
+.myapp.hashost{align-items:flex-start}.myapp.hashost>span:nth-child(2){display:flex;flex-direction:column;gap:3px}
+.hostsel{font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%}
+.badge.app.vend{border-style:dashed}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -395,7 +398,7 @@ function normalize(d){
     settings: safeSettings(d.settings),
     hazard: {id:'hazard', apps:apps(d.hazard && d.hazard.apps), label:str(d.hazard && d.hazard.label), desc:str(d.hazard && d.hazard.desc)},
     topEvent: {id:'top', apps:apps(d.topEvent && d.topEvent.apps), label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
-    hosting: safeMap(d.hosting, k => own(SYS, k), v => own(HOSTING_OPTS, v)),
+    hosting: safeMap(d.hosting, k => own(SYS, k) || own(APP, k), v => own(HOSTING_OPTS, v)),
     scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
     threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', cat: 'cat' in t ? (own(THREAT_CATS, t.cat) ? t.cat : '') : undefined, gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
     consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', cat: 'cat' in c ? (own(CONS_CATS, c.cat) ? c.cat : '') : undefined, gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
@@ -896,15 +899,16 @@ const SYSTEMS = [
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
 const HOSTING_OPTS = {
-  onprem:'On-premise (utility data center)', corp_azure:'Corporate cloud (Azure)', vendor_dc:'Vendor data center',
+  onprem:'On-premise (utility data center)', corp_azure:'Corporate cloud (Azure)', corp_aws:'Corporate cloud (AWS)', vendor_dc:'Vendor data center',
+  saas:'Third-party SaaS',
   vendor_azure:'Vendor cloud (Azure)', vendor_aws:'Vendor cloud (AWS)',
   utility_net:'Utility-owned & operated', vendor_net:'Vendor-managed network service',
   public_cell:'Public cellular carrier', private_lte:'Private LTE (utility-owned)', utility_fiber:'Utility fiber / microwave',
   utility_managed:'Utility-managed devices', contractor_devices:'Contractor-owned devices', vendor_field_cloud:'Vendor cloud field app'
 };
 const DEFAULT_HOSTING = Object.fromEntries(SYSTEMS.map(s => [s.id, s.def]));
-const isVendor = h => /^vendor/.test(h) || h === 'contractor_devices' || h === 'public_cell';
-const isCloud = h => /azure|aws|field_cloud/.test(h);
+const isVendor = h => /^vendor/.test(h) || h === 'contractor_devices' || h === 'public_cell' || h === 'saas';
+const isCloud = h => /azure|aws|field_cloud|saas/.test(h);
 const ownerFor = (sys, h) => isVendor(h) ? (h === 'public_cell' ? 'Carrier (contract)' : h === 'contractor_devices' ? 'Contractor' : 'Vendor (' + (SYS[sys].short || SYS[sys].name) + ')') : (h === 'corp_azure' ? 'Utility cloud team' : 'Utility');
 
 // Which system a barrier concerns, so its owner and wording follow that system's hosting.
@@ -1602,9 +1606,17 @@ function appsUsed(d){
 }
 // Layout tag chips inside a box width: returns rows of [{id, w}]
 const APP_CHIP_H = 15, APP_CHIP_GAP = 4;
+/* ---------- hosting as a property of each application ----------
+   D.hosting maps app id -> hosting option. On app tags: dashed outline = operated by a vendor / third party,
+   small cloud mark = cloud-hosted. The key lists each app with where it runs. */
+const GENERIC_HOST_OPTS = ['onprem','corp_azure','corp_aws','vendor_dc','vendor_azure','vendor_aws','saas'];
+const appHostOpts = id => SYS[id] ? SYS[id].opts : (id === 'meter' ? [] : GENERIC_HOST_OPTS);
+const appHost = id => (D && D.hosting && D.hosting[id] && HOSTING_OPTS[D.hosting[id]] && D.settings.showHosting !== false) ? D.hosting[id] : '';
+const CLOUD_MARK = 'M3.2 8.6h5.9a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.4 2.3 2.3 0 0 0-.4 4.6z';
+function chipW(id){ return tw(APP[id].code, 9, 700) + 10 + (isCloud(appHost(id)) ? 11 : 0); }
 function appRows(apps, inner){
   const rows = [[]]; let rw = 0;
-  for (const id of apps) { const w = tw(APP[id].code, 9, 700) + 10; if (rw + w > inner && rows[rows.length-1].length) { rows.push([]); rw = 0; } rows[rows.length-1].push({id, w}); rw += w + APP_CHIP_GAP; }
+  for (const id of apps) { const w = chipW(id); if (rw + w > inner && rows[rows.length-1].length) { rows.push([]); rw = 0; } rows[rows.length-1].push({id, w}); rw += w + APP_CHIP_GAP; }
   return rows[0].length ? rows : [];
 }
 function appChipsSvg(rows, cx, y){
@@ -1613,16 +1625,20 @@ function appChipsSvg(rows, cx, y){
     const tot = row.reduce((a, c) => a + c.w + APP_CHIP_GAP, -APP_CHIP_GAP);
     let x = cx - tot/2; const yy = y + ri * (APP_CHIP_H + 3);
     for (const c of row) {
-      const a = APP[c.id];
-      s += `<g><title>${esc(a.name)}</title><rect x="${x}" y="${yy}" width="${c.w}" height="${APP_CHIP_H}" rx="4" fill="${a.c}" fill-opacity="0.12" stroke="${a.c}" stroke-width="0.9"/>` +
-        `<text x="${x + c.w/2}" y="${yy + 10.6}" text-anchor="middle" font-family='${FONT}' font-size="9" font-weight="700" fill="${a.c}">${esc(a.code)}</text></g>`;
+      const a = APP[c.id], h = appHost(c.id), cloud = isCloud(h), vend = isVendor(h);
+      const tip = a.name + (h ? ' — ' + HOSTING_OPTS[h] : '');
+      const tx = x + (c.w - (cloud ? 11 : 0)) / 2;
+      s += `<g><title>${esc(tip)}</title><rect x="${x}" y="${yy}" width="${c.w}" height="${APP_CHIP_H}" rx="4" fill="${a.c}" fill-opacity="0.12" stroke="${a.c}" stroke-width="${vend ? 1.1 : 0.9}"${vend ? ' stroke-dasharray="2.4 1.6"' : ''}/>` +
+        `<text x="${tx}" y="${yy + 10.6}" text-anchor="middle" font-family='${FONT}' font-size="9" font-weight="700" fill="${a.c}">${esc(a.code)}</text>` +
+        (cloud ? `<path transform="translate(${x + c.w - 15} ${yy + 2.6})" d="${CLOUD_MARK}" fill="${a.c}"/>` : '') + `</g>`;
       x += c.w + APP_CHIP_GAP;
     }
   });
   return s;
 }
 function appBadges(it){
-  return (it.apps || []).filter(a => APP[a]).map(a => `<span class="badge app" style="--c:${APP[a].c}" title="${esc(APP[a].name)}">${esc(APP[a].code)}</span>`).join('');
+  return (it.apps || []).filter(a => APP[a]).map(a => { const h = appHost(a);
+    return `<span class="badge app${isVendor(h) ? ' vend' : ''}" style="--c:${APP[a].c}" title="${esc(APP[a].name + (h ? ' — ' + HOSTING_OPTS[h] : ''))}">${esc(APP[a].code)}${isCloud(h) ? ' ☁' : ''}</span>`; }).join('');
 }
 
 /* ============================== threat & consequence categories (one primary each) ============================== */
@@ -2026,7 +2042,7 @@ function buildSVG(opts){
   }
 
   let hostSvg = '';
-  if (D.hosting && Object.keys(D.hosting).some(id => SYS[id]) && D.settings.showHosting !== false) {
+  if (false) {   // hosting now shows on the application tags and in the applications key
     const scope = D.scope || {};
     const chips = Object.keys(D.hosting).filter(id => SYS[id]).map(id => ({t: SYS[id].name + ': ' + (HOSTING_OPTS[D.hosting[id]] || '\u2014'), on: true}));
     const widths = chips.map(c => tw(c.t, 11, c.on ? 700 : 400) + 22);
@@ -2054,13 +2070,16 @@ function buildSVG(opts){
   let appSvg = '';
   const used = D.settings.showApps !== false ? appsUsed(D) : [];
   if (used.length) {
-    const items = used.map(id => ({id, t: APP[id].name, cw: tw(APP[id].code, 9, 700) + 10}));
+    const items = used.map(id => ({id, t: APP[id].name + (appHost(id) ? ' · ' + HOSTING_OPTS[appHost(id)] : ''), cw: chipW(id)}));
     const widths = items.map(i => i.cw + 8 + tw(i.t, 11, 400) + 22);
     const maxW = Math.max(900, maxX - minX - 40);
     const rows = [[]]; let rw = 0;
     items.forEach((c, i) => { if (rw + widths[i] > maxW && rows[rows.length-1].length) { rows.push([]); rw = 0; } rows[rows.length-1].push(i); rw += widths[i]; });
     let ay = maxY + 34;
-    appSvg += `<text x="0" y="${ay}" text-anchor="middle" font-family='${FONT}' font-size="11" font-weight="700" fill="${T.muted}">Applications involved</text>`;
+    const anyV = used.some(id => isVendor(appHost(id))), anyC = used.some(id => isCloud(appHost(id)));
+    const note = [anyV ? 'dashed outline = vendor / third-party operated' : '', anyC ? '☁ = cloud-hosted' : ''].filter(Boolean).join('  ·  ');
+    appSvg += `<text x="0" y="${ay}" text-anchor="middle" font-family='${FONT}' font-size="11" font-weight="700" fill="${T.muted}">Applications involved${used.some(appHost) ? ' & where they are hosted' : ''}</text>`;
+    if (note) { ay += 14; appSvg += `<text x="0" y="${ay}" text-anchor="middle" font-family='${FONT}' font-size="10" fill="${T.muted}">${note}</text>`; }
     ay += 14;
     for (const row of rows) {
       const tot = row.reduce((a, i) => a + widths[i], 0);
@@ -2222,10 +2241,13 @@ function appsSection(){
   const used = {}; const add = it => (it.apps || []).forEach(a => used[a] = (used[a] || 0) + 1);
   add(D.hazard); add(D.topEvent);
   for (const r of [...D.threats, ...D.consequences]) { add(r); for (const b of r.barriers) { add(b); for (const e of b.escalations) { add(e); e.barriers.forEach(add); } } }
-  const row = a => `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><span class="cnt" title="Boxes tagged in this diagram">${used[a.id] ? used[a.id] + '×' : ''}</span>` +
+  const hostSel = a => { const opts = appHostOpts(a.id); if (!opts.length || !(used[a.id] || (D.hosting && D.hosting[a.id]))) return '';
+    const cur = (D.hosting && D.hosting[a.id]) || '';
+    return `<select class="hostsel" data-host="${a.id}" title="Where ${esc(a.code)} is hosted in this diagram"><option value="">Hosting not set</option>${opts.map(o => `<option value="${o}"${o === cur ? ' selected' : ''}>${esc(HOSTING_OPTS[o])}</option>`).join('')}</select>`; };
+  const row = a => `<div class="myapp${hostSel(a) ? ' hashost' : ''}"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}${hostSel(a)}</span><span class="cnt" title="Boxes tagged in this diagram">${used[a.id] ? used[a.id] + '×' : ''}</span>` +
     (a.dom === 'custom' ? `<button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button>` : `<span class="x" title="Built-in">·</span>`) + `</div>`;
   const grp = (dom, title) => { const l = APPS.filter(a => a.dom === dom); return l.length ? `<div class="appgrp">${title}</div><div class="myapps">${l.map(row).join('')}</div>` : ''; };
-  const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one.</div>` +
+  const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one. For apps used in this diagram, set where each is hosted: vendor or third-party operation shows as a dashed tag, cloud hosting as ☁.</div>` +
     grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
     (customApps().length ? grp('custom', 'Your applications') : `<div class="appgrp">Your applications</div><div class="hint">None yet. Add one below or from any box's editor.</div>`) + addAppForm();
   return sec('myapps', 'Applications', body, `<span class="cnt">${APPS.length}</span>`);
@@ -2309,7 +2331,7 @@ function diagramPanel(){
   sh += fCheck('Barrier type', 'settings', 'showType', S.showType !== false);
   sh += fCheck('Barrier owner', 'settings', 'showOwner', S.showOwner !== false);
   sh += fCheck('Implementation status badges', 'settings', 'showStatus', S.showStatus);
-  if (D.hosting) sh += fCheck('Systems & hosting strip', 'settings', 'showHosting', S.showHosting !== false);
+  sh += fCheck('Hosting on application tags', 'settings', 'showHosting', S.showHosting !== false);
   sh += fCheck('Framework references (CIS / NIST / NERC)', 'settings', 'showRef', S.showRef);
   sh += fCheck('Description summaries on boxes', 'settings', 'showDesc', S.showDesc);
   sh += fCheck('Reference codes (T1.2, C3…)', 'settings', 'showCodes', S.showCodes);
@@ -2609,12 +2631,13 @@ function badgesHTML(f){
 }
 function kindTitle(f){ return f.kind === 'barrier' ? (f.side === 'L' ? 'Preventive barrier' : 'Mitigating barrier') : KIND_INFO[f.kind].title; }
 /* ============================== View-mode filters ============================== */
-const FLT = {tcat:new Set(), ccat:new Set(), like:new Set(), sev:new Set(), apps:new Set(), owners:new Set(), status:new Set(), eff:new Set(), q:''};
-const fltItemActive = () => FLT.apps.size || FLT.owners.size || FLT.status.size || FLT.eff.size || FLT.q;
+const FLT = {host:new Set(), tcat:new Set(), ccat:new Set(), like:new Set(), sev:new Set(), apps:new Set(), owners:new Set(), status:new Set(), eff:new Set(), q:''};
+const fltItemActive = () => FLT.host.size || FLT.apps.size || FLT.owners.size || FLT.status.size || FLT.eff.size || FLT.q;
 const fltActive = () => mode === 'view' && (FLT.like.size || FLT.sev.size || FLT.tcat.size || FLT.ccat.size || fltItemActive());
-function fltClear(){ for (const k of ['tcat','ccat','like','sev','apps','owners','status','eff']) FLT[k].clear(); FLT.q = ''; }
+function fltClear(){ for (const k of ['host','tcat','ccat','like','sev','apps','owners','status','eff']) FLT[k].clear(); FLT.q = ''; }
 function itemMatches(it, isBarrier){
   if (FLT.apps.size && !(it.apps || []).some(a => FLT.apps.has(a))) return false;
+  if (FLT.host.size && !(it.apps || []).some(a => FLT.host.has((D.hosting && D.hosting[a]) || ''))) return false;
   if (FLT.owners.size && !(isBarrier && FLT.owners.has(it.owner || ''))) return false;
   if (FLT.status.size && !(isBarrier && FLT.status.has(it.status || ''))) return false;
   if (FLT.eff.size && !(isBarrier && FLT.eff.has(it.eff || 'unknown'))) return false;
@@ -2665,6 +2688,8 @@ function filterHTML(){
   h += grp('Threat likelihood', Object.entries(LIKE).filter(([v]) => used.has(v)).map(([v, o]) => chip('like', v, o.label, o.color)).join(''));
   h += grp('Consequence severity', Object.entries(SEV).filter(([v]) => usedS.has(v)).map(([v, o]) => chip('sev', v, o.label, o.color)).join(''));
   h += grp('Application', apps.map(a => chip('apps', a, APP[a].code, APP[a].c, APP[a].name)).join(''));
+  const hosts = [...new Set(apps.map(a => (D.hosting && D.hosting[a]) || '').filter(Boolean))];
+  h += grp('Application hosting', hosts.map(v => chip('host', v, HOSTING_OPTS[v])).join(''));
   h += grp('Barrier owner', owners.map(o => chip('owners', o, o)).join(''));
   h += grp('Barrier status', [['', {label:'Not set', color:'#c3c8d3'}], ...Object.entries(STATUS)].map(([v, o]) => chip('status', v, o.label, o.color)).join(''));
   h += grp('Barrier effectiveness', Object.entries(EFF).map(([v, o]) => chip('eff', v, o.label, o.color)).join(''));
@@ -2674,7 +2699,7 @@ function filterHTML(){
     summary = `<div class="fltsum">Showing ${d.threats.length} of ${D.threats.length} threats and ${d.consequences.length} of ${D.consequences.length} consequences <button data-fltclear="1">Clear</button></div>`;
     if (!d.threats.length && !d.consequences.length) summary = `<div class="fltsum warn">Nothing matches every filter, so the whole diagram is shown. <button data-fltclear="1">Clear</button></div>`;
   }
-  const n = FLT.tcat.size + FLT.ccat.size + FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
+  const n = FLT.host.size + FLT.tcat.size + FLT.ccat.size + FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
   return `<details class="filters"${fltActive() || render.fltOpen ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
     <div class="fltrow"><input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}"><button class="fltclear" data-fltclear="1"${n ? '' : ' disabled'} title="Remove all filters">Clear filters</button></div>${h}</details>${summary}`;
 }
@@ -2891,6 +2916,12 @@ panel.addEventListener('input', onField);
 panel.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.sec || libQuery.trim()) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
 panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ownerNew') { e.preventDefault(); doAct('add-owner'); } if (e.key === 'Enter' && e.target.classList.contains('ownerren')) e.target.blur(); });
 panel.addEventListener('change', e => {
+  if (e.target.classList.contains('hostsel')) {
+    const id = e.target.dataset.host, v = e.target.value;
+    if (!APP[id] || (v && !appHostOpts(id).includes(v))) return;
+    mutate(() => { D.hosting = Object.assign({}, D.hosting || {}); if (v) D.hosting[id] = v; else delete D.hosting[id]; if (!Object.keys(D.hosting).length) delete D.hosting; });
+    return;
+  }
   if (e.target.classList.contains('ownerren')) {
     const from = e.target.dataset.owner, to = cleanOwner(e.target.value);
     if (!to || to === from) { e.target.value = from; return; }
