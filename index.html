@@ -2182,8 +2182,13 @@ function viewPanel(){
 function svgCrop(out, box, maxH){
   const pad = 26;
   const x = box.x0 - pad, y = box.y0 - pad, w = box.x1 - box.x0 + pad * 2, h = box.y1 - box.y0 + pad * 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" style="width:100%;max-height:${maxH};display:block" preserveAspectRatio="xMidYMid meet">${out.defs}<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${out.theme.bg}"/>${out.body}</svg>`;
+  // Each page gets its own copy of the shadow/gradient/marker definitions with unique ids. Shared ids
+  // point at the hidden editor canvas when printing, which drops box fills and lets lines show through.
+  const sfx = '_p' + (++svgCrop.n);
+  const uniq = str => str.replace(/(\s)id="([\w-]+)"/g, `$1id="$2${sfx}"`).replace(/url\(#([\w-]+)\)/g, `url(#$1${sfx})`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" style="width:100%;max-height:${maxH};display:block" preserveAspectRatio="xMidYMid meet">${uniq(out.defs)}<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${out.theme.bg}"/>${uniq(out.body)}</svg>`;
 }
+svgCrop.n = 0;
 function cardHTML(item, kind, codes, side){
   const f = {item, kind, side};
   const title = kind === 'barrier' ? (side === 'L' ? 'Preventive barrier' : 'Mitigating barrier') : KIND_INFO[kind].title;
