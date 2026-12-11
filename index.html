@@ -130,7 +130,8 @@ code.code{font-size:11px;margin-left:auto}
 .pbar span{font-size:10pt;color:var(--muted)}
 .pstats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:10.5pt;color:var(--muted)}
 .pstats b{color:var(--ink)} .pstats i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-.pcards{columns:2;column-gap:22px;margin-top:16px}
+.cont-tag{font-weight:400;color:var(--muted)}
+.pcards{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start;margin-top:16px}
 .pcard{break-inside:avoid;border:1px solid var(--line);border-left:4px solid #9aa3b5;border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .pcard.k-threat{border-left-color:#3b6cf6}.pcard.k-cons{border-left-color:#e0474c}.pcard.k-ef{border-left-color:#e0a100}.pcard.k-hazard{border-left-color:#f5c400}.pcard.k-top{border-left-color:#ff8a3c}.pcard.k-barrier{border-left-color:#2fb170}.pcard.k-efb{border-left-color:#d9c27a}
 .phead{display:flex;gap:8px;align-items:center;font-size:9pt;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
@@ -151,6 +152,11 @@ code.code{font-size:11px;margin-left:auto}
   .ppage{margin:0;box-shadow:none;break-after:page;min-height:auto}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.chip.app{font-weight:700;font-size:11px;color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,transparent);padding:3px 7px}
+.chip.app.on{background:var(--c);color:#fff;border-color:var(--c)}
+.chips.apps{gap:4px}
+.appgrp{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 4px}
+.badge.app{font-weight:700}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -280,7 +286,7 @@ const mkBarrier = (label='New barrier', eff='unknown', type='', owner='', withEs
 const mkEF = (label='New escalation factor') => ({id:uid(), label, desc:'', barriers:[]});
 const mkThreat = (label='New threat') => ({id:uid(), label, desc:'', barriers:[]});
 const mkCons = (label='New consequence', severity='') => ({id:uid(), label, desc:'', severity, barriers:[]});
-const defaultSettings = () => ({theme:'light', showDesc:false, showMeta:true, showRef:false, showStatus:true, legend:true});
+const defaultSettings = () => ({theme:'light', showDesc:false, showMeta:true, showRef:false, showStatus:true, legend:true, showApps:true});
 
 function blankDiagram(){
   return { title:'Untitled bowtie', settings:defaultSettings(),
@@ -327,7 +333,7 @@ function exampleDiagram(){
 const safeId = v => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(v)) ? v : uid();
 function safeSettings(x){
   const def = defaultSettings(), o = Object.assign({}, def);
-  if (x && typeof x === 'object') for (const k of ['showDesc','showMeta','showRef','showStatus','legend','showHosting','showCodes']) if (k in x) o[k] = !!x[k];
+  if (x && typeof x === 'object') for (const k of ['showDesc','showMeta','showRef','showStatus','legend','showHosting','showCodes','showApps']) if (k in x) o[k] = !!x[k];
   if (x && typeof x.theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, x.theme)) o.theme = x.theme;
   return o;
 }
@@ -340,21 +346,22 @@ function normalize(d){
   if (!d || typeof d !== 'object') throw new Error('Not a bowtie file');
   const str = v => (v == null ? '' : String(v));
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const apps = v => Array.isArray(v) ? sortApps(v.filter(x => typeof x === 'string' && own(APP, x))) : undefined;
   const nb = (b, withEsc) => {
-    const o = {id:safeId(b.id), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
+    const o = {id:safeId(b.id), apps:apps(b.apps), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
       eff: own(EFF, b.eff) ? b.eff : 'unknown', owner:str(b.owner), ref:str(b.ref), status: own(STATUS, b.status) ? b.status : ''};
-    if (withEsc) o.escalations = (Array.isArray(b.escalations) ? b.escalations : []).map(e => ({id:safeId(e.id), label:str(e.label), desc:str(e.desc), barriers:(Array.isArray(e.barriers) ? e.barriers : []).map(x=>nb(x,false))}));
+    if (withEsc) o.escalations = (Array.isArray(b.escalations) ? b.escalations : []).map(e => ({id:safeId(e.id), apps:apps(e.apps), label:str(e.label), desc:str(e.desc), barriers:(Array.isArray(e.barriers) ? e.barriers : []).map(x=>nb(x,false))}));
     return o;
   };
   return {
     title: str(d.title || 'Untitled bowtie'),
     settings: safeSettings(d.settings),
-    hazard: {id:'hazard', label:str(d.hazard && d.hazard.label), desc:str(d.hazard && d.hazard.desc)},
-    topEvent: {id:'top', label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
+    hazard: {id:'hazard', apps:apps(d.hazard && d.hazard.apps), label:str(d.hazard && d.hazard.label), desc:str(d.hazard && d.hazard.desc)},
+    topEvent: {id:'top', apps:apps(d.topEvent && d.topEvent.apps), label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
     hosting: safeMap(d.hosting, k => own(SYS, k), v => own(HOSTING_OPTS, v)),
     scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
-    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), label:str(t.label), desc:str(t.desc), gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
-    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
+    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
+    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
   };
 }
 
@@ -1146,7 +1153,7 @@ function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0]
 function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) c.desc = describe('cons', key); return c; }
 
 function buildFromSpec(spec){
-  if (spec.builtin === 'example') { const x = exampleDiagram(); fillDescriptions(x); return x; }
+  if (spec.builtin === 'example') { const x = exampleDiagram(); fillDescriptions(x); tagApps(x, 'pipeline'); return x; }
   if (spec.preset != null) { const p = LIB_PRESETS[spec.preset]; spec = Object.assign({hazard:p[0], top:p[1], title:spec.title || p[1]}, spec); }
   const d = {title:spec.title, settings:Object.assign(defaultSettings(), {showRef:true}),
     hazard:{id:'hazard', label:spec.hazard, desc:'The **hazard** is the source of potential harm that the organization needs to keep under control. It is not bad in itself; it becomes a problem only when control is lost (the top event).'},
@@ -1169,6 +1176,7 @@ function buildFromSpec(spec){
     if (spec.tailor !== false) tailorToHosting(d);
   }
   fillDescriptions(d);
+  tagApps(d, spec.id);
   return d;
 }
 
@@ -1387,6 +1395,156 @@ function fillDescriptions(d, fallback = true){
   return n;
 }
 
+/* ============================== application tags ============================== */
+const APPS = [
+  // AMI / utility
+  {id:'meter', code:'MTR', name:'Meters & meter firmware', c:'#0e7490', dom:'util'},
+  {id:'apps', code:'DI', name:'Meter app manager (DI / edge platform)', c:'#7c3aed', dom:'util'},
+  {id:'marketplace', code:'MKT', name:'Vendor app marketplace', c:'#9333ea', dom:'util'},
+  {id:'partner', code:'PTR', name:'App partner analytics (third-party SaaS)', c:'#a21caf', dom:'util'},
+  {id:'nan', code:'NAN', name:'Neighborhood Area Network (mesh, collectors)', c:'#0891b2', dom:'util'},
+  {id:'backhaul', code:'WAN', name:'Collector backhaul (cellular / fiber WAN)', c:'#0284c7', dom:'util'},
+  {id:'hes', code:'HES', name:'Head End System', c:'#2563eb', dom:'util'},
+  {id:'mdms', code:'MDMS', name:'Meter Data Management System', c:'#4f46e5', dom:'util'},
+  {id:'cis', code:'CIS', name:'Customer Information System & billing', c:'#059669', dom:'util'},
+  {id:'edp', code:'EDP', name:'Enterprise Data Platform (data lake)', c:'#0d9488', dom:'util'},
+  {id:'oms', code:'OMS', name:'Outage / distribution management (OMS / ADMS)', c:'#ca8a04', dom:'util'},
+  {id:'scada', code:'SCADA', name:'SCADA / EMS & substations', c:'#b45309', dom:'util'},
+  {id:'field_tools', code:'FLD', name:'Field tools, handhelds & optical probes', c:'#65a30d', dom:'util'},
+  {id:'wfm', code:'WFM', name:'Work & asset management', c:'#4d7c0f', dom:'util'},
+  {id:'portal', code:'PORTAL', name:'Customer portal & notifications', c:'#16a34a', dom:'util'},
+  // Enterprise IT / security
+  {id:'iam', code:'IAM', name:'Identity & access (AD / Entra ID, MFA, PAM)', c:'#dc2626', dom:'it'},
+  {id:'email', code:'EMAIL', name:'Email & collaboration', c:'#e11d48', dom:'it'},
+  {id:'endpoint', code:'END', name:'Endpoints & servers', c:'#db2777', dom:'it'},
+  {id:'net', code:'NET', name:'Network, firewalls & segmentation', c:'#475569', dom:'it'},
+  {id:'remote', code:'VPN', name:'Remote access (VPN / RDP / vendor access)', c:'#64748b', dom:'it'},
+  {id:'cloud', code:'CLOUD', name:'Cloud tenant & storage', c:'#0369a1', dom:'it'},
+  {id:'web', code:'WEB', name:'Public web apps & APIs', c:'#c2410c', dom:'it'},
+  {id:'erp', code:'ERP', name:'Finance / ERP & payments', c:'#15803d', dom:'it'},
+  {id:'custdb', code:'CDB', name:'Customer & personal data stores', c:'#be123c', dom:'it'},
+  {id:'files', code:'FILES', name:'File shares & document stores', c:'#78716c', dom:'it'},
+  {id:'backup', code:'BKP', name:'Backup & recovery', c:'#57534e', dom:'it'},
+  {id:'siem', code:'SOC', name:'Security monitoring (SIEM / SOC)', c:'#9f1239', dom:'it'},
+  {id:'pki', code:'PKI', name:'Certificates & PKI', c:'#6d28d9', dom:'it'},
+  {id:'saas', code:'SaaS', name:'Third-party SaaS & suppliers', c:'#a16207', dom:'it'},
+  {id:'dev', code:'DEV', name:'Software build, code & packages', c:'#334155', dom:'it'},
+  {id:'hist', code:'HIST', name:'OT historian', c:'#92400e', dom:'it'}
+];
+const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
+const APP_ORDER = Object.fromEntries(APPS.map((a, i) => [a.id, i]));
+const sortApps = a => [...new Set(a)].filter(x => APP[x]).sort((p, q) => APP_ORDER[p] - APP_ORDER[q]);
+
+// Best-guess tagging by keywords in a box's label. Order does not matter; all matches apply.
+const APP_RULES = [
+  [/\bmeters?\b|metrology|firmware|register|meter tamper|tamper (detection|seal|alarm|event)|remote (dis)?connect|disconnect switch|meter program|meter config|optical port|last.gasp|\bC12\b/i, ['meter']],
+  [/edge app|meter app|\bapps?\b.*meter|distributed intelligence|\bDI\b|edge (compute|analytics)|app (manager|management|platform|sandbox|signing|permission|resource|update)|local control action|on.meter/i, ['apps']],
+  [/marketplace|app store|third.party app|app vendor|app developer|app certification|app review/i, ['marketplace']],
+  [/app partner|analytics partner|partner (analytics|SaaS|app)|app analytics provider/i, ['partner']],
+  [/\bNAN\b|\bmesh\b|\bRF\b|collector|access point|repeater|radio|interference|vegetation|neighborhood area/i, ['nan']],
+  [/backhaul|carrier|cellular|\bSIM\b|\bAPN\b|\bLTE\b|cell site|\bWAN\b|tower|microwave/i, ['backhaul']],
+  [/head.?end|\bHES\b|command (validation|authori)|mass (dis)?connect|bulk command|two.person|read (job|schedul)|backfill|store.and.forward/i, ['hes']],
+  [/\bMDMS?\b|\bVEE\b|interval data|meter data|estimat|usage data|load profile|validation, estimation/i, ['mdms']],
+  [/\bCIS\b|billing|\bbills?\b|customer account|\brates?\b|tariff|move.in|service order|customer (communication|call|contact)|IVR|call.?cent/i, ['cis']],
+  [/data (lake|platform)|\bEDP\b|analytics|reporting|data (warehouse|pipeline|science)|machine learning/i, ['edp']],
+  [/\bOMS\b|\bADMS\b|outage (management|detection|notification|map)|restoration|crew|storm/i, ['oms']],
+  [/SCADA|\bEMS\b|substation|\bRTU\b|relay|\bICS\b|\bOT\b|control (room|center|system)|grid control|feeder|DERMS|\bDER\b|load control|demand response|switching/i, ['scada']],
+  [/field|handheld|drive.by|manual read|optical|probe|technician|truck|meter shop|walk.?route|contractor|installer/i, ['field_tools']],
+  [/work order|work management|asset registry|\bWFM\b|\bWMS\b|\bEAM\b|spare (meter|equipment)/i, ['wfm']],
+  [/portal|customer notification|customer app|green button|customer.facing|web self/i, ['portal']],
+  [/identit|\bMFA\b|authenticat|password|credential|privileg|\bPAM\b|admin account|service account|account (takeover|compromise|lockout)|\bSSO\b|single sign|active directory|\bAD\b|entra|\bIAM\b|role.based|least privilege|access review|joiner|leaver|mover|\btokens?\b|session|conditional access|phishing.resistant/i, ['iam']],
+  [/e.?mail|phish|BEC|business email|mailbox|impersonat|invoice|\bDMARC\b|\bSPF\b|teams|collaboration/i, ['email']],
+  [/endpoint|\bEDR\b|\bXDR\b|workstation|laptop|server|\bhosts?\b|malware|ransomware|antivirus|patch|vulnerab|hardening|application (allow|control)|macro|USB|removable/i, ['endpoint']],
+  [/network (segment|security|access|zone|perimeter|scan)|corporate network|enterprise network|firewall|segment|\bDMZ\b|\bVLAN\b|lateral|egress|\bIDS\b|\bIPS\b|zero.trust|micro.?segment|traffic|\bDNS\b|DDoS|scrubbing|rate.limit/i, ['net']],
+  [/\bVPN\b|\bRDP\b|remote access|vendor access|jump (host|server)|bastion|remote support|third.party access/i, ['remote']],
+  [/cloud|tenant|bucket|blob|storage account|\bS3\b|azure|\bAWS\b|\bIaaS\b|\bCSPM\b|misconfig|region|subscription|landing zone/i, ['cloud']],
+  [/website|web (app|server|application|site)|\bAPIs?\b|\bWAF\b|\bCDN\b|L7|application.layer|online service|customer.facing service|e.?commerce/i, ['web']],
+  [/\bERP\b|payment|wire transfer|\bwire\b|financ|fraud|vendor master|bank|accounts payable|treasury|purchase/i, ['erp']],
+  [/personal data|\bPII\b|customer (data|record|database)|privacy|data breach|exfiltrat|\bDLP\b|tokeni|pseudonym|data minimi|consent|data subject|encryption at rest|database/i, ['custdb']],
+  [/file share|document (store|management|librar)|sharepoint|onedrive|confidential (data|file)|intellectual property/i, ['files']],
+  [/backup|restore|\bRTO\b|\bRPO\b|recovery|immutable|air.gap|offline cop/i, ['backup']],
+  [/\bSIEM\b|\bSOC\b|security monitoring|threat hunt|\bUEBA\b|incident response|forensic|log (review|retention|collection)|logging|detection (and|&) response|\bMDR\b|security operations/i, ['siem']],
+  [/certificat|\bPKI\b|\bTLS\b|key (management|rotation)|\bHSM\b|signing key|code.signing|crypto|encryption key|key compromise/i, ['pki']],
+  [/supplier|vendor (risk|compromise|breach|outage|SLA|contract)|third.party|\bSaaS\b|\bMSP\b|managed service|outsourc|SBOM|supply chain/i, ['saas']],
+  [/open.source|package|repositor|\bCI\/CD\b|build (pipeline|system)|source code|software update|dependency|SBOM|developer/i, ['dev']],
+  [/historian|PI server|\bPI\b system/i, ['hist']],
+  // outcome and cause phrasings common in the templates
+  [/insider|social engineering|vishing|help.desk/i, ['iam']],
+  [/misdirected|employee error/i, ['email','files']],
+  [/interval reads|data gaps|missed reads/i, ['hes','mdms']],
+  [/unbilled|revenue loss|energy theft|theft of (energy|service)/i, ['cis','mdms']],
+  [/premise outage|customer outage|outage not detected/i, ['oms']],
+  [/disconnected without cause|wrongful disconnect/i, ['hes','meter','cis']],
+  [/load change|grid instability|grid visibility|reliability standard|\bNERC\b|trespass|vandalism|copper theft|ballistic|physical access|site access/i, ['scada']],
+  [/loose neutral|hot socket|hazardous condition/i, ['meter']],
+  [/customer behavio/i, ['custdb','edp']],
+  [/reprogramming|wrong program/i, ['meter','field_tools']],
+  [/premise access|locked gate/i, ['field_tools']],
+  [/telecom site/i, ['backhaul']],
+  [/network change|configuration change/i, ['net']],
+  [/code execution|living off the land|powershell|persistence/i, ['endpoint']]
+];
+function appsFor(text){
+  const out = [];
+  if (!text) return out;
+  for (const [re, ids] of APP_RULES) if (re.test(text)) out.push(...ids);
+  return sortApps(out);
+}
+// Per-template applications that the whole scenario involves (applied to the top event, and used as a fallback).
+const TEMPLATE_APPS = {
+  ransomware:['endpoint','iam','backup','net','siem','email','files'], pii:['custdb','web','cloud','iam','siem'],
+  bec:['email','iam','erp'], priv:['iam','cloud','siem'], cloud:['cloud','custdb','iam'], ddos:['web','net','saas'],
+  supply:['saas','dev','remote','endpoint'], insider:['files','custdb','iam','siem'], ot:['hist','net','remote','scada','endpoint'],
+  pipeline:[]
+};
+// Fill in tags for boxes that have none yet (apps undefined). Barriers inherit their row's tags when their own label says nothing.
+function tagApps(d, tplId){
+  const scopeApps = d.scope ? Object.keys(d.scope).filter(k => APP[k]) : [];
+  const tplApps = (tplId && TEMPLATE_APPS[tplId]) || [];
+  const set = (it, extra) => { if (Array.isArray(it.apps)) return; let a = appsFor(it.label); if (!a.length && extra) a = extra.slice(); it.apps = sortApps(a); };
+  const core = (tplApps.length ? tplApps : scopeApps).slice(0, 3);   // a row that names no application gets the scenario's main ones
+  if (!Array.isArray(d.topEvent.apps)) d.topEvent.apps = sortApps([...appsFor(d.topEvent.label), ...scopeApps, ...tplApps]);
+  if (!Array.isArray(d.hazard.apps)) d.hazard.apps = sortApps([...appsFor(d.hazard.label)]);
+  for (const r of [...d.threats, ...d.consequences]) {
+    set(r, core);
+    for (const b of r.barriers) {
+      set(b, r.apps);
+      for (const e of (b.escalations || [])) { set(e, b.apps); for (const x of (e.barriers || [])) set(x, e.apps.length ? e.apps : b.apps); }
+    }
+  }
+  return d;
+}
+function appsUsed(d){
+  const s = new Set(); const add = it => (it.apps || []).forEach(a => s.add(a));
+  add(d.hazard); add(d.topEvent);
+  for (const r of [...d.threats, ...d.consequences]) { add(r); for (const b of r.barriers) { add(b); for (const e of b.escalations) { add(e); e.barriers.forEach(add); } } }
+  return sortApps([...s]);
+}
+// Layout tag chips inside a box width: returns rows of [{id, w}]
+const APP_CHIP_H = 15, APP_CHIP_GAP = 4;
+function appRows(apps, inner){
+  const rows = [[]]; let rw = 0;
+  for (const id of apps) { const w = tw(APP[id].code, 9, 700) + 10; if (rw + w > inner && rows[rows.length-1].length) { rows.push([]); rw = 0; } rows[rows.length-1].push({id, w}); rw += w + APP_CHIP_GAP; }
+  return rows[0].length ? rows : [];
+}
+function appChipsSvg(rows, cx, y){
+  let s = '';
+  rows.forEach((row, ri) => {
+    const tot = row.reduce((a, c) => a + c.w + APP_CHIP_GAP, -APP_CHIP_GAP);
+    let x = cx - tot/2; const yy = y + ri * (APP_CHIP_H + 3);
+    for (const c of row) {
+      const a = APP[c.id];
+      s += `<g><title>${esc(a.name)}</title><rect x="${x}" y="${yy}" width="${c.w}" height="${APP_CHIP_H}" rx="4" fill="${a.c}" fill-opacity="0.12" stroke="${a.c}" stroke-width="0.9"/>` +
+        `<text x="${x + c.w/2}" y="${yy + 10.6}" text-anchor="middle" font-family='${FONT}' font-size="9" font-weight="700" fill="${a.c}">${esc(a.code)}</text></g>`;
+      x += c.w + APP_CHIP_GAP;
+    }
+  });
+  return s;
+}
+function appBadges(it){
+  return (it.apps || []).filter(a => APP[a]).map(a => `<span class="badge app" style="--c:${APP[a].c}" title="${esc(APP[a].name)}">${esc(APP[a].code)}</span>`).join('');
+}
+
 /* ============================== state ============================== */
 let D;
 let sel = null;
@@ -1394,7 +1552,7 @@ let view = {x:0, y:0, k:1};
 const undoStack = [], redoStack = [];
 
 function loadInitial(){
-  try { const s = localStorage.getItem(STORE_KEY); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); return d; } } catch(e) {}
+  try { const s = localStorage.getItem(STORE_KEY); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); tagApps(d); return d; } } catch(e) {}
   return buildFromSpec(TEMPLATES[0]);
 }
 function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
@@ -1459,7 +1617,9 @@ function measureNode(kind, it){
   const ref = ((kind === 'barrier' || kind === 'efb') && S.showRef && it.ref) ? it.ref : '';
   if (meta) h += 19;
   if (ref) h += meta ? 13 : 19;
-  return {w, h, lines, desc, meta, ref, strip, inner};
+  const apps = (S.showApps !== false && it.apps && it.apps.length) ? appRows(it.apps.filter(a => APP[a]), inner) : [];
+  if (apps.length) h += 6 + apps.length * (APP_CHIP_H + 3);
+  return {w, h, lines, desc, meta, ref, strip, inner, apps};
 }
 
 function textBlock(lines, cx, y0, size, weight, fill, lh){
@@ -1518,7 +1678,9 @@ function drawNode(kind, it, m, cx, cy, T, isSel){
   if (m.ref) {
     if (!m.meta) { s += `<line x1="${x + m.strip + 10}" x2="${x+w-10}" y1="${ty+5}" y2="${ty+5}" stroke="${P.stroke}" stroke-width="1"/>`; ty += 6; }
     s += `<text x="${tcx}" y="${ty+11}" text-anchor="middle" font-family='${FONT}' font-size="9.5" font-weight="600" fill="${T.ref}">${esc(ellipsize(m.ref, m.inner, 9.5, 600))}</text>`;
+    ty += m.meta ? 13 : 13;
   }
+  if (m.apps && m.apps.length) s += appChipsSvg(m.apps, tcx, y + h - PADY - m.apps.length * (APP_CHIP_H + 3) + 3);
   return s + `</g>`;
 }
 
@@ -1725,6 +1887,30 @@ function buildSVG(opts){
     }
   }
 
+  let appSvg = '';
+  const used = D.settings.showApps !== false ? appsUsed(D) : [];
+  if (used.length) {
+    const items = used.map(id => ({id, t: APP[id].name, cw: tw(APP[id].code, 9, 700) + 10}));
+    const widths = items.map(i => i.cw + 8 + tw(i.t, 11, 400) + 22);
+    const maxW = Math.max(900, maxX - minX - 40);
+    const rows = [[]]; let rw = 0;
+    items.forEach((c, i) => { if (rw + widths[i] > maxW && rows[rows.length-1].length) { rows.push([]); rw = 0; } rows[rows.length-1].push(i); rw += widths[i]; });
+    let ay = maxY + 34;
+    appSvg += `<text x="0" y="${ay}" text-anchor="middle" font-family='${FONT}' font-size="11" font-weight="700" fill="${T.muted}">Applications involved</text>`;
+    ay += 14;
+    for (const row of rows) {
+      const tot = row.reduce((a, i) => a + widths[i], 0);
+      let x = -tot/2;
+      for (const i of row) {
+        const c = items[i];
+        appSvg += appChipsSvg([[{id:c.id, w:c.cw}]], x + c.cw/2, ay) + `<text x="${x + c.cw + 6}" y="${ay + 11}" font-family='${FONT}' font-size="11" fill="${T.ink}">${esc(c.t)}</text>`;
+        x += widths[i];
+      }
+      ext(-tot/2, ay, tot/2, ay + APP_CHIP_H);
+      ay += 22;
+    }
+  }
+
   const defs = `<defs>
     <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0b1020" flood-opacity="${T.shadow}"/></filter>
     <pattern id="hz" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="${T.hazard.a}"/><rect width="7" height="14" fill="${T.hazard.b}"/></pattern>
@@ -1738,7 +1924,7 @@ function buildSVG(opts){
   for (const n of nodes) body += drawNode(n.kind, n.it, n.m, n.x, n.y, T, ui && sel === n.it.id);
   body += drawTop(D.topEvent, top, T, ui && sel === 'top');
   if (RO.codes) body += codePill('TE', -12, -R - 4, T);
-  body += titleSvg + legendSvg + hostSvg + uiSvg;
+  body += titleSvg + legendSvg + hostSvg + appSvg + uiSvg;
 
   const pad = 40;
   return {defs, body, theme:T, geom, bbox:{x:minX - pad, y:minY - pad, w:(maxX - minX) + pad*2, h:(maxY - minY) + pad*2}};
@@ -1750,6 +1936,7 @@ const stage = $('#stage'), vp = $('#vp');
 let lastBBox = null;
 
 function render(){
+  tagApps(D);
   const out = buildSVG({ui:true, codes: D.settings.showCodes ? computeCodes(D) : null});
   lastBBox = out.bbox;
   const T = out.theme;
@@ -1807,6 +1994,14 @@ function fCheck(label, target, key, val){
   return `<label class="check"><input type="checkbox" data-target="${target}" data-bind="${key}"${val ? ' checked' : ''}> ${label}</label>`;
 }
 
+function appPicker(it){
+  const on = new Set(it.apps || []);
+  const grp = (dom, title) => `<div class="appgrp">${title}</div><div class="chips apps">` + APPS.filter(a => a.dom === dom).map(a =>
+    `<span class="chip app${on.has(a.id) ? ' on' : ''}" data-app="${a.id}" title="${esc(a.name)}" style="--c:${a.c}">${esc(a.code)}</span>`).join('') + `</div>`;
+  const names = [...on].filter(a => APP[a]).map(a => APP[a].name).join(', ');
+  return `<label class="f">Applications involved</label>` + grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
+    `<div class="hint">${names ? esc(names) : 'None tagged. Click a code to tag this box.'}</div>`;
+}
 function renderPanel(){
   const p = $('#panel');
   if (mode === 'view') { viewPanel(); return; }
@@ -1828,6 +2023,7 @@ function renderPanel(){
     h += fText('Framework reference (e.g. CIS 6 · PR.AA)', it.id, 'ref', it.ref);
   }
   if (k === 'cons') h += fSelect('Severity', it.id, 'severity', it.severity, Object.entries(SEV).map(([v, s]) => [v, s.label]));
+  h += appPicker(it);
   h += `<div class="actions">`;
   if (k === 'threat') h += `<button data-act="add-barrier">+ Preventive barrier</button><button data-act="add-sibling">+ Threat below</button>`;
   if (k === 'cons') h += `<button data-act="add-barrier">+ Mitigating barrier</button><button data-act="add-sibling">+ Consequence below</button>`;
@@ -1863,6 +2059,7 @@ function diagramPanel(){
   h += fCheck('Framework references (CIS / NIST / NERC)', 'settings', 'showRef', S.showRef);
   h += fCheck('Description summaries on boxes', 'settings', 'showDesc', S.showDesc);
   h += fCheck('Reference codes (T1.2, C3…)', 'settings', 'showCodes', S.showCodes);
+  h += fCheck('Application tags & key', 'settings', 'showApps', S.showApps !== false);
   h += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   h += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
   h += libSection(null);
@@ -2146,7 +2343,7 @@ function badgesHTML(f){
     if (it.owner) out.push(`<span class="badge plain">Owner: ${esc(it.owner)}</span>`);
   }
   if (k === 'cons' && it.severity) out.push(`<span class="badge" style="--c:${SEV[it.severity].color}">Severity: ${SEV[it.severity].label}</span>`);
-  return out.join('');
+  return out.join('') + appBadges(it);
 }
 function kindTitle(f){ return f.kind === 'barrier' ? (f.side === 'L' ? 'Preventive barrier' : 'Mitigating barrier') : KIND_INFO[f.kind].title; }
 function viewPanel(){
@@ -2241,9 +2438,29 @@ function openPresentation(){
   el.innerHTML = `<div class="ptools"><button id="pBack">← Back to diagram</button><span>${pages.length} pages · US Letter landscape</span><div class="spacer"></div>
     <span class="hint">In the print dialog choose “Save as PDF”.</span><button class="primary" id="pPdf">Save as PDF…</button></div><div class="pscroll">${pages.join('')}</div>`;
   el.hidden = false; document.body.classList.add('presenting');
+  paginatePresentation(el);
   $('#pBack').onclick = closePresentation;
   $('#pPdf').onclick = () => { const t = document.title; document.title = fileBase(); window.print(); document.title = t; };
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === 'present'));
+}
+// Split pages whose description cards would run past one sheet into "continued" pages, so the PDF has no overflow pages.
+function paginatePresentation(el){
+  const PAGE_H = 8.5 * 96;   // pages have min-height 8.5in on screen, so taller content means overflow
+  const fits = pg => pg.scrollHeight <= PAGE_H;
+  let guard = 0;
+  for (let pg = el.querySelector('.ppage'); pg && guard < 500; pg = pg.nextElementSibling, guard++) {
+    const cards = pg.querySelector('.pcards');
+    if (!cards || fits(pg) || cards.children.length < 2) continue;
+    const next = document.createElement('section');
+    next.className = 'ppage cont';
+    const bar = pg.querySelector('.pbar');
+    next.innerHTML = (bar ? bar.outerHTML.replace(/<\/b>/, ' <span class="cont-tag">(continued)</span></b>') : '') + '<div class="pcards"></div>';
+    const dest = next.querySelector('.pcards');
+    pg.after(next);
+    while (!fits(pg) && cards.children.length > 1) dest.prepend(cards.lastElementChild);
+  }
+  const n = el.querySelectorAll('.ppage').length;
+  const lbl = el.querySelector('.ptools span'); if (lbl) lbl.textContent = n + ' pages · US Letter landscape';
 }
 function closePresentation(){
   $('#present').hidden = true; $('#present').innerHTML = ''; document.body.classList.remove('presenting');
@@ -2331,6 +2548,8 @@ panel.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]'); if (g) { select(g.dataset.goto); return; }
   const b = e.target.closest('[data-act]'); if (b) { doAct(b.dataset.act); return; }
   const l = e.target.closest('[data-lib]'); if (l) { libAdd(l.dataset.lib, l.dataset.key, l); return; }
+  const ap = e.target.closest('[data-app]');
+  if (ap) { const f = findNode(sel); if (f) mutate(() => { const s = new Set(f.item.apps || []); s.has(ap.dataset.app) ? s.delete(ap.dataset.app) : s.add(ap.dataset.app); f.item.apps = sortApps([...s]); }); return; }
   const st = e.target.closest('[data-status]');
   if (st) { const f = findNode(sel); if (f) mutate(() => { f.item.status = st.dataset.status; }); return; }
   const c = e.target.closest('[data-eff]');
@@ -2465,7 +2684,7 @@ function exportPNG(){
 $('#file').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
   file.text().then(txt => {
-    try { const d = normalize(JSON.parse(txt)); fillDescriptions(d); mutate(() => { D = d; sel = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
+    try { const d = normalize(JSON.parse(txt)); fillDescriptions(d); tagApps(d); mutate(() => { D = d; sel = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
     catch (err) { toast('Could not open: ' + err.message); }
   });
   e.target.value = '';
