@@ -33,4 +33,5 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | collapsible_sections / editor_button_rows | Panel sections and editor button layout |
 | table_mode | Table mode: editing, add, delete, undo, column toggles |
 | dtree_basics | Decision tree page: every starter tree builds, editing, undo, inline rename, View filters, Table mode, walk-through with an "if not possible" fallback, decision log export, save and reopen, SVG/PNG export, Help, links between the two pages |
-| dtree_security | Decision tree page: hostile strings in every field and id across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
+| dtree_security | Decision tree page: hostile strings in every field and id, a hostile linked bowtie and hostile links from Bowtie Studio, across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
+| dtree_link | Bowtie Studio and decision trees together: stable bowtie keys (and keys restored for older files), linking the bowtie open in Bowtie Studio, picking a tree's threat or consequence, adding and removing barrier links on actions, the barrier filter, the response actions shown in Bowtie Studio, and Open in Decision trees |

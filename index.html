@@ -250,6 +250,8 @@ header>*{flex-shrink:0}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
 a.btn{text-decoration:none}
+.dtrow{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}.dtrow small{display:block;color:var(--muted);font-size:11.5px}
+.actions a.dtopen{border:1px solid var(--line);background:#fff;color:var(--accent);font-weight:600}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
 .seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
@@ -456,8 +458,9 @@ function normalize(d){
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   if (Array.isArray(d.customApps)) { d.customApps.slice(0, 200).map(sanitizeApp).forEach(registerApp); saveCustomApps(); }
   const apps = v => Array.isArray(v) ? sortApps(v.filter(x => typeof x === 'string' && own(APP, x))) : undefined;
+  const okKey = (k, g1, g2, label) => (typeof k === 'string' && /^[a-z][a-z0-9_]{0,59}$/.test(k)) ? k : (libLabel[g1 + ':' + label] || (g2 && libLabel[g2 + ':' + label]) || undefined);
   const nb = (b, withEsc) => {
-    const o = {id:safeId(b.id), apps:apps(b.apps), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
+    const o = {id:safeId(b.id), key:okKey(b.key, 'prev', 'mit', str(b.label)), apps:apps(b.apps), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
       eff: own(EFF, b.eff) ? b.eff : 'unknown', owner:str(b.owner), ref:str(b.ref), status: own(STATUS, b.status) ? b.status : ''};
     if (withEsc) o.escalations = (Array.isArray(b.escalations) ? b.escalations : []).map(e => ({id:safeId(e.id), apps:apps(e.apps), label:str(e.label), desc:str(e.desc), barriers:(Array.isArray(e.barriers) ? e.barriers : []).map(x=>nb(x,false))}));
     return o;
@@ -469,8 +472,8 @@ function normalize(d){
     topEvent: {id:'top', apps:apps(d.topEvent && d.topEvent.apps), label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
     hosting: safeMap(d.hosting, k => own(SYS, k) || own(APP, k), v => own(HOSTING_OPTS, v)),
     scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
-    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', cat: 'cat' in t ? (own(THREAT_CATS, t.cat) ? t.cat : '') : undefined, gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
-    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', cat: 'cat' in c ? (own(CONS_CATS, c.cat) ? c.cat : '') : undefined, gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
+    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), key:okKey(t.key, 'threats', '', str(t.label)), apps:apps(t.apps), label:str(t.label), desc:str(t.desc), likelihood: own(LIKE, t.likelihood) ? t.likelihood : '', cat: 'cat' in t ? (own(THREAT_CATS, t.cat) ? t.cat : '') : undefined, gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
+    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), key:okKey(c.key, 'cons', '', str(c.label)), apps:apps(c.apps), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', cat: 'cat' in c ? (own(CONS_CATS, c.cat) ? c.cat : '') : undefined, gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
   };
 }
 
@@ -1507,6 +1510,7 @@ function libBarrier(key, withEsc){
   const b = mkBarrier(v[0], 'unknown', TY[v[1]] || '', '', withEsc); b.ref = v[2] || '';
   b.desc = describe(LIB.prev[key] ? 'prev' : 'mit', key);
   Object.defineProperty(b, '_key', {value:key, writable:true, configurable:true, enumerable:false});
+  b.key = key;  // stable library key, kept in saved files so decision trees can link to this barrier
   return b;
 }
 function libEF(key, withBarriers){
@@ -1525,8 +1529,8 @@ const LIKELY = {
   u_ballistic:'rare'
 };
 Object.assign(LIKELY, GM_LIKELY);
-function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key, v ? (LIKELY[key] || 'possible') : ''); if (v) t.desc = describe('threats', key); return t; }
-function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) c.desc = describe('cons', key); return c; }
+function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key, v ? (LIKELY[key] || 'possible') : ''); if (v) { t.desc = describe('threats', key); t.key = key; } return t; }
+function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) { c.desc = describe('cons', key); c.key = key; } return c; }
 
 function buildFromSpec(spec){
   if (spec.builtin === 'example') { const x = exampleDiagram(); fillDescriptions(x); tagApps(x, 'pipeline'); tagCats(x); return x; }
@@ -2702,6 +2706,7 @@ function renderPanel(){
   }
   if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
   h += appPicker(it);
+  h += dtreeSection(f);
   h += libSection(f);
   h += `<h3>Tips</h3><div class="hint">Double-click a box to edit its text in place. <kbd>Tab</kbd> adds a child, <kbd>Enter</kbd> edits, <kbd>Del</kbd> deletes, <kbd>Esc</kbd> deselects.</div>`;
   p.innerHTML = h;
@@ -2992,6 +2997,51 @@ function openBuilder(tplId){
   };
 }
 
+/* ============================== decision tree links ============================== */
+// Reads the decision trees saved in this browser (decision-tree.html) to show which response actions use a
+// barrier and which trees start from a threat or consequence. Everything read here is untrusted: it is
+// type-checked and escaped, and only plain ids or library keys go into links.
+const DT_STORE = 'decision-trees.v1';
+function dtreeData(){
+  try { const d = JSON.parse(localStorage.getItem(DT_STORE)); return d && typeof d === 'object' && Array.isArray(d.trees) && Array.isArray(d.actions) ? d : null; } catch(e) { return null; }
+}
+const dtStr = (v, n = 200) => typeof v === 'string' ? v.slice(0, n) : '';
+function dtLinkHits(l, it){
+  if (!l || typeof l !== 'object') return false;
+  if (typeof l.id === 'string' && l.id && l.id === it.id) return true;
+  if (typeof l.key === 'string' && l.key && l.key === it.key) return true;
+  return typeof l.label === 'string' && !!l.label && !!it.label && l.label.trim().toLowerCase() === it.label.trim().toLowerCase();
+}
+function dtTreesUsing(d, actionId){
+  const names = [];
+  for (const t of d.trees.slice(0, 100)) {
+    if (!t || typeof t !== 'object') continue;
+    let hit = false, n = 0;
+    const walk = (x, depth) => { if (hit || !x || typeof x !== 'object' || depth > 40 || n++ > 3000) return; if (x.actionId === actionId) { hit = true; return; } if (Array.isArray(x.children)) x.children.forEach(c => walk(c, depth + 1)); };
+    walk(t.node, 0);
+    if (hit) names.push(dtStr(t.name) || 'Untitled tree');
+  }
+  return names;
+}
+function dtreeSection(f){
+  if (!['barrier', 'efb', 'threat', 'cons'].includes(f.kind)) return '';
+  const it = f.item, isRow = f.kind === 'threat' || f.kind === 'cons';
+  const ref = it.key || it.id;
+  const href = 'decision-tree.html#' + (isRow ? 'root=' : 'barrier=') + encodeURIComponent(ref);
+  const d = dtreeData();
+  let body = '';
+  if (!d) body = `<div class="hint">No decision trees are saved in this browser yet.</div>`;
+  else if (isRow) {
+    const trees = d.trees.filter(t => t && typeof t === 'object' && ((typeof t.rootKey === 'string' && it.key && t.rootKey === it.key) || (typeof t.rootId === 'string' && t.rootId === it.id))).slice(0, 20);
+    body = trees.length ? trees.map(t => `<div class="dtrow"><b>${esc(dtStr(t.name) || 'Untitled tree')}</b></div>`).join('') : `<div class="hint">No decision tree starts from this ${f.kind === 'threat' ? 'threat' : 'consequence'} yet.</div>`;
+  } else {
+    const acts = d.actions.filter(a => a && typeof a === 'object' && Array.isArray(a.links) && a.links.slice(0, 30).some(l => dtLinkHits(l, it))).slice(0, 30);
+    body = acts.length ? acts.map(a => { const used = dtTreesUsing(d, a.id); return `<div class="dtrow"><b>${esc(dtStr(a.name, 300) || 'Untitled action')}</b>${used.length ? `<small>in ${esc(used.join(', '))}</small>` : ''}</div>`; }).join('')
+      : `<div class="hint">No response action is linked to this barrier yet.</div>`;
+  }
+  return `<h3>${isRow ? 'Decision trees' : 'Response actions (decision trees)'}</h3>${body}<div class="actions"><a class="btn dtopen" href="${esc(href)}">Open in Decision trees →</a></div>`;
+}
+
 /* ============================== modes, view panel, presentation ============================== */
 let mode = (() => { try { const m = localStorage.getItem('bowtie-studio.mode'); return ['edit', 'view', 'table'].includes(m) ? m : 'edit'; } catch(e) { return 'edit'; } })();
 function setMode(m){
@@ -3136,6 +3186,7 @@ function viewPanelBody(){
   if ((f.kind === 'threat' || f.kind === 'cons' || f.kind === 'ef') && kids.length) h += `<h3>${f.kind === 'threat' ? 'Preventive barriers' : f.kind === 'cons' ? 'Mitigating barriers' : 'Escalation barriers'}</h3>` +
     kids.map(b => `<div class="vlink" data-goto="${b.id}"><i class="sw" style="background:${(EFF[b.eff] || EFF.unknown).color}"></i><code>${codes[b.id]}</code> ${esc(b.label)}${STATUS[b.status] ? ` <span class="badge sm" style="--c:${STATUS[b.status].color}">${STATUS[b.status].label}</span>` : ''}</div>`).join('');
   if (f.kind === 'barrier' && it.escalations.length) h += `<h3>Escalation factors</h3>` + it.escalations.map(e => `<div class="vlink" data-goto="${e.id}"><code>${codes[e.id]}</code> ${esc(e.label)}</div>`).join('');
+  h += dtreeSection(f);
   p.innerHTML = h;
 }
 
