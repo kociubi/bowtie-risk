@@ -48,6 +48,8 @@ textarea{resize:vertical;min-height:58px}
 button.add-t,.actions button.add-t{background:#eaf1ff;border-color:#9db7fb;color:#1e45b8;font-weight:600}button.add-t:hover,.actions button.add-t:hover{background:#d8e5ff}
 button.add-c,.actions button.add-c{background:#ffeeee;border-color:#f0a3a6;color:#a3262b;font-weight:600}button.add-c:hover,.actions button.add-c:hover{background:#ffdede}
 button.add-b,.actions button.add-b{background:#e8f7ef;border-color:#8fd3ad;color:#14683d;font-weight:600}button.add-b:hover,.actions button.add-b:hover{background:#d3f0e0}
+.actions button.act-mv{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight:600}.actions button.act-mv:hover{background:#dfe3f8}
+.actions button.act-dup{background:#f4ecff;border-color:#c9b0f2;color:#6331b8;font-weight:600}.actions button.act-dup:hover{background:#e9dcff}
 button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color:#7a5300;font-weight:600}button.add-e:hover,.actions button.add-e:hover{background:#ffedb8}
 .hint{font-size:12px;color:var(--muted);line-height:1.55}
 .hint kbd{font:11px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px}
@@ -2602,8 +2604,8 @@ function renderPanel(){
   if (f.list) {
     h += `<div class="actions editrow">`;
     const horizontal = k === 'barrier';
-    h += `<button data-act="up" title="Move">${horizontal ? '← Move' : '↑ Move'}</button><button data-act="down" title="Move">${horizontal ? 'Move →' : '↓ Move'}</button>`;
-    h += `<button data-act="dup">Duplicate</button>`;
+    h += `<button class="act-mv" data-act="up" title="Move">${horizontal ? '← Move' : '↑ Move'}</button><button class="act-mv" data-act="down" title="Move">${horizontal ? 'Move →' : '↓ Move'}</button>`;
+    h += `<button class="act-dup" data-act="dup">Duplicate</button>`;
     h += `<button data-act="del" class="danger">Delete</button>`;
     h += `</div>`;
   }
