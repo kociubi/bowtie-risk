@@ -24,7 +24,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | template_builder_flow | Opening a utility template through the builder |
 | grid_mod_builder / grid_mod_templates | Grid modernization templates: every key exists, every template builds |
 | scenario_categories | Category filter in the builder and library |
-| presentation_pdf | Presentation pages and PDF output (landscape cover, portrait detail pages) |
+| presentation_pdf | Presentation pages and PDF output (every page US Letter landscape) |
 | template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
 | app_tags / applications_list / app_hosting / hosting_options_consistent | App tags, the Applications list, per-app hosting, the hosting filter, and one consistent hosting list for every app |
 | owners | Owner list: add, rename, delete, persist |
