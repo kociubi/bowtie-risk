@@ -965,28 +965,29 @@ const HOSTLIB = {
 for (const g of Object.keys(HOSTLIB)) Object.assign(LIB[g], HOSTLIB[g]);
 
 /* ---------- Systems catalog & hosting-aware tailoring ---------- */
-const SERVER_OPTS = ['onprem','corp_azure','corp_aws','corp_gcp','vendor_dc','vendor_azure','vendor_aws','vendor_gcp'];
-const OT_OPTS = ['onprem_ot', ...SERVER_OPTS];
+// One consistent list for every application or server system, in the same order everywhere
+const SERVER_OPTS = ['onprem','onprem_ot','corp_azure','corp_aws','corp_gcp','vendor_dc','vendor_azure','vendor_aws','vendor_gcp','saas'];
+const OT_OPTS = SERVER_OPTS;
 const SYSTEMS = [
   {id:'hes', short:'HES', name:'Head End System (HES)', opts:SERVER_OPTS, def:'onprem'},
   {id:'mdms', short:'MDMS', name:'Meter Data Management (MDMS)', opts:SERVER_OPTS, def:'onprem'},
   {id:'cis', short:'CIS', name:'Customer Information System (CIS)', opts:SERVER_OPTS, def:'onprem'},
   {id:'edp', short:'data platform', name:'Enterprise Data Platform (data lake)', opts:SERVER_OPTS, def:'corp_azure'},
-  {id:'oms', short:'OMS / ADMS', name:'Outage / distribution management (OMS / ADMS)', opts:OT_OPTS, def:'onprem_ot'},
+  {id:'oms', short:'OMS / ADMS', name:'Outage / distribution management (OMS / ADMS)', opts:SERVER_OPTS, def:'onprem_ot'},
   {id:'nan', short:'NAN', name:'Neighborhood Area Network (NAN)', opts:['utility_net','vendor_net'], def:'utility_net'},
   {id:'backhaul', short:'backhaul', name:'Collector backhaul (WAN)', opts:['public_cell','private_lte','utility_fiber'], def:'public_cell'},
   {id:'apps', short:'app manager', name:'Meter app manager (DI platform)', opts:SERVER_OPTS, def:'vendor_azure'},
-  {id:'marketplace', short:'app marketplace', name:'Vendor app marketplace', opts:['vendor_dc','vendor_azure','vendor_aws','vendor_gcp'], def:'vendor_azure'},
-  {id:'partner', short:'app partner SaaS', name:'App partner analytics (third-party SaaS)', opts:['vendor_dc','vendor_azure','vendor_aws','vendor_gcp','saas'], def:'vendor_aws'},
+  {id:'marketplace', short:'app marketplace', name:'Vendor app marketplace', opts:SERVER_OPTS, def:'vendor_azure'},
+  {id:'partner', short:'app partner SaaS', name:'App partner analytics (third-party SaaS)', opts:SERVER_OPTS, def:'vendor_aws'},
   {id:'field_tools', short:'field tools', name:'Field tools & handhelds', opts:['utility_managed','contractor_devices','vendor_field_cloud'], def:'utility_managed'},
-  {id:'scada', short:'SCADA / EMS', name:'SCADA / EMS', opts:['onprem_ot','onprem','corp_azure','corp_aws','corp_gcp','vendor_dc'], def:'onprem_ot'},
-  {id:'derms', short:'DERMS', name:'DER management system (DERMS)', opts:[...OT_OPTS,'saas'], def:'onprem_ot'},
-  {id:'aggregator', short:'aggregators', name:'DER aggregators & device-maker clouds', opts:['saas','vendor_azure','vendor_aws','vendor_gcp'], def:'saas'},
-  {id:'drms', short:'DRMS', name:'Demand response management system (DRMS)', opts:[...SERVER_OPTS,'saas'], def:'saas'},
-  {id:'settlement', short:'settlement / EDI', name:'Market settlement & EDI interface', opts:[...SERVER_OPTS,'saas'], def:'onprem'},
-  {id:'gis', short:'GIS', name:'GIS & network connectivity model', opts:[...SERVER_OPTS,'saas'], def:'onprem'},
-  {id:'eem', short:'EE platform', name:'Energy efficiency program platform', opts:[...SERVER_OPTS,'saas'], def:'saas'},
-  {id:'lr', short:'load research', name:'Load research system', opts:['onprem','corp_azure','corp_aws','corp_gcp','saas'], def:'corp_azure'}
+  {id:'scada', short:'SCADA / EMS', name:'SCADA / EMS', opts:SERVER_OPTS, def:'onprem_ot'},
+  {id:'derms', short:'DERMS', name:'DER management system (DERMS)', opts:SERVER_OPTS, def:'onprem_ot'},
+  {id:'aggregator', short:'aggregators', name:'DER aggregators & device-maker clouds', opts:SERVER_OPTS, def:'saas'},
+  {id:'drms', short:'DRMS', name:'Demand response management system (DRMS)', opts:SERVER_OPTS, def:'saas'},
+  {id:'settlement', short:'settlement / EDI', name:'Market settlement & EDI interface', opts:SERVER_OPTS, def:'onprem'},
+  {id:'gis', short:'GIS', name:'GIS & network connectivity model', opts:SERVER_OPTS, def:'onprem'},
+  {id:'eem', short:'EE platform', name:'Energy efficiency program platform', opts:SERVER_OPTS, def:'saas'},
+  {id:'lr', short:'load research', name:'Load research system', opts:SERVER_OPTS, def:'corp_azure'}
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
 const HOSTING_OPTS = {
@@ -1984,7 +1985,7 @@ const APP_CHIP_H = 15, APP_CHIP_GAP = 4;
 /* ---------- hosting as a property of each application ----------
    D.hosting maps app id -> hosting option. On app tags: dashed outline = operated by a vendor / third party,
    small cloud mark = cloud-hosted. The key lists each app with where it runs. */
-const GENERIC_HOST_OPTS = ['onprem','onprem_ot','corp_azure','corp_aws','corp_gcp','vendor_dc','vendor_azure','vendor_aws','vendor_gcp','saas'];
+const GENERIC_HOST_OPTS = SERVER_OPTS;
 const appHostOpts = id => SYS[id] ? SYS[id].opts : (id === 'meter' || id === 'griddev' ? [] : GENERIC_HOST_OPTS);
 const appHost = id => (D && D.hosting && D.hosting[id] && HOSTING_OPTS[D.hosting[id]] && D.settings.showHosting !== false) ? D.hosting[id] : '';
 const CLOUD_MARK = 'M3.2 8.6h5.9a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.4 2.3 2.3 0 0 0-.4 4.6z';
