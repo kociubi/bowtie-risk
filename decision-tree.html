@@ -246,12 +246,14 @@ button.helpbtn{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight
 kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc}
 .w-sm{display:none}
 header>*{flex-shrink:0}
-@media (max-width:1760px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
+@media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
 /* ============================== decision trees ============================== */
 a.btn{text-decoration:none}
-.navlink{border:1px solid var(--line);color:var(--accent);font-weight:600}
+.seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
+.seg.tool a:hover{background:#fff}
+.seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
 body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
 #treeSel{width:auto;max-width:260px;font-size:13px;padding:5px 8px}
 .badge.disr{color:#fff;border-color:transparent;background:var(--c)}
@@ -288,7 +290,7 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
     <svg width="26" height="18" viewBox="0 0 26 18"><rect x="1" y="6" width="7" height="6" rx="1.5" fill="#3b6cf6"/><path d="M14 2 L19 6 L14 10 L9 6 Z" fill="#e0a100" transform="translate(0 3)"/><rect x="20" y="1" width="5" height="5" rx="1.5" fill="#2fb170"/><rect x="20" y="12" width="5" height="5" rx="1.5" fill="#e5484d"/><path d="M8 9 H10 M18 7 L20 4 M18 11 L20 14" stroke="#6b7385" stroke-width="1.2" fill="none"/></svg>
     <span class="brandname">Decision Trees</span>
   </div>
-  <a class="btn navlink" href="index.html" title="Open Bowtie Studio">Bowtie ↗</a>
+  <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to Bowtie Studio">Bowtie</a><a class="on" href="decision-tree.html" title="Incident decision trees (this page)" aria-current="page">Decision trees</a></div>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the decision tree">Edit</button><button data-mode="view" title="Read-only: filter actions and read their details">View</button><button data-mode="table" title="Edit the action library as a table">Table</button><button data-mode="present" title="Walk through a tree step by step and record decisions">Walk through</button></div>
   <div class="sep"></div>
@@ -1215,7 +1217,7 @@ const HELP = {
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
 <ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
-<li><b>Bowtie ↗</b> opens Bowtie Studio. Note the bowtie threat or consequence on each tree, and the barriers each action supports, so the two can be linked.</li></ul>`},
+<li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools. Note the bowtie threat or consequence on each tree, and the barriers each action supports, so the two can be linked.</li></ul>`},
   view:{title:'View mode: reading a decision tree', body:`
 <h4>Read from left to right</h4>
 <ul><li>Start at the trigger, answer each amber question, and follow the arrows to the actions and outcomes.</li>

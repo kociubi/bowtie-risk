@@ -23,7 +23,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 
 ## Decision trees (incident response)
 
-`decision-tree.html` is a companion page, opened from the **Decision trees** link in the toolbar, for deciding which response measures to take during an incident and in what order. Some measures are more drastic, slower or harder to undo than others, and the trees make that visible.
+`decision-tree.html` is a companion page, opened with the **Bowtie / Decision trees** switch at the top left of either page, for deciding which response measures to take during an incident and in what order. Some measures are more drastic, slower or harder to undo than others, and the trees make that visible.
 
 - One tree per bowtie threat (prevention side) or consequence (mitigation side), built from triggers, decisions (questions with answers), actions and outcomes, with automatic left-to-right layout
 - **If not possible** fallbacks: a dashed branch to a more drastic or slower option that replaces a step only when it cannot be done
@@ -33,7 +33,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - Save/open JSON (several trees per file), SVG and PNG export, autosave, undo/redo, light, dark and print themes
 
 ## Use
-Open `index.html` in Chrome, Edge or Firefox. Open `decision-tree.html` (or click **Decision trees**) for the decision tree tool. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
+Open `index.html` in Chrome, Edge or Firefox. Use the **Bowtie / Decision trees** switch at the top left to move between the two tools. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
 
 `examples/` has sample screenshots and a sample presentation PDF.
 
