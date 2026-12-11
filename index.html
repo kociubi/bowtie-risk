@@ -918,6 +918,8 @@ const SYSTEMS = [
   {id:'aggregator', short:'aggregators', name:'DER aggregators & device-maker clouds', opts:['saas','vendor_azure','vendor_aws'], def:'saas'},
   {id:'drms', short:'DRMS', name:'Demand response management system (DRMS)', opts:[...SERVER_OPTS,'saas'], def:'saas'},
   {id:'settlement', short:'settlement / EDI', name:'Market settlement & EDI interface', opts:[...SERVER_OPTS,'saas'], def:'onprem'},
+  {id:'gis', short:'GIS', name:'GIS & network connectivity model', opts:[...SERVER_OPTS,'saas'], def:'onprem'},
+  {id:'eem', short:'EE platform', name:'Energy efficiency program platform', opts:[...SERVER_OPTS,'saas'], def:'saas'},
   {id:'lr', short:'load research', name:'Load research system', opts:['onprem','corp_azure','corp_aws','saas'], def:'corp_azure'}
 ];
 const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
@@ -1257,15 +1259,15 @@ const GM_TEMPLATES = (() => {
   const P = i => LIB_PRESETS.length - 8 + i;
   const cat = 'Electric Utility - Grid Modernization';
   return [
-    {id:'gm_tlm', systems:{mdms:'I',edp:'AI',oms:'I'}, cat, name:'Transformer load management', source:'AMI-based transformer analytics practice; DOE OE smart-grid experience', preset:P(0),
+    {id:'gm_tlm', systems:{mdms:'I',edp:'AI',oms:'I',gis:'I'}, cat, name:'Transformer load management', source:'AMI-based transformer analytics practice; DOE OE smart-grid experience', preset:P(0),
       threats:[['u_gm_connectivity',['u_gm_conn_validation','u_gm_gis_feedback']],['u_gm_missing_interval',['u_gm_data_quality_flags','u_gm_min_coverage']],['u_gm_ev_solar_growth',['u_gm_der_detection','u_gm_interconnect_reg','u_gm_tlm_alerts']],['u_gm_model_ratings',['u_gm_asset_data','u_gm_model_calibration']],['u_di_false_analytics',['u_di_validation','u_gm_field_verify']]],
       cons:[['u_gm_transformer_failure',['u_gm_load_transfer','u_gm_transformer_replace']],['u_gm_outage_customers',['u_gm_load_transfer','u_customer_comms']],['u_gm_voltage_violation',['u_gm_voltage_complaints']],['u_field_cost',['u_gm_field_verify']]],
       esc:{u_gm_gis_feedback:['u_gm_mapping_backlog'],u_gm_tlm_alerts:['u_gm_heat_wave']}},
-    {id:'gm_vvo', systems:{oms:'AIC',scada:'AC',hes:'I',mdms:'I'}, cat, name:'Volt/VAR optimization & CVR', source:'DOE OE volt/VAR session reports; EPRI and NREL VVO studies', preset:P(1),
+    {id:'gm_vvo', systems:{oms:'AIC',scada:'AC',hes:'I',mdms:'I',gis:'I'}, cat, name:'Volt/VAR optimization & CVR', source:'DOE OE volt/VAR session reports; EPRI and NREL VVO studies', preset:P(1),
       threats:[['u_gm_voltage_data',['u_gm_bellwether','u_gm_voltage_qc']],['u_gm_ltc_cap_failure',['u_gm_device_health','u_gm_maintenance']],['u_gm_vvo_model',['u_gm_model_mgmt','u_gm_as_built']],['u_gm_der_growth_vvo',['u_gm_smart_inverter','u_gm_der_visibility']],['u_gm_vvo_cyber',['u_ami_segmentation','u_gm_setpoint_limits','u_gm_cmd_auth']],['u_scada_comms',['u_redundant_paths']]],
       cons:[['u_gm_voltage_violation',['u_gm_vvo_fallback','u_gm_voltage_complaints']],['u_gm_equipment_damage',['u_gm_vvo_fallback']],['u_gm_lost_savings',['u_gm_savings_restate']],['u_gm_reg_savings',['u_reg_report']]],
       esc:{u_gm_bellwether:['u_gm_comms_latency'],u_gm_model_mgmt:['u_gm_mapping_backlog']}},
-    {id:'gm_ee', systems:{mdms:'I',edp:'I',cis:'I'}, cat, name:'Energy efficiency savings measurement', source:'Common EM&V practice (IPMVP / UMP style)', preset:P(2),
+    {id:'gm_ee', systems:{eem:'AIC',mdms:'I',edp:'I',cis:'I'}, cat, name:'Energy efficiency savings measurement', source:'Common EM&V practice (IPMVP / UMP style)', preset:P(2),
       threats:[['u_gm_mv_baseline',['u_gm_mv_protocol','u_gm_independent_eval']],['u_gm_ee_data_gap',['u_gm_enrollment_recon','u_hes_mdms_recon']],['u_gm_missing_interval',['u_gm_mv_data_qc','u_gm_data_quality_flags']],['u_gm_ee_vendor',['vendor_risk','u_gm_vendor_kpis','u_gm_data_sharing_agreement']]],
       cons:[['u_gm_reg_savings',['u_gm_savings_restate','u_reg_report']],['u_gm_lost_savings',['u_gm_savings_restate']],['reputation',['comms_plan']]],
       esc:{u_gm_mv_protocol:['u_gm_staff_turnover']}},
@@ -1910,7 +1912,7 @@ const APP_CHIP_H = 15, APP_CHIP_GAP = 4;
    D.hosting maps app id -> hosting option. On app tags: dashed outline = operated by a vendor / third party,
    small cloud mark = cloud-hosted. The key lists each app with where it runs. */
 const GENERIC_HOST_OPTS = ['onprem','corp_azure','corp_aws','vendor_dc','vendor_azure','vendor_aws','saas'];
-const appHostOpts = id => SYS[id] ? SYS[id].opts : (id === 'meter' ? [] : GENERIC_HOST_OPTS);
+const appHostOpts = id => SYS[id] ? SYS[id].opts : (id === 'meter' || id === 'griddev' ? [] : GENERIC_HOST_OPTS);
 const appHost = id => (D && D.hosting && D.hosting[id] && HOSTING_OPTS[D.hosting[id]] && D.settings.showHosting !== false) ? D.hosting[id] : '';
 const CLOUD_MARK = 'M3.2 8.6h5.9a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.4 2.3 2.3 0 0 0-.4 4.6z';
 function chipW(id){ return tw(APP[id].code, 9, 700) + 10 + (isCloud(appHost(id)) ? 11 : 0); }
@@ -2541,13 +2543,13 @@ function appsSection(){
   const used = {}; const add = it => (it.apps || []).forEach(a => used[a] = (used[a] || 0) + 1);
   add(D.hazard); add(D.topEvent);
   for (const r of [...D.threats, ...D.consequences]) { add(r); for (const b of r.barriers) { add(b); for (const e of b.escalations) { add(e); e.barriers.forEach(add); } } }
-  const hostSel = a => { const opts = appHostOpts(a.id); if (!opts.length || !(used[a.id] || (D.hosting && D.hosting[a.id]))) return '';
+  const hostSel = a => { const opts = appHostOpts(a.id); if (!opts.length) return '';
     const cur = (D.hosting && D.hosting[a.id]) || '';
     return `<select class="hostsel" data-host="${a.id}" title="Where ${esc(a.code)} is hosted in this diagram"><option value="">Hosting not set</option>${opts.map(o => `<option value="${o}"${o === cur ? ' selected' : ''}>${esc(HOSTING_OPTS[o])}</option>`).join('')}</select>`; };
   const row = a => `<div class="myapp${hostSel(a) ? ' hashost' : ''}"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}${hostSel(a)}</span><span class="cnt" title="Boxes tagged in this diagram">${used[a.id] ? used[a.id] + '×' : ''}</span>` +
     (a.dom === 'custom' ? `<button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button>` : `<span class="x" title="Built-in">·</span>`) + `</div>`;
   const grp = (dom, title) => { const l = APPS.filter(a => a.dom === dom); return l.length ? `<div class="appgrp">${title}</div><div class="myapps">${l.map(row).join('')}</div>` : ''; };
-  const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one. For apps used in this diagram, set where each is hosted: vendor or third-party operation shows as a dashed tag, cloud hosting as ☁.</div>` +
+  const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one. Set where each app is hosted for this diagram: vendor or third-party operation shows as a dashed tag, cloud hosting as ☁.</div>` +
     grp('util', 'Electric utility') + grp('it', 'Enterprise IT & security') +
     (customApps().length ? grp('custom', 'Your applications') : `<div class="appgrp">Your applications</div><div class="hint">None yet. Add one below or from any box's editor.</div>`) + addAppForm();
   return sec('myapps', 'Applications', body, `<span class="cnt">${APPS.length}</span>`);
