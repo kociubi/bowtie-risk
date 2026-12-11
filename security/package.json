@@ -1,0 +1,11 @@
+{
+  "name": "bowtie-studio-security-scan",
+  "private": true,
+  "description": "Static security scan of index.html's script (development only; not part of the app)",
+  "scripts": { "scan": "sh run-scan.sh" },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "eslint-plugin-security": "4.2.1"
+  }
+}

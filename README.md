@@ -32,3 +32,7 @@ MIT. See [LICENSE](LICENSE).
 ## Tests
 
 Automated browser tests (Playwright) live in [`tests/`](tests/). Run them with `python tests/run_all.py`; see [tests/README.md](tests/README.md).
+
+## Security and dependencies
+
+The app has no dependencies and no network access. See [SECURITY.md](SECURITY.md) for the latest scan and security test results and [DEPENDENCIES.md](DEPENDENCIES.md) for the development-only tools used to test it.
