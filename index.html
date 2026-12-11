@@ -3245,6 +3245,11 @@ function tblCell(kind, it, col, codes, span){
 }
 function renderTable(){
   const el = $('#tbl'); if (!el || mode !== 'table') return;
+  // keep scroll position and the focused or last-clicked cell across re-renders (e.g. after picking apps in the panel)
+  const wrap0 = el.querySelector('.twrap'), sx = wrap0 ? wrap0.scrollLeft : 0, sy = wrap0 ? wrap0.scrollTop : 0, oy = el.scrollTop;
+  const a = document.activeElement, inTbl = a && el.contains(a);
+  const fkey = inTbl && a.dataset.tid ? `[data-tid="${CSS.escape(a.dataset.tid)}"][data-tk="${CSS.escape(a.dataset.tk || '')}"]` : (inTbl && a.dataset.tpick ? `[data-tpick="${CSS.escape(a.dataset.tpick)}"]` : '');
+  const caret = inTbl && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   const side = TBL.side, list = side === 'L' ? D.threats : D.consequences;
   const rk = side === 'L' ? 'threat' : 'cons', esc2 = TBL.esc;
   const codes = computeCodes(D);
@@ -3284,6 +3289,9 @@ function renderTable(){
       `<tr><td class="tblank" colspan="99"><span class="hint">Nothing here yet.</span></td></tr>`}</tbody></table></div>
     <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
   el.querySelectorAll('textarea').forEach(autoGrow);
+  const wrap = el.querySelector('.twrap'); if (wrap) { wrap.scrollLeft = sx; wrap.scrollTop = sy; } el.scrollTop = oy;
+  if (fkey) { const n = el.querySelector(fkey); if (n) { n.focus({preventScroll:true}); if (caret && n.setSelectionRange) try { n.setSelectionRange(caret[0], caret[1]); } catch(e) {} } }
+  else if (sel) { const n = el.querySelector(`td.tsel[data-row="${CSS.escape(sel)}"].c-apps .tapps`); if (n && tblFocus === 'apps') n.focus({preventScroll:true}); }
 }
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 let tblFocus = 'desc';   // which panel section Table mode shows for the focused cell: 'desc', 'apps' or '' (all fields)
