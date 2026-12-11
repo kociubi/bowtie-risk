@@ -249,6 +249,8 @@ header>*{flex-shrink:0}
 @media (max-width:1760px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+.hostrows{display:flex;flex-direction:column;gap:5px;margin-top:6px}.hostrow{display:flex;align-items:center;gap:8px}.hostrow .chip{flex:0 0 auto;min-width:46px;justify-content:center}.hostrow select{flex:1;min-width:0}
+.boxhost{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1887,13 +1889,13 @@ function diagramCustomApps(d){ return appsUsed(d).filter(id => APP[id].dom === '
 // Best-guess tagging by keywords in a box's label. Order does not matter; all matches apply.
 const APP_RULES = [
   [/connectivity (error|model|validation)|\bGIS\b|as.built|network model|meter.to.transformer|phase (data|assignment)/i, ['gis']],
-  [/\bregulators?\b|capacitor|cap bank|\bLTC\b|tap changer|line sensor|setpoint|volt.?\/?.?VAR|\bVVO\b|\bCVR\b|end.of.line voltage|bellwether/i, ['griddev']],
-  [/DERMS|\bDERs?\b|inverter|2030\.5|1547|batter(y|ies)|hosting capacity|curtail/i, ['derms']],
+  [/(voltage|line|step) regulators?|regulator, LTC|capacitor|cap bank|\bLTC\b|tap changer|line sensor|setpoint|volt.?\/?.?VAR|\bVVO\b|\bCVR\b|end.of.line voltage|bellwether/i, ['griddev']],
+  [/DERMS|\bDERs?\b|inverter|2030\.5|1547|battery storage|\bBESS\b|hosting capacity|curtail/i, ['derms']],
   [/aggregator|\bOEM\b|device.maker|thermostat|EV charger|device cloud/i, ['aggregator']],
-  [/demand response|\bDR\b|\bDRMS\b|load control|dispatch|opt.out|peak (shortfall|not reduced)|rebound/i, ['drms']],
+  [/demand response|\bDRMS\b|\bDR (event|baseline|platform|portfolio|dispatch)|event dispatch|load control|opt.out or override|peak (shortfall|not reduced)|rebound/i, ['drms']],
   [/energy efficiency|\bEE\b|\bM&V\b|\bEM&V\b|savings|program (vendor|implementer|participant|enrollment)/i, ['eem']],
-  [/settlement|retail choice|\bREP\b|supplier|\bEDI\b|customer switching|market (transaction|interface|rule|deadline)|true.up/i, ['settlement']],
-  [/load research|load survey|sample|load profile|profile (assignment|model)|cost (of service|allocation)|rate design|weather.normali/i, ['lr']],
+  [/settlement|retail choice|\bREP\b|supplier data exchange|\bEDI\b|customer switching|market (transaction|interface|rule|deadline)|true.up/i, ['settlement']],
+  [/load research|load survey|research sample|load profile|profile (assignment|model)|cost (of service|allocation)|rate design|weather.normali/i, ['lr']],
   [/\bmeters?\b|metrology|firmware|register|meter tamper|tamper (detection|seal|alarm|event)|remote (dis)?connect|disconnect switch|meter program|meter config|optical port|last.gasp|\bC12\b/i, ['meter']],
   [/edge app|meter app|\bapps?\b.*meter|distributed intelligence|\bDI\b|edge (compute|analytics)|app (manager|management|platform|sandbox|signing|permission|resource|update)|local control action|on.meter/i, ['apps']],
   [/marketplace|app store|third.party app|app vendor|app developer|app certification|app review/i, ['marketplace']],
@@ -2621,6 +2623,23 @@ function ownerField(it){
     `<details class="addapp"><summary>+ New owner</summary><div class="row"><div><input id="ownerNew" maxlength="80" placeholder="e.g. Substation engineering"></div>
      <div style="flex:0 0 auto"><button data-act="add-owner">Add${it ? ' & assign' : ''}</button></div></div></details>`;
 }
+// Hosting selects for a list of apps (shared by the App hosting section and the box editor)
+function hostRows(ids){
+  return `<div class="hostrows">` + ids.filter(id => APP[id] && appHostOpts(id).length).map(id => { const a = APP[id], cur = (D.hosting && D.hosting[id]) || '';
+    return `<div class="hostrow"><span class="chip app on" style="--c:${a.c}" title="${esc(a.name)}">${esc(a.code)}</span><select class="hostsel" data-host="${a.id}" title="Where ${esc(a.name)} is hosted in this diagram"><option value="">Hosting not set</option>${appHostOpts(id).map(o => `<option value="${o}"${o === cur ? ' selected' : ''}>${esc(HOSTING_OPTS[o])}</option>`).join('')}</select></div>`; }).join('') + `</div>`;
+}
+function boxHosting(it){
+  const ids = (it.apps || []).filter(id => APP[id] && appHostOpts(id).length);
+  if (!ids.length) return '';
+  return `<details class="subsec boxhost" data-sec="boxhost"${secOpen('boxhost') ? ' open' : ''}><summary>Hosting for these apps <span class="cnt">${ids.filter(id => D.hosting && D.hosting[id]).length}/${ids.length}</span></summary><div class="hint">Applies to every box in this diagram that uses the app.</div>${hostRows(ids)}</details>`;
+}
+function hostingSection(){
+  const used = appsUsed(D).filter(id => APP[id] && appHostOpts(id).length);
+  const set = used.filter(id => D.hosting && D.hosting[id]).length;
+  const body = used.length ? `<div class="hint">Where each application in this diagram is hosted. Vendor or third-party hosting shows as a dashed tag, cloud hosting as ☁. Apps not in this diagram are under Applications.</div>` + hostRows(used)
+    : `<div class="hint">No applications are tagged in this diagram yet. Tag boxes with apps, then set their hosting here.</div>`;
+  return sec('hosting', 'App hosting', body, `<span class="cnt" title="Apps with hosting set">${set}/${used.length}</span>`);
+}
 function appsSection(){
   const used = {}; const add = it => (it.apps || []).forEach(a => used[a] = (used[a] || 0) + 1);
   add(D.hazard); add(D.topEvent);
@@ -2656,7 +2675,7 @@ function renderPanel(){
   if (mode === 'table') h += `<div class="tptabs">${[['desc', 'Description', 'tp-desc'], ['apps', 'Applications', 'tp-apps'], ['', 'All fields', 'tp-all']].map(([v, l, c]) => `<button class="${c}${tblFocus === v ? ' on' : ''}" data-tsec="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'table' && tblFocus) {
     h += `<div class="tpname">${esc(it.label || 'Untitled')}</div>`;
-    if (tblFocus === 'apps') h += appPicker(it);
+    if (tblFocus === 'apps') h += appPicker(it) + boxHosting(it);
     else h += `<label class="f">Description (Markdown)</label><textarea data-target="${it.id}" data-bind="desc" rows="12" class="mdedit">${esc(it.desc || '')}</textarea>
       <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><label class="f">Preview</label><div class="mdprev md" id="mdprev">${md(it.desc)}</div>`;
     p.innerHTML = h; return;
@@ -2694,7 +2713,7 @@ function renderPanel(){
       [['', {label:'None'}], ...Object.entries(catsFor(side))].map(([v, c]) => `<span class="chip cat${(it.cat || '') === v ? ' on' : ''}" data-cat="${v}" title="${esc(c.desc || '')}">${catIconHTML(side, v, 13)}${c.label}</span>`).join('') + `</div>`;
   }
   if (k === 'threat') h += fSelect('Likelihood', it.id, 'likelihood', it.likelihood || '', Object.entries(LIKE).map(([v, s]) => [v, s.label]));
-  h += appPicker(it);
+  h += appPicker(it) + boxHosting(it);
   h += libSection(f);
   h += `<h3>Tips</h3><div class="hint">Double-click a box to edit its text in place. <kbd>Tab</kbd> adds a child, <kbd>Enter</kbd> edits, <kbd>Del</kbd> deletes, <kbd>Esc</kbd> deselects.</div>`;
   p.innerHTML = h;
@@ -2703,7 +2722,7 @@ function renderPanel(){
 
 /* ---------- collapsible panel sections (open/closed state remembered in this browser) ---------- */
 const SECS_KEY = 'bowtie-studio.sections';
-const SEC_DEFAULTS = {show:true, myapps:false, owners:false, lib:true, libthreats:true, libcons:true};
+const SEC_DEFAULTS = {hosting:true, boxhost:true, show:true, myapps:false, owners:false, lib:true, libthreats:true, libcons:true};
 let SECS = (() => { try { const o = JSON.parse(localStorage.getItem(SECS_KEY)); return o && typeof o === 'object' ? o : {}; } catch(e) { return {}; } })();
 const secOpen = id => (id in SECS ? !!SECS[id] : SEC_DEFAULTS[id] !== false);
 function sec(id, title, body, extra = ''){
@@ -2734,6 +2753,7 @@ function diagramPanel(){
   sh += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   sh += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
   h += sec('show', 'Show', sh);
+  h += hostingSection();
   h += appsSection();
   h += ownersSection();
   h += libSection(null);
