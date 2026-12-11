@@ -62,7 +62,7 @@ button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color
 .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .chip.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(59,108,246,.18)}
 #inline{position:absolute;display:none;z-index:5;font:600 13px/17px Inter,"Segoe UI",system-ui,sans-serif;text-align:center;border:2px solid var(--accent);border-radius:8px;padding:8px;resize:none;background:#fff;color:#1d2433;box-shadow:0 8px 24px rgba(0,0,0,.18)}
-.modal{position:fixed;inset:0;background:rgba(15,20,35,.45);display:flex;align-items:center;justify-content:center;z-index:20}
+.modal{position:fixed;inset:0;background:rgba(15,20,35,.45);display:flex;align-items:center;justify-content:center;z-index:40}
 .modal[hidden]{display:none}
 .sheet{background:#fff;border-radius:14px;width:min(1040px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.3)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -236,6 +236,9 @@ body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.ta
 .btable .lv-likely select,.btable .sv-high select{color:#c2620c}.btable .lv-almost_certain select,.btable .sv-critical select,.btable .ef-weak select,.btable .st-not_implemented select{color:#c4262e}
 .btable .st-in_progress select{color:#2563eb}.btable .st-planned select{color:#7c3aed}.btable .ef-unknown select{color:#8a92a3}
 #tbl .tfoot{margin-top:10px}
+button.helpbtn{background:#eef0fb;border-color:#b5bce6;color:#3a4396;font-weight:600}button.helpbtn:hover{background:#dfe3f8}
+.helptabs{margin-bottom:12px}.helpbody{max-width:820px}.helpbody h4{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#3d4559}.helpbody ul{margin:4px 0 8px;padding-left:20px}.helpbody li{margin:4px 0}.helpbody p{margin:4px 0 8px}
+kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc}
 </style>
 </head>
 <body>
@@ -266,6 +269,7 @@ body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.ta
   <button id="bSvg" title="Export as SVG">Export SVG</button>
   <button id="bPng" class="primary" title="Export as PNG">Export PNG</button>
   <div class="sep"></div>
+  <button id="bHelp" class="helpbtn" title="Help for this mode (?)">? Help</button>
   <button id="bPanel" title="Show or hide the side panel (\)">Panel ⟩</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
@@ -3146,11 +3150,12 @@ function buildPresentation(){
 function openPresentation(){
   const pages = buildPresentation();
   const el = $('#present');
-  el.innerHTML = `<div class="ptools"><button id="pBack">← Back to diagram</button><span>${pages.length} pages · US Letter</span><div class="spacer"></div>
+  el.innerHTML = `<div class="ptools"><button id="pBack">← Back to diagram</button><button id="pHelp" class="helpbtn">? Help</button><span>${pages.length} pages · US Letter</span><div class="spacer"></div>
     <span class="hint">In the print dialog choose “Save as PDF”.</span><button class="primary" id="pPdf">Save as PDF…</button></div><div class="pscroll">${pages.join('')}</div>`;
   el.hidden = false; document.body.classList.add('presenting');
   paginatePresentation(el);
   $('#pBack').onclick = closePresentation;
+  $('#pHelp').onclick = () => openHelp('present');
   $('#pPdf').onclick = () => { const t = document.title; document.title = fileBase(); window.print(); document.title = t; };
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === 'present'));
 }
@@ -3316,6 +3321,74 @@ function initTable(){
 }
 function eachId(set){ for (const r of [...D.threats, ...D.consequences]) { set.add(r.id); for (const b of r.barriers) { set.add(b.id); for (const e of (b.escalations || [])) { set.add(e.id); e.barriers.forEach(x => set.add(x.id)); } } } }
 function tblFocusAfter(id){ renderTable(); const t = document.querySelector(`#tbl textarea[data-tid="${CSS.escape(id)}"][data-tk="label"]`); if (t) { t.focus(); t.select(); } }
+
+/* ============================== help ============================== */
+const HELP = {
+  edit:{title:'Edit mode', body:`
+<h4>Build the diagram</h4>
+<ul><li><b>Start fast:</b> <b>Templates</b> opens a ready-made bowtie. <b>Guided builder</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include.</li>
+<li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box to get colored add buttons in the panel (green adds a barrier, amber an escalation factor).</li>
+<li><b>Edit text:</b> double-click a box, or select it and press <kbd>Enter</kbd>. Every other field (description, likelihood, severity, type, owner, effectiveness, status, apps) is in the side panel.</li>
+<li><b>Library:</b> with a box selected, the panel suggests matching threats, barriers and consequences. Pick a category to narrow the list, or search it.</li></ul>
+<h4>Keyboard</h4>
+<ul><li><kbd>Tab</kbd> adds a child (threat or consequence → barrier → escalation factor → escalation barrier)</li>
+<li><kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit to screen · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
+<li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
+<h4>Tips</h4>
+<ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
+<li>The <b>Show</b> section controls what appears on the boxes (and which columns appear in Table mode).</li>
+<li>Set where each application is hosted under <b>Applications</b>. Vendor-operated apps get a dashed tag, cloud-hosted apps a cloud mark.</li>
+<li>Export SVG for documents that need to scale, PNG for slides and email.</li></ul>`},
+  view:{title:'View mode: reading a bowtie', body:`
+<h4>What a bowtie shows</h4>
+<p>A bowtie diagram tells the story of one risk from cause to effect, and shows what keeps it under control. Read it from left to right.</p>
+<ul><li><b>Hazard</b> (black and yellow box at the top): something valuable or necessary that could cause harm if control over it is lost. It is normal business, not a failure.</li>
+<li><b>Top event</b> (center knot): the moment control is lost. Everything on the left can cause it; everything on the right can follow from it.</li>
+<li><b>Threats</b> (blue, left): causes that could lead to the top event.</li>
+<li><b>Preventive barriers</b> (between threats and the center): controls that stop a threat from reaching the top event.</li>
+<li><b>Consequences</b> (red, right): outcomes if the top event happens.</li>
+<li><b>Mitigating barriers</b> (between the center and consequences): controls that limit or recover from the damage.</li>
+<li><b>Escalation factors</b> (amber, under a barrier): conditions that make a barrier fail, such as a staffing gap or an expired contract. <b>Escalation barriers</b> keep that from happening.</li></ul>
+<h4>What to look for</h4>
+<ul><li><b>Few or weak barriers on a line:</b> a threat with one barrier, or only red (weak) or gray (unknown) barriers, is a single point of failure.</li>
+<li><b>Barrier color:</b> the strip on each barrier shows effectiveness: green effective, yellow adequate, red weak, gray unknown.</li>
+<li><b>Status badges:</b> show whether a barrier is implemented, in progress, planned or not implemented. A dashed outline means it is not in place yet.</li>
+<li><b>Likelihood and severity:</b> threats carry a likelihood and consequences a severity, so you can focus on the most likely causes and the worst outcomes.</li>
+<li><b>Owners and types:</b> every barrier should have an owner. A mix of types (hardware, software, procedural, behavioral) is stronger than relying on one kind.</li>
+<li><b>App tags:</b> show which systems are involved. A dashed tag is vendor or third-party operated; a cloud mark means cloud-hosted.</li></ul>
+<h4>Using View mode</h4>
+<ul><li>Click any box to read its full description and details in the panel. Nothing can be changed by accident.</li>
+<li>Open <b>Filter</b> in the panel to show only certain likelihoods, severities, types, apps, hosting, owners, statuses or effectiveness, or to search text. <b>Clear filters</b> resets them.</li>
+<li><kbd>F</kbd> fits the diagram to the screen; scroll to zoom and drag to pan.</li></ul>`},
+  table:{title:'Table mode', body:`
+<h4>Enter the bowtie as a table</h4>
+<ul><li>Use the tabs to switch between <b>Threats & preventive barriers</b> and <b>Consequences & mitigating barriers</b>. Hazard and top event are at the top.</li>
+<li>Each row is one barrier. A threat or consequence spans all of its barriers, and an escalation factor spans its escalation barriers.</li>
+<li>Type directly in a cell, or pick from a dropdown. Changes update the diagram immediately and can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</li>
+<li>Each name cell has buttons to add a barrier or escalation factor, move the row up or down, or delete it (with everything under it). <b>+ Threat</b> or <b>+ Consequence</b> under the table adds a new row.</li></ul>
+<h4>Tips</h4>
+<ul><li>Columns follow the <b>Show</b> settings in the panel. Turn on reference codes, framework references or description summaries to see those columns; turn off barrier type or owner to hide them.</li>
+<li>Untick <b>Escalation factors</b> for a narrower table when you only need threats and barriers.</li>
+<li>Click a row to see and edit everything about it in the side panel, including its description and app tags.</li>
+<li>Press <kbd>Enter</kbd> to finish editing a name; <kbd>Tab</kbd> moves to the next cell.</li></ul>`},
+  present:{title:'Present mode', body:`
+<h4>Presentation pages</h4>
+<ul><li>The first page is a landscape overview of the full diagram. The following portrait pages cover the hazard and top event, each threat and consequence with a zoomed view and its barrier details, and a barrier register.</li>
+<li>Click <b>Save as PDF…</b> and choose <b>Save as PDF</b> as the printer. Pages are US Letter.</li>
+<li>Long sections continue on extra pages automatically.</li></ul>
+<h4>Tips</h4>
+<ul><li>The pages use the same Show settings and descriptions as the diagram, so fill in descriptions first (<b>Fill missing descriptions</b> in the panel helps).</li>
+<li>Turn on reference codes (T1.2, C3) in Show to make the pages easier to discuss in a meeting.</li>
+<li>In the print dialog, turn off headers and footers for a cleaner PDF.</li>
+<li><b>← Back to diagram</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
+};
+function openHelp(which){
+  const cur = which || (!$('#present').hidden ? 'present' : mode);
+  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'view' ? 'View (reading a bowtie)' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
+  $('#helpClose').onclick = closeModal;
+}
 
 /* ============================== actions ============================== */
 function select(id, focusLabel){
@@ -3522,6 +3595,7 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveJSON(); return; }
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+  if (e.key === '?') { openHelp(); return; }
   if (!$('#present').hidden) { if (e.key === 'Escape') closePresentation(); return; }
   if (e.key === '\\') { togglePanel(); return; }
   if (mode === 'view') { if (e.key === 'Escape') select(null); else if (e.key === 'f' || e.key === 'F') fit(); return; }
@@ -3604,6 +3678,7 @@ $('#bPng').onclick = exportPNG;
 D = loadInitial();
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $('#bPanel').onclick = () => togglePanel();
+$('#bHelp').onclick = () => openHelp();
 document.body.classList.toggle('view-mode', mode === 'view');
 document.body.classList.toggle('table-mode', mode === 'table');
 initTable();
