@@ -2644,6 +2644,8 @@ function ownersSection(){
 }
 function renderPanel(){
   const p = $('#panel');
+  // a different box was selected: start its details at the top instead of where the last one was scrolled
+  if (renderPanel.lastSel !== sel) { renderPanel.lastSel = sel; requestAnimationFrame(() => { p.scrollTop = 0; }); }
   if (mode === 'view') { viewPanel(); return; }
   const f = findNode(sel);
   if (!f) { sel = null; p.innerHTML = diagramPanel(); filterLib(); return; }
