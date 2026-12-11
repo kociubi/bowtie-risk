@@ -131,7 +131,6 @@ code.code{font-size:11px;margin-left:auto}
 #present[hidden]{display:none}
 .ptools{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line);font-size:13px}
 .pscroll{overflow:auto;padding:24px 0}
-.ppage.first{page:cover}.ppage:not(.first){width:8.5in;min-height:11in;page:detail}
 .ppage{width:11in;min-height:8.5in;box-sizing:border-box;margin:0 auto 24px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:.45in .5in;font-size:11pt}
 .pbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:14px;font-size:13pt}
 .pbar span{font-size:10pt;color:var(--muted)}
@@ -149,9 +148,8 @@ code.code{font-size:11px;margin-left:auto}
 .preg th{text-align:left;border-bottom:1.5px solid var(--ink);padding:4px 5px}
 .preg td{border-bottom:1px solid var(--line);padding:4px 5px;vertical-align:top}
 .preg tr{break-inside:avoid}
-@page{size:letter portrait;margin:0}
-@page cover{size:letter landscape;margin:0}
-@page detail{size:letter portrait;margin:0}
+/* Every page is US Letter landscape. Mixed orientation (named pages) is not honored by every browser and print dialog. */
+@page{size:letter landscape;margin:0}
 @media print{
   body{display:block;height:auto;overflow:visible;background:#fff}
   body.presenting>*:not(#present){display:none!important}
@@ -3223,7 +3221,7 @@ function buildPresentation(){
   const focusHT = new Set(['hazard', 'top']);
   const o1 = buildSVG({ui:false, codes, focus:focusHT});
   pages.push(`<section class="ppage"><div class="pbar"><b>Hazard & top event</b><span>${esc(D.title)}</span></div>
-    ${svgCrop(o1, o1.geom.center, '4.2in')}<div class="pcards">${cardHTML(D.hazard, 'hazard', codes)}${cardHTML(D.topEvent, 'top', codes)}</div></section>`);
+    ${svgCrop(o1, o1.geom.center, '3.6in')}<div class="pcards">${cardHTML(D.hazard, 'hazard', codes)}${cardHTML(D.topEvent, 'top', codes)}</div></section>`);
   const section = (r, kind, side, label) => {
     const ids = new Set([r.id]);
     const cards = [cardHTML(r, kind, codes, side)];
@@ -3232,7 +3230,7 @@ function buildPresentation(){
     const o = buildSVG({ui:false, codes, focus:ids});
     const g = o.geom.rows[r.id];
     return `<section class="ppage"><div class="pbar"><b><code>${codes[r.id]}</code> ${label}: ${esc(r.label)}</b><span>${esc(D.title)}</span></div>
-      ${svgCrop(o, g, '4.4in')}<div class="pcards">${cards.join('')}</div></section>`;
+      ${svgCrop(o, g, '3.8in')}<div class="pcards">${cards.join('')}</div></section>`;
   };
   D.threats.forEach(t => pages.push(section(t, 'threat', 'L', 'Threat')));
   D.consequences.forEach(c => pages.push(section(c, 'cons', 'R', 'Consequence')));
@@ -3261,22 +3259,25 @@ function openPresentation(){
 }
 // Split pages whose description cards would run past one sheet into "continued" pages, so the PDF has no overflow pages.
 function paginatePresentation(el){
-  // The cover is US Letter landscape, detail pages portrait. Pages have that min-height on screen, so taller content means overflow.
-  const fits = pg => pg.scrollHeight <= (pg.classList.contains('first') ? 8.5 : 11) * 96;
+  // Every page is US Letter landscape. Pages have that min-height on screen, so taller content means overflow.
+  const fits = pg => pg.scrollHeight <= 8.5 * 96;
   let guard = 0;
   for (let pg = el.querySelector('.ppage'); pg && guard < 500; pg = pg.nextElementSibling, guard++) {
     const cards = pg.querySelector('.pcards');
-    if (!cards || fits(pg) || cards.children.length < 2) continue;
+    // A page with a diagram can hand all of its cards on; a page of cards keeps at least one.
+    const keep = pg.querySelector(':scope > svg') ? 0 : 1;
+    if (!cards || fits(pg) || cards.children.length <= keep) continue;
     const next = document.createElement('section');
     next.className = 'ppage cont';
     const bar = pg.querySelector('.pbar');
-    next.innerHTML = (bar ? bar.outerHTML.replace(/<\/b>/, ' <span class="cont-tag">(continued)</span></b>') : '') + '<div class="pcards"></div>';
+    next.innerHTML = (bar ? (bar.querySelector('.cont-tag') ? bar.outerHTML : bar.outerHTML.replace(/<\/b>/, ' <span class="cont-tag">(continued)</span></b>')) : '') + '<div class="pcards"></div>';
     const dest = next.querySelector('.pcards');
     pg.after(next);
-    while (!fits(pg) && cards.children.length > 1) dest.prepend(cards.lastElementChild);
+    while (!fits(pg) && cards.children.length > keep) dest.prepend(cards.lastElementChild);
+    if (!cards.children.length) cards.remove();
   }
   const n = el.querySelectorAll('.ppage').length;
-  const lbl = el.querySelector('.ptools span'); if (lbl) lbl.textContent = n + ' pages · US Letter (cover landscape, detail pages portrait)';
+  const lbl = el.querySelector('.ptools span'); if (lbl) lbl.textContent = n + ' pages · US Letter landscape';
 }
 function closePresentation(){
   $('#present').hidden = true; $('#present').innerHTML = ''; document.body.classList.remove('presenting');
@@ -3488,7 +3489,7 @@ const HELP = {
 <li>Press <kbd>Enter</kbd> to finish editing a name; <kbd>Tab</kbd> moves to the next cell.</li></ul>`},
   present:{title:'Present mode', body:`
 <h4>Presentation pages</h4>
-<ul><li>The first page is a landscape overview of the full diagram. The following portrait pages cover the hazard and top event, each threat and consequence with a zoomed view and its barrier details, and a barrier register.</li>
+<ul><li>The first page is a landscape overview of the full diagram. The following pages, also landscape, cover the hazard and top event, each threat and consequence with a zoomed view and its barrier details, and a barrier register.</li>
 <li>Click <b>Save as PDF…</b> and choose <b>Save as PDF</b> as the printer. Pages are US Letter.</li>
 <li>Long sections continue on extra pages automatically.</li></ul>
 <h4>Tips</h4>
