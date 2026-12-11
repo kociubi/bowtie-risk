@@ -160,7 +160,7 @@ code.code{font-size:11px;margin-left:auto}
 .addapp{margin:8px 0 4px}.addapp summary{cursor:pointer;color:var(--accent);font-size:13px}
 .addapp .row{display:flex;gap:8px;align-items:flex-end}.addapp .row>div{flex:1}.addapp input[type=color]{width:42px;height:32px;padding:2px}
 .myapps{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}.myapp{display:flex;align-items:center;gap:8px;font-size:13px}
-.myapp span:nth-child(2){flex:1}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
+.myapp span:nth-child(2){flex:1}.myapp span.x{width:18px;text-align:center;color:var(--line)}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
 .ownerren{flex:1;padding:4px 8px;font-size:13px}.myapp span.cnt{flex:0 0 auto;color:var(--muted);font-size:12px}.addowner{display:flex;gap:8px;margin-top:6px}.addowner>div:first-child{flex:1}
 .filters{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 12px;background:var(--soft)}
 .filters summary{cursor:pointer;font-weight:600;font-size:13px}.filters #fltQ{width:100%;margin:8px 0 2px;box-sizing:border-box}
@@ -2216,6 +2216,18 @@ function ownerField(it){
     `<details class="addapp"><summary>+ New owner</summary><div class="row"><div><input id="ownerNew" maxlength="80" placeholder="e.g. Substation engineering"></div>
      <div style="flex:0 0 auto"><button data-act="add-owner">Add${it ? ' & assign' : ''}</button></div></div></details>`;
 }
+function appsSection(){
+  const used = {}; const add = it => (it.apps || []).forEach(a => used[a] = (used[a] || 0) + 1);
+  add(D.hazard); add(D.topEvent);
+  for (const r of [...D.threats, ...D.consequences]) { add(r); for (const b of r.barriers) { add(b); for (const e of b.escalations) { add(e); e.barriers.forEach(add); } } }
+  const row = a => `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><span class="cnt" title="Boxes tagged in this diagram">${used[a.id] ? used[a.id] + '×' : ''}</span>` +
+    (a.dom === 'custom' ? `<button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button>` : `<span class="x" title="Built-in">·</span>`) + `</div>`;
+  const grp = (dom, title) => { const l = APPS.filter(a => a.dom === dom); return l.length ? `<div class="appgrp">${title}</div><div class="myapps">${l.map(row).join('')}</div>` : ''; };
+  const body = `<div class="hint">Tag boxes with these in the box editor. Counts show how many boxes in this diagram use each one.</div>` +
+    grp('util', 'Utility / AMI') + grp('it', 'Enterprise IT & security') +
+    (customApps().length ? grp('custom', 'Your applications') : `<div class="appgrp">Your applications</div><div class="hint">None yet. Add one below or from any box's editor.</div>`) + addAppForm();
+  return sec('myapps', 'Applications', body, `<span class="cnt">${APPS.length}</span>`);
+}
 function ownersSection(){
   const used = {}; eachBarrier(D, b => { if (b.owner) used[b.owner] = (used[b.owner] || 0) + 1; });
   return sec('owners', 'Owners', `<div class="hint">Pick owners from this list in the barrier editor. Renaming here updates every barrier in this diagram.</div><div class="myapps">` +
@@ -2302,9 +2314,7 @@ function diagramPanel(){
   sh += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
   sh += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
   h += sec('show', 'Show', sh);
-  h += sec('myapps', 'Your applications', (customApps().length ? `<div class="myapps">` + customApps().map(a =>
-      `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button></div>`).join('') + `</div>`
-      : `<div class="hint">Add applications beyond the built-in list here, or from any box's editor.</div>`) + addAppForm(), customApps().length ? `<span class="cnt">${customApps().length}</span>` : '');
+  h += appsSection();
   h += ownersSection();
   h += libSection(null);
   h += `<h3>Summary</h3><div class="stats">
