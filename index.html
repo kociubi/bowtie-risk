@@ -168,6 +168,18 @@ code.code{font-size:11px;margin-left:auto}
 .fltsum{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fltsum.warn{color:#b45309}
 .fltsum button{font-size:12px;padding:2px 8px}
 .chip.cat{display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}.chip.cat svg{flex:0 0 auto}.badge.cat{display:inline-flex;align-items:center;gap:4px}
+details.sec{border-top:1px solid var(--line);margin-top:10px}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0 4px;user-select:none}
+details.sec>summary::-webkit-details-marker,details.subsec>summary::-webkit-details-marker{display:none}
+details.sec>summary h3{margin:0!important;flex:1}
+details.sec>summary::after{content:'';width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+details.sec[open]>summary::after{transform:rotate(45deg)}
+details.sec>summary .cnt,details.subsec>summary .cnt{font-size:11px;color:var(--muted);background:var(--soft);border-radius:9px;padding:1px 7px}
+details.sec .secbody{padding-bottom:4px}
+details.subsec{margin:2px 0}
+details.subsec>summary{list-style:none;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0;display:flex;align-items:center;gap:6px}
+details.subsec>summary::before{content:'';width:5px;height:5px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.subsec[open]>summary::before{transform:rotate(45deg)}
 #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
 #toast.show{opacity:1;transform:translateX(-50%)}
 .crumbs{font-size:12px;color:var(--muted);margin:-4px 0 10px}
@@ -2206,9 +2218,9 @@ function ownerField(it){
 }
 function ownersSection(){
   const used = {}; eachBarrier(D, b => { if (b.owner) used[b.owner] = (used[b.owner] || 0) + 1; });
-  return `<h3>Owners</h3><div class="hint">Pick owners from this list in the barrier editor. Renaming here updates every barrier in this diagram.</div><div class="myapps">` +
+  return sec('owners', 'Owners', `<div class="hint">Pick owners from this list in the barrier editor. Renaming here updates every barrier in this diagram.</div><div class="myapps">` +
     ownersList().map(o => `<div class="myapp"><input class="ownerren" data-owner="${esc(o)}" value="${esc(o)}" maxlength="80"><span class="cnt">${used[o] ? used[o] + '×' : ''}</span><button class="x" data-delowner="${esc(o)}" title="Remove from the list and clear it from barriers in this diagram">×</button></div>`).join('') +
-    `</div><div class="row addowner"><div><input id="ownerNew" maxlength="80" placeholder="New owner"></div><div style="flex:0 0 auto"><button data-act="add-owner">Add</button></div></div>`;
+    `</div><div class="row addowner"><div><input id="ownerNew" maxlength="80" placeholder="New owner"></div><div style="flex:0 0 auto"><button data-act="add-owner">Add</button></div></div>`, `<span class="cnt">${ownersList().length}</span>`);
 }
 function renderPanel(){
   const p = $('#panel');
@@ -2257,6 +2269,17 @@ function renderPanel(){
   filterLib();
 }
 
+/* ---------- collapsible panel sections (open/closed state remembered in this browser) ---------- */
+const SECS_KEY = 'bowtie-studio.sections';
+const SEC_DEFAULTS = {show:true, myapps:false, owners:false, lib:true, libthreats:true, libcons:true};
+let SECS = (() => { try { const o = JSON.parse(localStorage.getItem(SECS_KEY)); return o && typeof o === 'object' ? o : {}; } catch(e) { return {}; } })();
+const secOpen = id => (id in SECS ? !!SECS[id] : SEC_DEFAULTS[id] !== false);
+function sec(id, title, body, extra = ''){
+  return `<details class="sec" data-sec="${id}"${secOpen(id) ? ' open' : ''}><summary><h3>${title}</h3>${extra}</summary><div class="secbody">${body}</div></details>`;
+}
+function subsec(id, title, count, body){
+  return `<details class="subsec" data-sec="${id}"${secOpen(id) ? ' open' : ''}><summary>${title} <span class="cnt">${count}</span></summary>${body}</details>`;
+}
 function diagramPanel(){
   const S = D.settings;
   const count = (fn) => { let n = 0; for (const r of [...D.threats, ...D.consequences]) n += fn(r); return n; };
@@ -2266,21 +2289,22 @@ function diagramPanel(){
   let h = `<h2>Diagram</h2>`;
   h += fText('Title', 'diagram', 'title', D.title);
   h += fSelect('Theme', 'settings', 'theme', S.theme, Object.entries(THEMES).map(([k, t]) => [k, t.name]));
-  h += `<h3>Show</h3>`;
-  h += fCheck('Barrier type', 'settings', 'showType', S.showType !== false);
-  h += fCheck('Barrier owner', 'settings', 'showOwner', S.showOwner !== false);
-  h += fCheck('Implementation status badges', 'settings', 'showStatus', S.showStatus);
-  if (D.hosting) h += fCheck('Systems & hosting strip', 'settings', 'showHosting', S.showHosting !== false);
-  h += fCheck('Framework references (CIS / NIST / NERC)', 'settings', 'showRef', S.showRef);
-  h += fCheck('Description summaries on boxes', 'settings', 'showDesc', S.showDesc);
-  h += fCheck('Reference codes (T1.2, C3…)', 'settings', 'showCodes', S.showCodes);
-  h += fCheck('Application tags & key', 'settings', 'showApps', S.showApps !== false);
-  h += fCheck('Threat & consequence type icons', 'settings', 'showCats', S.showCats !== false);
-  h += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
-  h += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
-  h += `<h3>Your applications</h3>` + (customApps().length ? `<div class="myapps">` + customApps().map(a =>
+  let sh = '';
+  sh += fCheck('Barrier type', 'settings', 'showType', S.showType !== false);
+  sh += fCheck('Barrier owner', 'settings', 'showOwner', S.showOwner !== false);
+  sh += fCheck('Implementation status badges', 'settings', 'showStatus', S.showStatus);
+  if (D.hosting) sh += fCheck('Systems & hosting strip', 'settings', 'showHosting', S.showHosting !== false);
+  sh += fCheck('Framework references (CIS / NIST / NERC)', 'settings', 'showRef', S.showRef);
+  sh += fCheck('Description summaries on boxes', 'settings', 'showDesc', S.showDesc);
+  sh += fCheck('Reference codes (T1.2, C3…)', 'settings', 'showCodes', S.showCodes);
+  sh += fCheck('Application tags & key', 'settings', 'showApps', S.showApps !== false);
+  sh += fCheck('Threat & consequence type icons', 'settings', 'showCats', S.showCats !== false);
+  sh += fCheck('Effectiveness legend', 'settings', 'legend', S.legend);
+  sh += `<div class="actions"><button data-act="filldesc" title="Write a description for every box that has none">Fill missing descriptions</button></div>`;
+  h += sec('show', 'Show', sh);
+  h += sec('myapps', 'Your applications', (customApps().length ? `<div class="myapps">` + customApps().map(a =>
       `<div class="myapp"><span class="chip app on" style="--c:${a.c}">${esc(a.code)}</span><span>${esc(a.name)}</span><button class="x" data-delapp="${a.id}" title="Remove from the list and from every box in this diagram">×</button></div>`).join('') + `</div>`
-      : `<div class="hint">Add applications beyond the built-in list here, or from any box's editor.</div>`) + addAppForm();
+      : `<div class="hint">Add applications beyond the built-in list here, or from any box's editor.</div>`) + addAppForm(), customApps().length ? `<span class="cnt">${customApps().length}</span>` : '');
   h += ownersSection();
   h += libSection(null);
   h += `<h3>Summary</h3><div class="stats">
@@ -2322,8 +2346,9 @@ function libSection(f){
   if (!kind) {
     title = 'Add threats & consequences';
     toggle = `<label class="check"><input type="checkbox" id="libRec"${libWithRec ? ' checked' : ''}> Include suggested barriers</label>`;
-    items = `<div class="libsub">Threats</div>` + Object.entries(LIB.threats).filter(([k]) => inDomain(k)).map(([k, v]) => libBtn('threats', k, v[0])).join('') +
-      `<div class="libsub">Consequences</div>` + Object.entries(LIB.cons).filter(([k]) => inDomain(k)).map(([k, v]) => libBtn('cons', k, v[0], SEV[v[1]].label)).join('');
+    const th = Object.entries(LIB.threats).filter(([k]) => inDomain(k)), co = Object.entries(LIB.cons).filter(([k]) => inDomain(k));
+    items = subsec('libthreats', 'Threats', th.length, th.map(([k, v]) => libBtn('threats', k, v[0])).join('')) +
+      subsec('libcons', 'Consequences', co.length, co.map(([k, v]) => libBtn('cons', k, v[0], SEV[v[1]].label)).join(''));
   } else if (kind === 'threat') {
     const k = libLabel['threats:' + f.item.label];
     items = barrierList('prev', k ? LIB.threats[k][2] : []);
@@ -2352,11 +2377,12 @@ function libSection(f){
     title = kind === 'hazard' ? 'Common hazards' : 'Common top events';
     items = LIB_PRESETS.filter(p => libDomain === 'all' || p[2] === libDomain).map(p => libBtn('preset', p[kind === 'hazard' ? 0 : 1], p[kind === 'hazard' ? 0 : 1])).join('');
   } else return '';
-  return `<div class="lib"><h3>${title}</h3><select id="libDom" style="margin-bottom:6px">${Object.entries(DOMAINS).map(([k, v]) => `<option value="${k}"${k === libDomain ? ' selected' : ''}>${v}</option>`).join('')}</select><input type="search" id="libq" placeholder="Search library…" value="${esc(libQuery)}">${toggle}<div class="liblist" id="liblist">${items}</div></div>`;
+  return `<div class="lib">` + sec('lib', title, `<select id="libDom" style="margin-bottom:6px">${Object.entries(DOMAINS).map(([k, v]) => `<option value="${k}"${k === libDomain ? ' selected' : ''}>${v}</option>`).join('')}</select><input type="search" id="libq" placeholder="Search library…" value="${esc(libQuery)}">${toggle}<div class="liblist" id="liblist">${items}</div>`) + `</div>`;
 }
 function filterLib(){
   const q = libQuery.trim().toLowerCase();
   document.querySelectorAll('#liblist .libitem').forEach(b => { b.style.display = !q || b.dataset.q.includes(q) ? '' : 'none'; });
+  document.querySelectorAll('#liblist .subsec').forEach(d => { const n = [...d.querySelectorAll('.libitem')].filter(b => b.style.display !== 'none').length; const c = d.querySelector('summary .cnt'); if (c) c.textContent = n; d.open = q ? n > 0 : secOpen(d.dataset.sec); });
   document.querySelectorAll('#liblist .libsub').forEach(h => {
     let n = h.nextElementSibling, any = false;
     while (n && !n.classList.contains('libsub')) { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; }
@@ -2848,6 +2874,7 @@ function onField(e){
   render(); persist();
 }
 panel.addEventListener('input', onField);
+panel.addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.sec || libQuery.trim()) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
 panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ownerNew') { e.preventDefault(); doAct('add-owner'); } if (e.key === 'Enter' && e.target.classList.contains('ownerren')) e.target.blur(); });
 panel.addEventListener('change', e => {
   if (e.target.classList.contains('ownerren')) {
