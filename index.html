@@ -216,7 +216,7 @@ body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.ta
 .btable th.g-barrier{background:#e8f7ef;color:#14683d}.btable th.g-ef{background:#fff6dc;color:#7a5300}.btable th.g-efb{background:#fbf6e6;color:#6b5a1f}
 .btable td.g-threat{background:#f7faff}.btable td.g-cons{background:#fff8f8}.btable td.g-ef{background:#fffbef}
 .btable th.gh{border-bottom:2px solid currentColor}
-.btable td.tsel{box-shadow:inset 0 0 0 2px var(--accent)}
+.btable td.tsel{box-shadow:inset 0 0 0 2px var(--accent)}.btable td[data-row]{cursor:pointer}.btable td[data-row] textarea,.btable td[data-row] input{cursor:text}
 .btable td.tblank{background:#fafbfc}
 .btable textarea,.btable input,.btable select{font:inherit;font-size:12.5px;width:100%;border:1px solid transparent;border-radius:5px;background:transparent;padding:3px 4px;color:var(--ink)}
 .btable textarea{resize:none;overflow:hidden;line-height:1.35;display:block}
@@ -3308,7 +3308,9 @@ function initTable(){
   el.addEventListener('click', e => {
     const s = e.target.closest('[data-tside]'); if (s) { TBL.side = s.dataset.tside; saveTbl(); renderTable(); return; }
     const p = e.target.closest('[data-tpick]'); if (p) { sel = null; tblFocusRow(p.dataset.tpick); togglePanel(false); const a = panel.querySelector('.appchips, [data-sec=apps]'); if (a && a.scrollIntoView) a.scrollIntoView({block:'center'}); return; }
-    const b = e.target.closest('[data-tact]'); if (!b) return;
+    const b = e.target.closest('[data-tact]');
+    if (!b) { const td = e.target.closest('td[data-row]'); if (td) { tblFocusRow(td.dataset.row);
+      if (e.target === td || e.target.classList.contains('tacts')) { const f = td.querySelector('textarea, input, select'); if (f && td.classList.contains('c-label')) f.focus(); } } return; }
     const act = b.dataset.tact;
     if (act === 'add-row') { const k = TBL.side === 'L' ? 'threat' : 'cons'; let n; mutate(() => { n = k === 'threat' ? mkThreat() : mkCons(); (k === 'threat' ? D.threats : D.consequences).push(n); sel = n.id; });
       tblFocusAfter(n.id); return; }
