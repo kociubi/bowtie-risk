@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Bowtie Studio</title>
 <style>
 :root{--bg:#eef0f4;--panel:#ffffff;--ink:#1d2433;--muted:#6b7385;--line:#e3e6ec;--accent:#3b6cf6;--soft:#f5f7fb}
@@ -321,24 +323,38 @@ function exampleDiagram(){
   };
 }
 
+/* Untrusted input (opened files, saved state) is validated here: ids, settings and hosting are whitelisted. */
+const safeId = v => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(v)) ? v : uid();
+function safeSettings(x){
+  const def = defaultSettings(), o = Object.assign({}, def);
+  if (x && typeof x === 'object') for (const k of ['showDesc','showMeta','showRef','showStatus','legend','showHosting','showCodes']) if (k in x) o[k] = !!x[k];
+  if (x && typeof x.theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, x.theme)) o.theme = x.theme;
+  return o;
+}
+function safeMap(m, okKey, okVal){
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return undefined;
+  const o = {}; for (const [k, v] of Object.entries(m)) if (okKey(k) && okVal(v)) o[k] = v;
+  return Object.keys(o).length ? o : undefined;
+}
 function normalize(d){
   if (!d || typeof d !== 'object') throw new Error('Not a bowtie file');
   const str = v => (v == null ? '' : String(v));
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const nb = (b, withEsc) => {
-    const o = {id:b.id||uid(), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
-      eff: EFF[b.eff] ? b.eff : 'unknown', owner:str(b.owner), ref:str(b.ref), status: STATUS[b.status] ? b.status : ''};
-    if (withEsc) o.escalations = (b.escalations||[]).map(e => ({id:e.id||uid(), label:str(e.label), desc:str(e.desc), barriers:(e.barriers||[]).map(x=>nb(x,false))}));
+    const o = {id:safeId(b.id), label:str(b.label), desc:str(b.desc), type:str(b.type).replace('Behavioural','Behavioral').replace('Organisational','Organizational'),
+      eff: own(EFF, b.eff) ? b.eff : 'unknown', owner:str(b.owner), ref:str(b.ref), status: own(STATUS, b.status) ? b.status : ''};
+    if (withEsc) o.escalations = (Array.isArray(b.escalations) ? b.escalations : []).map(e => ({id:safeId(e.id), label:str(e.label), desc:str(e.desc), barriers:(Array.isArray(e.barriers) ? e.barriers : []).map(x=>nb(x,false))}));
     return o;
   };
   return {
     title: str(d.title || 'Untitled bowtie'),
-    settings: Object.assign(defaultSettings(), d.settings||{}),
+    settings: safeSettings(d.settings),
     hazard: {id:'hazard', label:str(d.hazard && d.hazard.label), desc:str(d.hazard && d.hazard.desc)},
     topEvent: {id:'top', label:str(d.topEvent && d.topEvent.label), desc:str(d.topEvent && d.topEvent.desc)},
-    hosting: d.hosting && typeof d.hosting === 'object' ? Object.assign({}, d.hosting) : undefined,
-    scope: d.scope && typeof d.scope === 'object' ? d.scope : undefined,
-    threats: (d.threats||[]).map(t => ({id:t.id||uid(), label:str(t.label), desc:str(t.desc), gen:t.gen||undefined, barriers:(t.barriers||[]).map(b=>nb(b,true))})),
-    consequences: (d.consequences||[]).map(c => ({id:c.id||uid(), label:str(c.label), desc:str(c.desc), severity: SEV[c.severity] ? c.severity : '', gen:c.gen||undefined, barriers:(c.barriers||[]).map(b=>nb(b,true))}))
+    hosting: safeMap(d.hosting, k => own(SYS, k), v => own(HOSTING_OPTS, v)),
+    scope: safeMap(d.scope, k => own(SYS, k), v => typeof v === 'string' && /^[ACI]{0,3}$/.test(v)),
+    threats: (Array.isArray(d.threats) ? d.threats : []).map(t => ({id:safeId(t.id), label:str(t.label), desc:str(t.desc), gen:t.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(t.barriers) ? t.barriers : []).map(b=>nb(b,true))})),
+    consequences: (Array.isArray(d.consequences) ? d.consequences : []).map(c => ({id:safeId(c.id), label:str(c.label), desc:str(c.desc), severity: own(SEV, c.severity) ? c.severity : '', gen:c.gen === 'hosting' ? 'hosting' : undefined, barriers:(Array.isArray(c.barriers) ? c.barriers : []).map(b=>nb(b,true))}))
   };
 }
 
@@ -915,7 +931,7 @@ const INTERFACES = [['apps','hes'],['nan','hes'],['backhaul','hes'],['hes','mdms
 const DATA_SYSTEMS = ['mdms','cis','edp','partner','apps'];
 
 function savedHosting(){
-  try { const s = JSON.parse(localStorage.getItem('bowtie-studio.hosting')); if (s) return Object.assign({}, DEFAULT_HOSTING, s); } catch(e) {}
+  try { const s = JSON.parse(localStorage.getItem('bowtie-studio.hosting')); const m = s && safeMap(s, k => Object.prototype.hasOwnProperty.call(SYS, k), v => Object.prototype.hasOwnProperty.call(HOSTING_OPTS, v)); if (m) return Object.assign({}, DEFAULT_HOSTING, m); } catch(e) {}
   return Object.assign({}, DEFAULT_HOSTING);
 }
 function currentHosting(){ return savedHosting(); }
