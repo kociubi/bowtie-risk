@@ -163,7 +163,7 @@ code.code{font-size:11px;margin-left:auto}
 .myapp span:nth-child(2){flex:1}.myapp span.x{width:18px;text-align:center;color:var(--line)}.myapp .x{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
 .ownerren{flex:1;padding:4px 8px;font-size:13px}.myapp span.cnt{flex:0 0 auto;color:var(--muted);font-size:12px}.addowner{display:flex;gap:8px;margin-top:6px}.addowner>div:first-child{flex:1}
 .filters{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 12px;background:var(--soft)}
-.filters summary{cursor:pointer;font-weight:600;font-size:13px}.filters #fltQ{width:100%;margin:8px 0 2px;box-sizing:border-box}
+.filters summary{cursor:pointer;font-weight:600;font-size:13px}.filters .fltrow{display:flex;gap:6px;align-items:center;margin:8px 0 2px}.filters #fltQ{flex:1;min-width:0;box-sizing:border-box;padding:6px 9px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13px;background:#fff}.fltclear{white-space:nowrap;font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer;color:var(--ink)}.fltclear:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.fltclear:disabled{opacity:.45;cursor:default}
 .filters .chips{gap:4px}.filters .chip{font-size:12px;padding:3px 8px}
 .fltsum{font-size:12.5px;color:var(--muted);margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fltsum.warn{color:#b45309}
 .fltsum button{font-size:12px;padding:2px 8px}
@@ -2676,7 +2676,7 @@ function filterHTML(){
   }
   const n = FLT.tcat.size + FLT.ccat.size + FLT.like.size + FLT.sev.size + FLT.apps.size + FLT.owners.size + FLT.status.size + FLT.eff.size + (FLT.q ? 1 : 0);
   return `<details class="filters"${fltActive() || render.fltOpen ? ' open' : ''}><summary>Filter${n ? ` <b>(${n})</b>` : ''}</summary>
-    <input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}">${h}</details>${summary}`;
+    <div class="fltrow"><input id="fltQ" placeholder="Search text, owner or reference…" value="${esc(FLT.q)}"><button class="fltclear" data-fltclear="1"${n ? '' : ' disabled'} title="Remove all filters">Clear filters</button></div>${h}</details>${summary}`;
 }
 function viewPanel(){ viewPanelBody(); $('#panel').insertAdjacentHTML('afterbegin', filterHTML()); }
 function viewPanelBody(){
