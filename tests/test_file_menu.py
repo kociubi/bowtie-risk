@@ -9,8 +9,8 @@ async def main():
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1280, 'height':900}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        for url, items in [(APP_URL, ['New blank diagram', 'New from template…', 'Guided builder…', 'Open…', 'SaveCtrl+S', 'Save As…Ctrl+Shift+S']),
-                           (DTREE_URL, ['New blank file', 'Add a starter tree…', 'Open…', 'SaveCtrl+S', 'Save As…Ctrl+Shift+S'])]:
+        for url, items in [(APP_URL, ['New blank diagram', 'New from template…', 'Guided builder…', 'Open…', 'Save As…Ctrl+Shift+S']),
+                           (DTREE_URL, ['New blank file', 'Add a starter tree…', 'Open…', 'Save As…Ctrl+Shift+S'])]:
             await pg.goto(url); await pg.wait_for_timeout(300)
             await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
             shown = lambda: pg.evaluate("!document.querySelector('#fileMenu .fpop').hidden")
@@ -24,11 +24,10 @@ async def main():
             await pg.click('#bFile'); await pg.mouse.click(700, 600); assert not await shown()
             await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.wait_for_timeout(200)
             assert not await shown() and await pg.evaluate("!document.getElementById('modal').hidden"); await pg.keyboard.press('Escape')
-            await pg.click('#bFile')
-            async with pg.expect_download() as d: await pg.click('#bSave')
+            async with pg.expect_download() as d: await pg.click('#bFileName')
             print('saved', (await d.value).suggested_filename)
             await pg.click('#editSeg [data-edit="0"]'); await pg.wait_for_timeout(200)
-            await pg.click('#bFile'); v = await visible(); print('view items', v); assert v == ['Open…', 'SaveCtrl+S', 'Save As…Ctrl+Shift+S']
+            await pg.click('#bFile'); v = await visible(); print('view items', v); assert v == ['Open…', 'Save As…Ctrl+Shift+S']
             await pg.keyboard.press('Escape')
             await pg.click('#editSeg [data-edit="1"]'); await pg.wait_for_timeout(200)
             over = await pg.evaluate("document.querySelector('header').scrollWidth - document.querySelector('header').clientWidth")

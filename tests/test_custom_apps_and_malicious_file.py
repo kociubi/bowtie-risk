@@ -16,7 +16,7 @@ async def main():
         await pg.screenshot(path=out('c1.png'))
         await pg.reload(); await pg.wait_for_timeout(300)
         print('after reload', await pg.evaluate("() => [D.threats[0].apps, D.customApps, APP.x_geo && APP.x_geo.name]"))
-        async with pg.expect_download() as d: await pg.click('#bFile'); await pg.click('#bSave')
+        async with pg.expect_download() as d: await pg.click('#bFileName')
         path = await (await d.value).path(); saved = json.load(open(path)); print('saved customApps', saved.get('customApps'))
         # fresh context opens saved file
         ctx2 = await b.new_context(); pg2 = await ctx2.new_page(); pg2.on('pageerror', lambda e: errs.append(str(e)))

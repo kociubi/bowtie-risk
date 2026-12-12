@@ -74,7 +74,7 @@ async def main():
         await pg.screenshot(path=out('dtree_walk.png'))
         await pg.keyboard.press('Escape')
         # save, then open the saved file again
-        async with pg.expect_download() as d: await pg.click('#bFile'); await pg.click('#bSave')
+        async with pg.expect_download() as d: await pg.click('#bFileName')
         dl = await d.value; path = await dl.path(); saved = json.load(open(path))
         print('save', dl.suggested_filename, saved['format'], len(saved['trees']))
         await pg.evaluate("() => document.querySelector('#bNew').click()"); await pg.wait_for_timeout(100)

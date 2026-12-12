@@ -114,7 +114,7 @@ body.view-mode .edit-only{display:none}
 .fpop button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;white-space:nowrap}
 .fpop button:hover,.fpop button:focus-visible{background:var(--soft)}
 .fcheck{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:13px;cursor:pointer;white-space:nowrap}.fcheck:has(input:disabled){opacity:.55;cursor:default}
-.fname{position:relative;padding:5px 6px;color:#b4bac6;border-color:transparent;background:transparent;line-height:0}.fname.linked{color:var(--ink)}
+.fname{position:relative;padding:5px 7px;color:var(--ink);line-height:0}.fname:not(.linked) svg{opacity:.55}
 .fname.dirty::after{content:'';position:absolute;top:2px;right:1px;width:7px;height:7px;border-radius:50%;background:#d97706;box-shadow:0 0 0 1.5px #fff}
 .fpop .fsep{height:1px;background:var(--line);margin:4px 2px}.fpop .fkey{font-size:11px;color:var(--muted)}
 #bFile[aria-expanded=true]{background:var(--soft)}
@@ -305,12 +305,11 @@ a.btn{text-decoration:none}
       <button id="bBuilder" class="edit-only" role="menuitem" title="Build a bowtie by picking a scenario, its systems and hosting">Guided builder…</button>
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .json bowtie file">Open…</button>
-      <button id="bSave" role="menuitem" title="Save to the current file, or choose one">Save<span class="fkey">Ctrl+S</span></button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
-  <button id="bFileName" class="fname" title="Not saved to a file yet"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 2.5h8.5l2.5 2.5v8.5h-11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 2.5v3.5h5v-3.5M4.8 13.5v-4h6.4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+  <button id="bFileName" class="fname" title="Save (Ctrl+S)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 2.5h8.5l2.5 2.5v8.5h-11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 2.5v3.5h5v-3.5M4.8 13.5v-4h6.4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
   <div class="sep edit-only"></div>
   <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶<span class="w-md"> Undo</span></button>
   <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷<span class="w-md"> Redo</span></button>
@@ -2805,7 +2804,7 @@ function diagramPanel(){
     Select a threat or consequence and press <kbd>Tab</kbd> to add a barrier; select a barrier and press <kbd>Tab</kbd> to add an escalation factor.<br>
     <kbd>Enter</kbd> edit · <kbd>Del</kbd> delete · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>F</kbd> fit<br>
     Scroll to zoom, drag the background to pan.<br><br>
-    Your work is autosaved in this browser. Use <b>File ▸ Save</b> to keep a .json file you can reopen or share.</div>`;
+    Your work is autosaved in this browser. Use the disk button next to <b>File</b> to keep a .json file you can reopen or share.</div>`;
   return h;
 }
 
@@ -3912,7 +3911,7 @@ const HELP = {
 <li><kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit to screen · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use <b>File ▸ Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, Save writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk icon next to File to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead.</li>
+<ul><li>Your work saves automatically in this browser. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead.</li>
 <li>The <b>Show</b> section controls what appears on the boxes (and which columns appear in Table mode).</li>
 <li>Set where each application is hosted with its dropdown under <b>Applications</b> (shown when no box is selected). Options include the utility data center, the on-premise OT network, corporate or vendor cloud on Azure, AWS or Google Cloud, and SaaS. Vendor-operated apps get a dashed tag, cloud-hosted apps a cloud mark.</li>
 <li>On narrower screens the toolbar shortens its labels; hover a button for its full name.</li>
@@ -4246,7 +4245,6 @@ $('#bNew').onclick = () => { mutate(() => { D = blankDiagram(); sel = null; }); 
 $('#bTemplates').onclick = openTemplates;
 $('#bBuilder').onclick = openBuilder;
 $('#bOpen').onclick = () => FILELINK.open();
-$('#bSave').onclick = () => FILELINK.save();
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
 $('#bAddThreat').onclick = () => addRow('threat');
@@ -4291,8 +4289,8 @@ function makeFileLink(c){
     if (b) {
       b.classList.toggle('linked', !!name); b.classList.toggle('dirty', !!name && dirty);
       b.title = name ? `${name}\n${saved ? (handle ? 'Saved ' : 'Downloaded ') + time(saved) : 'Opened'}${dirty ? ' · unsaved changes' : ''}` +
-        (handle ? (auto ? '\nAuto-save on: every 5 minutes' : '\nAuto-save off') : can() ? '' : '\nThis browser downloads a copy on Save') + '\nClick to save'
-        : 'Not saved to a file yet (your work is kept in this browser). Click to save.';
+        (handle ? (auto ? '\nAuto-save on: every 5 minutes' : '\nAuto-save off') : can() ? '' : '\nThis browser downloads a copy on Save') + '\nClick or press Ctrl+S to save'
+        : 'Save (Ctrl+S)\nNot saved to a file yet; your work is kept in this browser.';
       b.setAttribute('aria-label', name ? 'File: ' + name + (dirty ? ' (unsaved changes)' : '') : 'Not saved to a file yet');
     }
     const cb = document.getElementById('fAuto');

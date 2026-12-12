@@ -7,8 +7,7 @@ async def main():
         ctx = await b.new_context(accept_downloads=True); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page()
         msgs=[]; pg.on('console', lambda m: msgs.append(m.text)); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL)
-        for bid in ['#bPng','#bSvg','#bSave']:
-            if bid == '#bSave': await pg.click('#bFile')
+        for bid in ['#bPng','#bSvg','#bFileName']:
             async with pg.expect_download() as d: await pg.click(bid)
             dl = await d.value; print(bid, dl.suggested_filename)
         # open a file with __proto__ and bad theme

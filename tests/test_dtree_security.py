@@ -72,8 +72,7 @@ async def main():
         f2 = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False); f2.write('{nope'); f2.close()
         await pg.set_input_files('#file', f2.name); await pg.wait_for_timeout(200)
         print('bad json', await pg.evaluate("() => document.querySelector('#toast').textContent.startsWith('Could not open')"))
-        for bid in ['#bPng', '#bSvg', '#bSave']:
-            if bid == '#bSave': await pg.click('#bFile')
+        for bid in ['#bPng', '#bSvg', '#bFileName']:
             async with pg.expect_download() as d: await pg.click(bid)
             print(bid, (await d.value).suggested_filename)
         print('csp', await pg.evaluate("() => document.querySelector('meta[http-equiv=Content-Security-Policy]').content.includes(\"connect-src 'none'\")"))

@@ -25,9 +25,9 @@ async def main():
             page = url.rsplit('/', 1)[-1]
             st = lambda: pg.evaluate("FILELINK.state")
             icon = lambda: pg.evaluate("({cls: document.getElementById('bFileName').className, title: document.getElementById('bFileName').title})")
-            i0 = await icon(); assert 'linked' not in i0['cls'] and 'Not saved' in i0['title']
+            i0 = await icon(); assert 'linked' not in i0['cls'] and 'Not saved' in i0['title'] and 'Ctrl+S' in i0['title']
             # Save with no file: asks where, then writes
-            await pg.click('#bFile'); await pg.click('#bSave'); await pg.wait_for_timeout(200)
+            await pg.click('#bFileName'); await pg.wait_for_timeout(200)
             s = await st(); picks = await pg.evaluate("window.__picks"); name = s['name']
             print(page, 'first save', s, picks)
             assert s['linked'] and not s['dirty'] and name.endswith(ext) and picks == [['save', name]]
@@ -69,7 +69,8 @@ async def main():
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.click('#bFile')
         assert await pg.evaluate("document.getElementById('fAuto').disabled")
-        async with pg.expect_download() as d: await pg.click('#bSave')
+        await pg.keyboard.press('Escape')
+        async with pg.expect_download() as d: await pg.click('#bFileName')
         print('fallback download', (await d.value).suggested_filename, await pg.evaluate("FILELINK.state"))
         await ctx.close(); await b.close()
 asyncio.run(main())
