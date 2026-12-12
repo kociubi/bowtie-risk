@@ -276,6 +276,12 @@ a.btn{text-decoration:none}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
 .seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
+/* where you are: indigo for Diagram / Table / Present; View is teal, Edit is amber */
+#modeSeg button.on{background:#4f46e5;color:#fff;border-color:#4f46e5;font-weight:600}
+#modeSeg button:not(.on):hover{background:#eef0ff}
+#editSeg button.on[data-edit="0"]{background:#0d9488;color:#fff;border-color:#0d9488;font-weight:600}
+#editSeg button.on[data-edit="1"]{background:#d97706;color:#fff;border-color:#d97706;font-weight:600}
+#editSeg button[data-edit="0"]:not(.on):hover{background:#e6f6f4}#editSeg button[data-edit="1"]:not(.on):hover{background:#fdf2e3}
 </style>
 </head>
 <body>
