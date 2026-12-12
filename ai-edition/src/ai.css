@@ -1,0 +1,15 @@
+/* AI edition: Ask Claude button and dialog */
+#bAsk[hidden],#aiStop[hidden]{display:none}
+#bAsk{display:inline-flex;align-items:center;gap:5px;border-color:#d97757;color:#b3532f;font-weight:600}
+#bAsk svg{flex:none}
+body.dark #bAsk,html[data-theme=dark] #bAsk{color:#f0a081}
+.ai-form label.ai-l{display:block;font-weight:600;margin:10px 0 4px}
+.ai-form textarea{width:100%;min-height:120px;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line,#ccd);border-radius:8px;resize:vertical;background:var(--panel,#fff);color:var(--ink,#123)}
+.ai-modes{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}
+.ai-modes label{display:flex;gap:6px;align-items:center;font-size:14px}
+.ai-ex{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.ai-ex button{font-size:12px;padding:3px 8px;border-radius:999px}
+.ai-status{margin-top:10px;font-size:13px;color:var(--muted,#667)}
+.ai-status.err{color:#c4262e}
+.ai-out{margin-top:8px;max-height:160px;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;background:var(--soft,#f5f7fb);border:1px solid var(--line,#e3e6ec);border-radius:6px;padding:6px 8px}
+.ai-note{font-size:12px;color:var(--muted,#667);margin-top:8px}

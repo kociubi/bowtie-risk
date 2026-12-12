@@ -41,6 +41,10 @@ Open `index.html` in Chrome, Edge or Firefox. Use the **Bowtie / Decision trees*
 
 `examples/` has sample screenshots and a sample presentation PDF.
 
+## AI edition (Claude app)
+
+[`ai-edition/`](ai-edition/README.md) builds a version of both pages that runs as a Claude artifact, where **Ask Claude** builds or changes a bowtie or decision tree from a description. It adds to the pages above at build time; they stay offline and unchanged.
+
 ## License
 MIT. See [LICENSE](LICENSE).
 
