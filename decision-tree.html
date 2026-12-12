@@ -350,6 +350,14 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 @keyframes gsflashtd{0%,40%{background:#fde68a}100%{background:transparent}}
 #gsBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:#1e1b4b;color:#fff;border-radius:999px;padding:5px 6px 5px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 #gsBar[hidden]{display:none}#gsBar button{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff;color:#1e1b4b;border:0;cursor:pointer}
+.aidraft textarea{width:100%;box-sizing:border-box;font:13px/1.4 inherit;resize:vertical}
+.aidraft #aiPrompt{font:12px/1.4 ui-monospace,Consolas,monospace;background:#f7f8fb}
+.aistep{border:1px solid #e3e6ee;border-radius:10px;padding:10px 12px;margin:10px 0}
+.aih{font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.aih span{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#4f46e5;color:#fff;font-size:12px;align-items:center;justify-content:center}
+.aiopts{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0;font-size:13px;align-items:center}.aiopts label{display:flex;gap:6px;align-items:center}
+.airow{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.aierr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fdecec;color:#9b1c1c;font-size:13px}
 </style>
 </head>
 <body>
@@ -374,6 +382,8 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
       <button id="bOpen" role="menuitem" title="Open a .json decision tree file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
       <button id="bSaveTpl" class="edit-only" role="menuitem" title="Save the tree shown as a reusable starter tree">Save tree as template…</button>
+      <div class="fsep edit-only"></div>
+      <button id="bAI" class="edit-only" role="menuitem" title="Write a prompt for Copilot, ChatGPT, Gemini or Claude, then paste its answer back">Draft a tree with AI…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
@@ -1789,12 +1799,13 @@ const HELP = {
 <li>The decision log on the right records each step with the time. <b>Export log</b> saves it as a Markdown file for the after-action review.</li>
 <li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
 };
+const AI_HELP = `<h4>Draft a tree with AI (experimental)</h4><ul><li><b>File ▸ Draft a tree with AI…</b> writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI. This page never contacts the AI itself.</li><li>Copy the prompt, paste it into your AI, then paste its whole answer back and click <b>Add tree</b>. The answer is checked like an opened file and added as a new tree. Starter actions it names are reused from the library. Undo removes it.</li><li>Only paste what your organization allows in that AI tool.</li></ul>`;
 const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search every tree in this file (questions, answers, outcomes and notes), the action library, the starter actions and the starter trees.</li><li>Results are grouped: <b>In this file</b>, <b>Starter library</b>, <b>Starter trees</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a step opens its tree and flashes it. An action goes to where it is used, or to its Table row if no tree uses it. A starter action is added to this file's library. A starter tree opens the dialog at that card.</li></ul>`;
 function openHelp(which){
   let cur = which || (!$('#walk').hidden ? 'present' : mode);
   if (!own(HELP, cur)) cur = 'edit';
   const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'present' ? 'Walk through' : k === 'edit' ? 'Editing' : k === 'view' ? 'Viewing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
-  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP + AI_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
 }
@@ -2504,6 +2515,125 @@ const GS = makeGlobalSearch({
   }
 });
 $('#bSearch').onclick = () => GS.open();
+/* ============================== draft with any AI (copy and paste) ============================== */
+// Works with any chat AI (Copilot, ChatGPT, Gemini, Claude) and keeps this page offline: the page writes a prompt,
+// the user pastes it into their AI and pastes the JSON reply back. The reply is untrusted and goes through normalize(), like an opened file.
+function aiExtractJSON(txt){
+  txt = String(txt || '').slice(0, 2000000);
+  const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1].includes('{')) txt = fence[1];
+  const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error("there's no JSON object in the reply. Paste the AI's whole answer.");
+  try { return JSON.parse(txt.slice(a, b + 1)); }
+  catch (e) { throw new Error('the reply is not valid JSON (' + e.message + '). Ask the AI: "Return only the JSON object, nothing else."'); }
+}
+function aiCopy(ta){
+  const done = () => toast('Prompt copied. Paste it into your AI chat.');
+  const fallback = () => { ta.focus(); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Select the prompt and press Ctrl+C'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fallback); else fallback();
+}
+// cfg: title, storeKey, intro, fieldsHTML(st), readFields(st), prompt(st), apply(obj, st) -> toast text, buildLabel
+function openAIDraft(cfg){
+  let st = {}; try { st = JSON.parse(localStorage.getItem(cfg.storeKey) || '{}') || {}; } catch (e) {}
+  if (typeof st.desc !== 'string') st.desc = '';
+  const body = `<div class="aidraft"><p class="hint">${cfg.intro}</p>
+    <div class="aistep"><div class="aih"><span>1</span> Describe what you need</div>
+      <textarea id="aiDesc" rows="4" maxlength="4000" placeholder="${esc(cfg.placeholder)}">${esc(st.desc)}</textarea>${cfg.fieldsHTML(st)}
+      <button class="primary" id="aiMake">Create prompt</button></div>
+    <div class="aistep" id="aiStep2" hidden><div class="aih"><span>2</span> Copy the prompt into Copilot, ChatGPT, Gemini or Claude</div>
+      <textarea id="aiPrompt" rows="7" readonly></textarea><div class="airow"><button class="primary" id="aiCopyBtn">Copy prompt</button><span class="hint">Don't include anything confidential your organization doesn't allow in that AI tool.</span></div></div>
+    <div class="aistep"><div class="aih"><span>3</span> Paste the AI's reply</div>
+      <textarea id="aiReply" rows="6" placeholder="Paste the whole reply here. Text around the JSON is ignored."></textarea>
+      <div id="aiErr" class="aierr" hidden></div></div></div>`;
+  openModal(cfg.title, body, `<button class="primary" id="aiBuild">${esc(cfg.buildLabel)}</button>`);
+  const save = () => { st.desc = $('#aiDesc').value.slice(0, 4000); cfg.readFields(st); try { localStorage.setItem(cfg.storeKey, JSON.stringify(st)); } catch (e) {} };
+  $('#aiMake').onclick = () => { save(); if (!st.desc.trim()) { toast('Describe the scenario first'); $('#aiDesc').focus(); return; } $('#aiPrompt').value = cfg.prompt(st); $('#aiStep2').hidden = false; $('#aiPrompt').scrollIntoView({block:'nearest'}); };
+  $('#aiCopyBtn').onclick = () => aiCopy($('#aiPrompt'));
+  $('#aiBuild').onclick = () => {
+    const err = $('#aiErr'); err.hidden = true; save();
+    try { const msg = cfg.apply(aiExtractJSON($('#aiReply').value), st); closeModal(); toast(msg); }
+    catch (e) { err.textContent = 'Could not build it: ' + e.message; err.hidden = false; }
+  };
+}
+// Decision tree page: a new tree from a description, added to this file. Actions can reuse the starter library by key.
+function aiDtRoots(side){
+  if (D.btLink) return (side === 'prevention' ? D.btLink.threats : D.btLink.consequences).map(r => ({key:r.key, id:r.id, label:r.label}));
+  return Object.entries(side === 'prevention' ? BT.threats : BT.cons).map(([k, v]) => ({key:k, id:'', label:v}));
+}
+function aiDtPrompt(st){
+  const opts = o => Object.keys(o).filter(Boolean).join(' | ');
+  const node = (type, extra) => Object.assign({type, label:''}, extra || {});
+  const shape = {name:'short tree name', root:'the bowtie threat or consequence this tree responds to', desc:'1 to 3 sentences', owner:'',
+    node:node('trigger', {label:'what was detected or reported', children:[node('action', {actionKey:'', action:{name:'', desc:'', phase:'', cat:'', disruption:'', time:'', reversible:'', evidence:'', tipoff:'', effort:'', approval:'', effect:'', ref:''}, children:[
+      node('decision', {label:'a yes/no or multiple-choice question', children:[node('action', {answer:'Yes', actionKey:'', action:{}, children:[node('outcome', {label:''})]}), node('outcome', {answer:'No', label:''})]})]})]})};
+  const roots = aiDtRoots(st.side).slice(0, 80).map(r => r.label);
+  const lib = Object.entries(LIB).map(([k, v]) => `${k}: ${v[0]}`).join('\n');
+  return [
+    'You are an incident response lead. Help me build an incident response decision tree for the Decision trees tool.',
+    'The tree helps a response team choose which measures to take, and in what order, weighing how disruptive, slow or irreversible each one is.',
+    '', 'What I need:', st.desc.trim(),
+    '', 'Bowtie side: ' + (st.side === 'prevention' ? 'prevention (the tree responds to a threat before the top event)' : 'mitigation (the tree responds to a consequence after the top event)') + '. Incident type: ' + (st.domain === 'outage' ? 'outage or physical' : 'cyber') + '.',
+    roots.length ? 'For "root", prefer one of these exactly as written if one fits:\n- ' + roots.join('\n- ') : null,
+    '', 'Reply with ONLY one JSON object (no commentary before or after it), in exactly this shape:', JSON.stringify(shape), '',
+    'Rules:',
+    '- Node types: trigger (only the top node), decision (a question), action, outcome (an end state). Children of a decision must each have "answer" (under 30 characters).',
+    '- Order actions from least to most drastic. Put a decision before any drastic or irreversible action. End every branch with an outcome.',
+    '- Keep it to about 8 to 20 nodes.',
+    '- For an action, set "actionKey" to one of the standard actions listed below when one fits, and leave "action" empty. Otherwise leave "actionKey" empty and fill "action".',
+    '- action.phase: ' + opts(PHASE) + '. cat: ' + opts(CATS) + '. disruption: 1 (none) to 5 (severe). time: ' + opts(TIME) + '. reversible: ' + opts(REV) + '.',
+    '- evidence: ' + opts(EVID) + '. tipoff (adversary tip-off risk): ' + opts(TIP) + '. effort: ' + opts(EFFORT) + '. approval: ' + opts(APPR) + '. effect: ' + opts(EFFECT) + '. Use "" when unsure.',
+    '- ref: NIST SP 800-61r3, NIST CSF 2.0, CISA playbooks or NERC CIP references only when they truly apply; otherwise "". Do not invent citations.',
+    '- Labels under 70 characters, American English. owner is a role, not a person\'s name.',
+    '', 'Standard actions (key: name):', lib
+  ].filter(s => s !== null).join('\n');
+}
+function aiDtApply(obj, st){
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('the reply is not a tree object');
+  const t = obj.tree && typeof obj.tree === 'object' ? obj.tree : obj;
+  if (!t.node || typeof t.node !== 'object') throw new Error('the reply has no "node" for the tree');
+  const actions = [], hasOwn = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  let count = 0, nActions = 0;
+  const conv = (x, depth) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || depth > 30 || count++ > 400) return null;
+    const type = hasOwn(TYPES, x.type) ? x.type : (x.action || x.actionKey ? 'action' : 'outcome');
+    const out = {id:uid(), type, label:str(x.label, 300), desc:str(x.desc), answer:str(x.answer, 80), via:hasOwn(VIA, x.via) ? x.via : undefined, timebox:str(x.timebox, 80), children:[]};
+    if (type === 'action') {
+      const k = hasOwn(LIB, x.actionKey) ? x.actionKey : '';
+      const src = x.action && typeof x.action === 'object' && !Array.isArray(x.action) ? x.action : {};
+      const name = str(src.name, 300) || out.label;
+      let a = k ? actions.find(y => y.key === k) : actions.find(y => !y.key && name && lc(y.name) === lc(name));
+      if (!a) {
+        if (k) a = libAction(k);
+        else { if (!name) return null; a = Object.assign({}, src, {id:uid(), key:'', name, links:[]}); }
+        actions.push(a);
+      }
+      out.actionId = a.id; out.label = ''; nActions++;
+    }
+    for (const c of (Array.isArray(x.children) ? x.children.slice(0, 20) : [])) { const k = conv(c, depth + 1); if (k) out.children.push(k); }
+    return out;
+  };
+  const node = conv(t.node, 0); if (!node) throw new Error('the tree is empty');
+  node.type = 'trigger'; if (!node.label) node.label = 'What happened?';
+  for (const c of node.children) if (!c.via) c.via = 'then';
+  walkNodes(node, (n, p) => { for (const c of n.children) if (!c.via) c.via = n.type === 'decision' ? 'answer' : 'then'; });
+  const root = str(t.root, 300), r = aiDtRoots(st.side).find(x => lc(x.label) === lc(root));
+  const raw = {trees:[{id:'aitree', name:str(t.name, 200) || 'AI draft tree', side:st.side, domain:st.domain, root, rootKey:r ? r.key : '', rootId:r ? r.id : '', owner:str(t.owner, 120), desc:str(t.desc), node}], actions, cur:'aitree'};
+  const nt = addCustomTemplate(raw);
+  if (mode === 'table') setMode(editing ? 'edit' : 'view');
+  requestAnimationFrame(fit);
+  let steps = 0; walkNodes(nt.node, () => steps++);
+  return `Added the tree “${nt.name}”: ${steps} steps, ${nActions} action${nActions === 1 ? '' : 's'}. Undo removes it.`;
+}
+function openAIDtree(){
+  openAIDraft({title:'Draft a tree with AI', storeKey:'decision-trees.aiDraft', buildLabel:'Add tree',
+    intro:'Use any AI chat you already have, such as Copilot, ChatGPT, Gemini or Claude. This page stays offline: it writes a prompt for you to paste into the AI, and you paste the answer back. The answer is checked like an opened file and added as a new tree; Undo removes it.',
+    placeholder:'For example: Head-end system shows mass meter tamper alarms after a firmware push; we suspect a bad image rather than an attack.',
+    fieldsHTML: s => `<div class="aiopts"><label>Bowtie side <select id="aiSide"><option value="mitigation"${s.side !== 'prevention' ? ' selected' : ''}>Mitigation (consequence)</option><option value="prevention"${s.side === 'prevention' ? ' selected' : ''}>Prevention (threat)</option></select></label>
+      <label>Incident type <select id="aiDom"><option value="cyber"${s.domain !== 'outage' ? ' selected' : ''}>Cyber</option><option value="outage"${s.domain === 'outage' ? ' selected' : ''}>Outage or physical</option></select></label></div>`,
+    readFields: s => { s.side = $('#aiSide').value === 'prevention' ? 'prevention' : 'mitigation'; s.domain = $('#aiDom').value === 'outage' ? 'outage' : 'cyber'; },
+    prompt: aiDtPrompt, apply: aiDtApply});
+}
+$('#bAI').onclick = openAIDtree;
 </script>
 </body>
 </html>

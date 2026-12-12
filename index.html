@@ -318,6 +318,14 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 @keyframes gsflashtd{0%,40%{background:#fde68a}100%{background:transparent}}
 #gsBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:#1e1b4b;color:#fff;border-radius:999px;padding:5px 6px 5px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 #gsBar[hidden]{display:none}#gsBar button{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff;color:#1e1b4b;border:0;cursor:pointer}
+.aidraft textarea{width:100%;box-sizing:border-box;font:13px/1.4 inherit;resize:vertical}
+.aidraft #aiPrompt{font:12px/1.4 ui-monospace,Consolas,monospace;background:#f7f8fb}
+.aistep{border:1px solid #e3e6ee;border-radius:10px;padding:10px 12px;margin:10px 0}
+.aih{font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.aih span{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#4f46e5;color:#fff;font-size:12px;align-items:center;justify-content:center}
+.aiopts{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0;font-size:13px;align-items:center}.aiopts label{display:flex;gap:6px;align-items:center}
+.airow{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.aierr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fdecec;color:#9b1c1c;font-size:13px}
 </style>
 </head>
 <body>
@@ -340,6 +348,8 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
       <button id="bOpen" role="menuitem" title="Open a .json bowtie file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
       <button id="bSaveTpl" class="edit-only" role="menuitem" title="Save this diagram as a reusable template">Save as template…</button>
+      <div class="fsep edit-only"></div>
+      <button id="bAI" class="edit-only" role="menuitem" title="Write a prompt for Copilot, ChatGPT, Gemini or Claude, then paste its answer back">Draft with AI…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
@@ -4136,12 +4146,13 @@ const HELP = {
 <li>In the print dialog, turn off headers and footers for a cleaner PDF.</li>
 <li><b>← Back to diagram</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
 };
+const AI_HELP = `<h4>Draft with AI (experimental)</h4><ul><li><b>File ▸ Draft with AI…</b> writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI. This page never contacts the AI itself.</li><li>Copy the prompt, paste it into your AI, then paste its whole answer back and click <b>Build diagram</b>. The answer is checked like an opened file. Undo takes you back.</li><li><b>Improve the open diagram</b> sends your current diagram along and keeps your theme, hosting and existing ratings.</li><li>Only paste what your organization allows in that AI tool.</li></ul>`;
 const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search this diagram (names, descriptions, owners, references), the library and the templates.</li><li>Results are grouped: <b>In this diagram</b>, <b>Library</b>, <b>Templates</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a diagram item selects it and flashes it (in Table mode it jumps to its row). A library item is added to the selected box, or as a new threat or consequence. A template opens the Templates dialog at that card.</li><li><b>Highlight in diagram</b> dims everything that doesn't match. Press <kbd>Esc</kbd> or <b>Clear</b> to undo it.</li></ul>`;
 function openHelp(which){
   let cur = which || (!$('#present').hidden ? 'present' : mode);
   if (!Object.prototype.hasOwnProperty.call(HELP, cur)) cur = 'edit';
   const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'view' ? 'Viewing (reading a bowtie)' : k === 'edit' ? 'Editing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
-  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP + AI_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
 }
@@ -4701,6 +4712,109 @@ const GS = makeGlobalSearch({
 });
 $('#bSearch').onclick = () => GS.open();
 $('#gsBar').addEventListener('click', e => { if (e.target.closest('[data-gsbar]')) gsHighlight(null); });
+/* ============================== draft with any AI (copy and paste) ============================== */
+// Works with any chat AI (Copilot, ChatGPT, Gemini, Claude) and keeps this page offline: the page writes a prompt,
+// the user pastes it into their AI and pastes the JSON reply back. The reply is untrusted and goes through normalize(), like an opened file.
+function aiExtractJSON(txt){
+  txt = String(txt || '').slice(0, 2000000);
+  const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1].includes('{')) txt = fence[1];
+  const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error("there's no JSON object in the reply. Paste the AI's whole answer.");
+  try { return JSON.parse(txt.slice(a, b + 1)); }
+  catch (e) { throw new Error('the reply is not valid JSON (' + e.message + '). Ask the AI: "Return only the JSON object, nothing else."'); }
+}
+function aiCopy(ta){
+  const done = () => toast('Prompt copied. Paste it into your AI chat.');
+  const fallback = () => { ta.focus(); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Select the prompt and press Ctrl+C'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fallback); else fallback();
+}
+// cfg: title, storeKey, intro, fieldsHTML(st), readFields(st), prompt(st), apply(obj, st) -> toast text, buildLabel
+function openAIDraft(cfg){
+  let st = {}; try { st = JSON.parse(localStorage.getItem(cfg.storeKey) || '{}') || {}; } catch (e) {}
+  if (typeof st.desc !== 'string') st.desc = '';
+  const body = `<div class="aidraft"><p class="hint">${cfg.intro}</p>
+    <div class="aistep"><div class="aih"><span>1</span> Describe what you need</div>
+      <textarea id="aiDesc" rows="4" maxlength="4000" placeholder="${esc(cfg.placeholder)}">${esc(st.desc)}</textarea>${cfg.fieldsHTML(st)}
+      <button class="primary" id="aiMake">Create prompt</button></div>
+    <div class="aistep" id="aiStep2" hidden><div class="aih"><span>2</span> Copy the prompt into Copilot, ChatGPT, Gemini or Claude</div>
+      <textarea id="aiPrompt" rows="7" readonly></textarea><div class="airow"><button class="primary" id="aiCopyBtn">Copy prompt</button><span class="hint">Don't include anything confidential your organization doesn't allow in that AI tool.</span></div></div>
+    <div class="aistep"><div class="aih"><span>3</span> Paste the AI's reply</div>
+      <textarea id="aiReply" rows="6" placeholder="Paste the whole reply here. Text around the JSON is ignored."></textarea>
+      <div id="aiErr" class="aierr" hidden></div></div></div>`;
+  openModal(cfg.title, body, `<button class="primary" id="aiBuild">${esc(cfg.buildLabel)}</button>`);
+  const save = () => { st.desc = $('#aiDesc').value.slice(0, 4000); cfg.readFields(st); try { localStorage.setItem(cfg.storeKey, JSON.stringify(st)); } catch (e) {} };
+  $('#aiMake').onclick = () => { save(); if (!st.desc.trim()) { toast('Describe the scenario first'); $('#aiDesc').focus(); return; } $('#aiPrompt').value = cfg.prompt(st); $('#aiStep2').hidden = false; $('#aiPrompt').scrollIntoView({block:'nearest'}); };
+  $('#aiCopyBtn').onclick = () => aiCopy($('#aiPrompt'));
+  $('#aiBuild').onclick = () => {
+    const err = $('#aiErr'); err.hidden = true; save();
+    try { const msg = cfg.apply(aiExtractJSON($('#aiReply').value), st); closeModal(); toast(msg); }
+    catch (e) { err.textContent = 'Could not build it: ' + e.message; err.hidden = false; }
+  };
+}
+// Bowtie page: a new diagram from a description, or an improved version of the open one.
+function aiTrimRow(r){
+  return {label:r.label, desc:(r.desc || '').slice(0, 300), likelihood:r.likelihood || undefined, severity:r.severity || undefined, cat:r.cat || undefined,
+    barriers:r.barriers.map(b => ({label:b.label, type:b.type || undefined, owner:b.owner || undefined, ref:b.ref || undefined, eff:b.eff, status:b.status || undefined,
+      escalations:b.escalations.length ? b.escalations.map(e => ({label:e.label, barriers:e.barriers.map(x => ({label:x.label, type:x.type || undefined}))})) : undefined}))};
+}
+function aiBowtiePrompt(st){
+  const improve = st.mode === 'improve';
+  const opts = o => Object.keys(o).filter(Boolean).join(' | ');
+  const shape = {format:'bowtie-studio', title:'short title', hazard:{label:'', desc:''}, topEvent:{label:'', desc:''},
+    threats:[{label:'', desc:'', likelihood:'', cat:'', barriers:[{label:'', desc:'', type:'', owner:'', ref:'', eff:'unknown', status:'', escalations:[{label:'', desc:'', barriers:[{label:'', type:''}]}]}]}],
+    consequences:[{label:'', desc:'', severity:'', cat:'', barriers:[{label:'', desc:'', type:'', owner:'', ref:'', eff:'unknown', status:''}]}]};
+  const cur = improve ? JSON.stringify({title:D.title, hazard:{label:D.hazard.label}, topEvent:{label:D.topEvent.label}, threats:D.threats.map(aiTrimRow), consequences:D.consequences.map(aiTrimRow)}) : '';
+  return [
+    'You are a risk analyst. Help me ' + (improve ? 'improve an existing bowtie risk diagram' : 'build a bowtie risk diagram') + ' for the Bowtie Studio tool.',
+    '', 'What I need:', st.desc.trim(),
+    st.cat && st.cat !== 'all' ? '\nIndustry or category: ' + DOMAINS[st.cat] : null,
+    improve ? '\nHere is the current diagram as JSON. Keep what is good, fix what is wrong, and add what is missing. Keep eff and status values that are already set, because they are my organization\'s ratings.\n' + cur : null,
+    '', 'Reply with ONLY one JSON object (no commentary before or after it), in exactly this shape:', JSON.stringify(shape), '',
+    'Rules:',
+    `- About ${st.nt} threats and ${st.nc} consequences, each with 2 to 4 barriers. Preventive barriers go on threats, mitigating barriers on consequences.`,
+    '- Add escalation factors (ways a barrier can fail) only where they matter, each with 1 or 2 barriers of its own. Leave "escalations" out otherwise.',
+    '- likelihood: ' + opts(LIKE) + '. severity: ' + opts(SEV) + '.',
+    '- threat cat: ' + opts(THREAT_CATS) + '. consequence cat: ' + opts(CONS_CATS) + '.',
+    '- barrier type: one of "' + Object.values(TY).join('", "') + '".',
+    '- eff: "unknown" for new barriers (my organization rates them). status: "" unless my description says otherwise; allowed: ' + opts(STATUS) + '.',
+    '- ref: a framework reference such as NIST CSF 2.0, CIS Controls v8, NERC CIP, IEC 62351 or NISTIR 7628, only when it truly applies; otherwise "". Do not invent citations.',
+    '- owner: a role (for example "IT operations", "AMI operations", "Vendor"), not a person\'s name.',
+    '- label: under 70 characters. desc: 1 to 3 sentences; Markdown is allowed. Use American English.'
+  ].filter(s => s !== null).join('\n');
+}
+function aiBowtieApply(obj, st){
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('the reply is not a diagram object');
+  if (obj.format && obj.format !== 'bowtie-studio') throw new Error('the reply is a "' + String(obj.format).slice(0, 40) + '" file, not a bowtie');
+  if (!Array.isArray(obj.threats) && !Array.isArray(obj.consequences)) throw new Error('the reply has no threats or consequences');
+  const cap = (a, n) => Array.isArray(a) ? a.slice(0, n) : [];
+  for (const side of ['threats', 'consequences']) obj[side] = cap(obj[side], 40).filter(r => r && typeof r === 'object').map(r => Object.assign({}, r, {id:undefined,
+    barriers:cap(r.barriers, 30).filter(b => b && typeof b === 'object').map(b => Object.assign({}, b, {id:undefined, escalations:cap(b.escalations, 10).filter(e => e && typeof e === 'object').map(e => Object.assign({}, e, {id:undefined, barriers:cap(e.barriers, 10).filter(x => x && typeof x === 'object')}))}))}));
+  const improve = st.mode === 'improve';
+  if (improve) { obj.settings = D.settings; obj.hosting = D.hosting; obj.scope = D.scope; obj.customApps = D.customApps; }
+  else delete obj.settings;
+  const d = normalize(obj);
+  if (!d.threats.length && !d.consequences.length) throw new Error('the reply has no threats or consequences');
+  fillDescriptions(d); tagApps(d); mergeDiagramOwners(d);
+  if (improve) { mutate(() => { D = d; sel = null; }); requestAnimationFrame(fit); } else loadDiagram(d);
+  const nb = [...d.threats, ...d.consequences].reduce((n, r) => n + r.barriers.length, 0);
+  const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  return `${improve ? 'Updated' : 'Built'} “${d.title}”: ${pl(d.threats.length, 'threat')}, ${pl(d.consequences.length, 'consequence')}, ${pl(nb, 'barrier')}. Undo to go back.`;
+}
+function openAIBowtie(){
+  const has = D.threats.length + D.consequences.length > 0;
+  openAIDraft({title:'Draft with AI', storeKey:'bowtie-studio.aiDraft', buildLabel:'Build diagram',
+    intro:'Use any AI chat you already have, such as Copilot, ChatGPT, Gemini or Claude. This page stays offline: it writes a prompt for you to paste into the AI, and you paste the answer back. The answer is checked like an opened file, and Undo takes you back.',
+    placeholder:'For example: Cellular backhaul outage for AMI collectors served by one carrier, hosted head-end, about 400k meters.',
+    fieldsHTML: s => `<div class="aiopts">${has ? `<label><input type="radio" name="aiMode" value="new"${s.mode !== 'improve' ? ' checked' : ''}> New diagram</label><label><input type="radio" name="aiMode" value="improve"${s.mode === 'improve' ? ' checked' : ''}> Improve the open diagram</label>` : ''}
+      <label>Category <select id="aiCat">${Object.entries(DOMAINS).filter(([k]) => k !== 'hosting').map(([k, v]) => `<option value="${k}"${(s.cat || 'all') === k ? ' selected' : ''}>${k === 'all' ? 'Any' : esc(v)}</option>`).join('')}</select></label>
+      <label>Threats <select id="aiNT">${[3, 4, 5, 6, 8].map(n => `<option${(s.nt || 5) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Consequences <select id="aiNC">${[2, 3, 4, 5, 6].map(n => `<option${(s.nc || 4) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`,
+    readFields: s => { const m = document.querySelector('input[name=aiMode]:checked'); s.mode = has && m && m.value === 'improve' ? 'improve' : 'new';
+      s.cat = Object.prototype.hasOwnProperty.call(DOMAINS, $('#aiCat').value) ? $('#aiCat').value : 'all'; s.nt = Number($('#aiNT').value) || 5; s.nc = Number($('#aiNC').value) || 4; },
+    prompt: aiBowtiePrompt, apply: aiBowtieApply});
+}
+$('#bAI').onclick = openAIBowtie;
 </script>
 </body>
 </html>
