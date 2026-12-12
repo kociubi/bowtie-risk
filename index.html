@@ -287,6 +287,37 @@ a.btn{text-decoration:none}
 #editSeg button.on[data-edit="0"]{background:#0d9488;color:#fff;border-color:#0d9488;font-weight:600}
 #editSeg button.on[data-edit="1"]{background:#d97706;color:#fff;border-color:#d97706;font-weight:600}
 #editSeg button[data-edit="0"]:not(.on):hover{background:#e6f6f4}#editSeg button[data-edit="1"]:not(.on):hover{background:#fdf2e3}
+#gsearch{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:60;display:flex;justify-content:center;align-items:flex-start;padding-top:9vh}
+#gsearch[hidden]{display:none}
+.gsbox{width:min(720px,94vw);max-height:78vh;display:flex;flex-direction:column;background:#fff;color:#1b2333;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+.gsin{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #e5e8ef;color:#6b7280}
+.gsin input{flex:1;border:0;outline:0;font-size:16px;color:#1b2333;background:transparent;padding:4px 0}
+.gsbox kbd{font:11px/1 ui-monospace,monospace;border:1px solid #d6dae3;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc;color:#4b5563}
+.gschips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}.gschips:empty{display:none}
+.gschips button{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #d6dae3;background:#fff;color:#374151;cursor:pointer}
+.gschips button span{color:#6b7280;margin-left:2px}.gschips button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}.gschips button.on span{color:#e0e7ff}
+.gsres{overflow:auto;padding:4px 8px 10px;flex:1}
+.gssec{font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:.04em;margin:12px 6px 2px;border-bottom:1px solid #eef0f4;padding-bottom:3px}
+.gssec span,.gskind span{font-weight:500;color:#9aa1ad;margin-left:4px}
+.gskind{font-size:11.5px;font-weight:600;color:#6b7280;margin:8px 6px 2px}
+.gsitem{display:flex;align-items:flex-start;gap:9px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.gsitem.act{background:#eef2ff}
+.gsdot{width:10px;height:10px;border-radius:3px;margin-top:4px;flex:none}
+.gst{flex:1;min-width:0}.gsl{font-size:13.5px}.gsc{font-size:12px;color:#6b7280;margin-top:1px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gsc i{font-style:normal;color:#9aa1ad}
+.gsitem mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px}
+.gsgo{font-size:11px;color:#4f46e5;white-space:nowrap;margin-top:2px;opacity:0}.gsitem.act .gsgo{opacity:1}
+.gsmore{margin:2px 0 0 26px;font-size:12px;border:0;background:none;color:#4f46e5;cursor:pointer;padding:2px}
+.gsempty{padding:24px 12px;color:#6b7280;font-size:13px;text-align:center}
+.gsfoot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #e5e8ef;font-size:12px;color:#6b7280;flex-wrap:wrap}
+.gsfoot .gskeys{margin-left:auto}.gsfoot button{font-size:12px}
+#bSearch{display:inline-flex;align-items:center;gap:4px}
+.gsflash{animation:gsflash 1.8s ease-out}
+@keyframes gsflash{0%,40%{filter:drop-shadow(0 0 0 #f59e0b) drop-shadow(0 0 10px #f59e0b)}100%{filter:none}}
+td.gsflash{animation:gsflashtd 1.8s ease-out}
+@keyframes gsflashtd{0%,40%{background:#fde68a}100%{background:transparent}}
+#gsBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:#1e1b4b;color:#fff;border-radius:999px;padding:5px 6px 5px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#gsBar[hidden]{display:none}#gsBar button{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff;color:#1e1b4b;border:0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -328,11 +359,13 @@ a.btn{text-decoration:none}
   <button id="bSvg" title="Export as SVG"><span class="w-lg">Export </span>SVG</button>
   <button id="bPng" class="primary" title="Export as PNG"><span class="w-lg">Export </span>PNG</button>
   <div class="sep"></div>
+  <button id="bSearch" title="Search everything (Ctrl+K or /)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="w-md"> Search</span></button>
   <button id="bHelp" class="helpbtn" title="Help for this mode (?)">?<span class="w-md"> Help</span></button>
   <button id="bPanel" title="Show or hide the side panel (\)">Panel ⟩</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
 <main id="main">
+  <div id="gsBar" hidden></div>
   <svg id="stage" xmlns="http://www.w3.org/2000/svg"><g id="vp"></g></svg>
   <textarea id="inline"></textarea>
   <div id="tbl"></div>
@@ -2247,7 +2280,7 @@ function codePill(code, x, y, T){
 function drawNode(kind, it, m, cx, cy, T, isSel){
   const x = cx - m.w/2, y = cy - m.h/2, w = m.w, h = m.h;
   const P = T[kind];
-  const dim = RO.focus && !RO.focus.has(it.id);
+  const dim = (RO.focus && !RO.focus.has(it.id)) || (RO.ui && GSHL && !GSHL.has(it.id));
   let s = `<g class="node" data-id="${it.id}"${dim ? ' opacity="0.22"' : ''}>`;
   if (isSel) s += `<rect x="${x-5}" y="${y-5}" width="${w+10}" height="${h+10}" rx="12" fill="${ACCENT}" fill-opacity="0.08" stroke="${ACCENT}" stroke-width="2"/>`;
   const rx = (kind === 'barrier' || kind === 'efb') ? 6 : 10;
@@ -2341,6 +2374,7 @@ function layoutSide(rows, kind){
 }
 
 let RO = {};
+let GSHL = null;   // global search: ids kept bright after "Highlight in diagram" (others dim)
 function buildSVG(opts){
   RO = opts;
   const ui = !!opts.ui;
@@ -2897,7 +2931,7 @@ function openModal(title, body, foot){ $('#mTitle').textContent = title; $('#mBo
 function closeModal(){ modal.hidden = true; }
 $('#mClose').onclick = closeModal;
 modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(); });
-function loadDiagram(d){ mutate(() => { D = d; sel = null; }); if (window.FILELINK) FILELINK.detach(); closeModal(); requestAnimationFrame(fit); }
+function loadDiagram(d){ if (GSHL) gsHighlight(null); mutate(() => { D = d; sel = null; }); if (window.FILELINK) FILELINK.detach(); closeModal(); requestAnimationFrame(fit); }
 
 /* ============================== custom templates ============================== */
 // User-made templates, added next to the built-in ones. In Chrome and Edge you connect a templates folder once
@@ -4102,11 +4136,12 @@ const HELP = {
 <li>In the print dialog, turn off headers and footers for a cleaner PDF.</li>
 <li><b>← Back to diagram</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
 };
+const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search this diagram (names, descriptions, owners, references), the library and the templates.</li><li>Results are grouped: <b>In this diagram</b>, <b>Library</b>, <b>Templates</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a diagram item selects it and flashes it (in Table mode it jumps to its row). A library item is added to the selected box, or as a new threat or consequence. A template opens the Templates dialog at that card.</li><li><b>Highlight in diagram</b> dims everything that doesn't match. Press <kbd>Esc</kbd> or <b>Clear</b> to undo it.</li></ul>`;
 function openHelp(which){
   let cur = which || (!$('#present').hidden ? 'present' : mode);
   if (!Object.prototype.hasOwnProperty.call(HELP, cur)) cur = 'edit';
   const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'view' ? 'Viewing (reading a bowtie)' : k === 'edit' ? 'Editing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
-  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
 }
@@ -4312,12 +4347,16 @@ inline.addEventListener('blur', () => endInline(true));
 
 /* keyboard */
 document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (GS.isOpen) return;
+  if (mod && e.key.toLowerCase() === 'k' && modal.hidden) { e.preventDefault(); GS.open(); return; }
   if (!modal.hidden) { if (e.key === 'Escape') closeModal(); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? FILELINK.saveAs() : FILELINK.save(); return; }
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
   if (e.key === '?') { openHelp(); return; }
+  if (e.key === '/' && $('#present').hidden) { e.preventDefault(); GS.open(); return; }
+  if (e.key === 'Escape' && GSHL) { gsHighlight(null); return; }
   if (!$('#present').hidden) { if (e.key === 'Escape') closePresentation(); return; }
   if (e.key === '\\') { togglePanel(); return; }
   if (mode === 'view') { if (e.key === 'Escape') select(null); else if (e.key === 'f' || e.key === 'F') fit(); return; }
@@ -4497,6 +4536,171 @@ try { if (localStorage.getItem('bowtie-studio.panel') === 'collapsed') togglePan
 render(); renderPanel(); updateButtons();
 requestAnimationFrame(fit);
 window.__bowtie = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openPresentation };
+/* ============================== global search (experimental) ============================== */
+// A search popup (🔍 button, Ctrl+K or /). The page supplies the items; results are grouped by section, then by type.
+// cfg: collect() -> [{sec, kind, color, label, crumb, fields:[[name, text], ...], go, pick()}], kinds: {kind: plural title}, secs: [section order],
+//      footer(results) -> html, onFooter(el), placeholder
+function makeGlobalSearch(cfg){
+  const ov = document.createElement('div'); ov.id = 'gsearch'; ov.hidden = true;
+  ov.innerHTML = `<div class="gsbox" role="dialog" aria-label="Search"><div class="gsin"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>` +
+    `<input id="gsQ" type="search" autocomplete="off" spellcheck="false" maxlength="200"><kbd>Esc</kbd></div><div class="gschips" id="gsChips"></div><div class="gsres" id="gsRes"></div><div class="gsfoot" id="gsFoot"></div></div>`;
+  document.body.appendChild(ov);
+  const q = ov.querySelector('#gsQ'); q.placeholder = cfg.placeholder || 'Search…';
+  let items = [], shown = [], act = 0, chip = 'all', results = [];
+  const terms = s => s.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function match(it, ts){
+    let score = 0, where = null;
+    for (const t of ts) {
+      let hit = false;
+      for (let i = 0; i < it.fields.length; i++) {
+        const v = it.fields[i][1] || '', p = v.toLowerCase().indexOf(t);
+        if (p < 0) continue;
+        hit = true; score += i === 0 ? (p === 0 ? 6 : 4) : 1;
+        if (i > 0 && !where) where = [it.fields[i][0], v, p];
+        break;
+      }
+      if (!hit) return null;
+    }
+    const lab = (it.fields[0][1] || '').toLowerCase();
+    return {score, where: ts.every(t => lab.includes(t)) ? null : where};
+  }
+  function hl(text, ts){
+    if (!ts.length) return esc(text);
+    const parts = String(text).split(new RegExp('(' + ts.map(reEsc).join('|') + ')', 'ig'));
+    return parts.map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
+  }
+  function snippet(v, p){ const a = Math.max(0, p - 40), s = v.slice(a, p + 90).replace(/\s+/g, ' '); return (a ? '…' : '') + s + (p + 90 < v.length ? '…' : ''); }
+  function draw(){
+    const ts = terms(q.value);
+    const res = $('#gsRes'), chips = $('#gsChips'), foot = $('#gsFoot');
+    if (!ts.length) { results = []; shown = []; chips.innerHTML = ''; res.innerHTML = `<div class="gsempty">${cfg.emptyHint || 'Type to search.'}</div>`; foot.innerHTML = keysHint(); return; }
+    results = items.map(it => { const m = match(it, ts); return m && Object.assign({it}, m); }).filter(Boolean);
+    const kinds = Object.keys(cfg.kinds), secs = cfg.secs;
+    results.sort((a, b) => secs.indexOf(a.it.sec) - secs.indexOf(b.it.sec) || kinds.indexOf(a.it.kind) - kinds.indexOf(b.it.kind) || b.score - a.score);
+    const cnt = {}; results.forEach(r => { cnt[r.it.kind] = (cnt[r.it.kind] || 0) + 1; });
+    if (chip !== 'all' && !cnt[chip]) chip = 'all';
+    chips.innerHTML = `<button data-gschip="all"${chip === 'all' ? ' class="on"' : ''}>All <span>${results.length}</span></button>` +
+      kinds.filter(k => cnt[k]).map(k => `<button data-gschip="${k}"${chip === k ? ' class="on"' : ''}>${esc(cfg.kinds[k])} <span>${cnt[k]}</span></button>`).join('');
+    const vis = results.filter(r => chip === 'all' || r.it.kind === chip);
+    shown = []; let h = '';
+    for (const s of secs) {
+      const inSec = vis.filter(r => r.it.sec === s); if (!inSec.length) continue;
+      h += `<div class="gssec">${esc(s)} <span>${inSec.length}</span></div>`;
+      for (const k of kinds) {
+        const g = inSec.filter(r => r.it.kind === k); if (!g.length) continue;
+        h += `<div class="gskind">${esc(cfg.kinds[k])} <span>${g.length}</span></div>`;
+        const lim = chip === 'all' ? 8 : 200;
+        for (const r of g.slice(0, lim)) {
+          const n = shown.push(r) - 1, it = r.it;
+          h += `<div class="gsitem" data-gsi="${n}"><span class="gsdot" style="background:${it.color}"></span><div class="gst"><div class="gsl">${hl(it.label || '(untitled)', ts)}</div>` +
+            ((it.crumb || r.where) ? `<div class="gsc">${it.crumb ? esc(it.crumb) : ''}${it.crumb && r.where ? ' · ' : ''}${r.where ? `<i>in ${esc(r.where[0])}:</i> ${hl(snippet(r.where[1], r.where[2]), ts)}` : ''}</div>` : '') +
+            `</div>${it.go ? `<span class="gsgo">${esc(it.go)}</span>` : ''}</div>`;
+        }
+        if (g.length > lim) h += `<button class="gsmore" data-gschip="${k}">Show all ${g.length} ${esc(cfg.kinds[k].toLowerCase())}</button>`;
+      }
+    }
+    res.innerHTML = h || `<div class="gsempty">No matches for “${esc(q.value.trim())}”.</div>`;
+    act = Math.min(act, Math.max(0, shown.length - 1)); mark();
+    foot.innerHTML = (cfg.footer ? cfg.footer(results) : '') + keysHint();
+  }
+  const keysHint = () => `<span class="gskeys"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</span>`;
+  function mark(){ ov.querySelectorAll('.gsitem').forEach(e => e.classList.toggle('act', Number(e.dataset.gsi) === act)); const e = ov.querySelector('.gsitem.act'); if (e) e.scrollIntoView({block:'nearest'}); }
+  function pick(n){ const r = shown[n]; if (!r) return; close(); r.it.pick(); }
+  function open(){ if (cfg.canOpen && !cfg.canOpen()) return; items = cfg.collect(); ov.hidden = false; act = 0; q.focus(); q.select(); draw(); }
+  function close(){ ov.hidden = true; }
+  q.addEventListener('input', () => { act = 0; draw(); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); act = Math.min(act + 1, shown.length - 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act - 1, 0); mark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(act); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    e.stopPropagation();
+  });
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  ov.addEventListener('mousemove', e => { const i = e.target.closest('.gsitem'); if (i && Number(i.dataset.gsi) !== act) { act = Number(i.dataset.gsi); mark(); } });
+  ov.addEventListener('click', e => {
+    const c = e.target.closest('[data-gschip]'); if (c) { chip = c.dataset.gschip; act = 0; draw(); q.focus(); return; }
+    const i = e.target.closest('.gsitem'); if (i) { pick(Number(i.dataset.gsi)); return; }
+    if (cfg.onFooter && e.target.closest('#gsFoot [data-gsact]')) { const a = e.target.closest('[data-gsact]').dataset.gsact; close(); cfg.onFooter(a, results, q.value.trim()); }
+  });
+  return {open, close, get isOpen(){ return !ov.hidden; }};
+}
+const gsPlain = v => String(v || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]+/g, '');
+function gsFlash(el){ if (!el) return; el.classList.remove('gsflash'); void el.getBoundingClientRect(); el.classList.add('gsflash'); setTimeout(() => el.classList.remove('gsflash'), 1800); }
+// Bowtie page: search the open diagram, the library and the templates.
+function gsCenter(id){
+  const el = stage.querySelector(`[data-id="${CSS.escape(id)}"]`); if (!el) return;
+  const b = el.getBBox(), r = stage.getBoundingClientRect();
+  if (view.k < 0.7) view.k = 0.9;
+  view.x = r.width / 2 - (b.x + b.width / 2) * view.k; view.y = r.height / 2 - (b.y + b.height / 2) * view.k;
+  applyView(); gsFlash(el);
+}
+function gsJump(id){
+  const f = findNode(id); if (!f) return;
+  if (mode === 'table' && f.side) {
+    if (TBL.side !== f.side) { TBL.side = f.side; saveTbl(); renderTable(); }
+    tblFocusRow(id);
+    const td = document.querySelector(`#tbl td[data-row="${CSS.escape(id)}"]`);
+    if (td) { td.scrollIntoView({block:'center', inline:'nearest'}); gsFlash(td); }
+    return;
+  }
+  const after = () => { select(id); gsCenter(id); };
+  if (mode === 'table') { setMode(editing ? 'edit' : 'view'); requestAnimationFrame(() => requestAnimationFrame(after)); } else after();
+}
+function gsLib(group, key){
+  if (!editing || mode === 'table') { setMode('edit'); }
+  const f = findNode(sel), label = (LIB[group][key] || [key])[0];
+  const fits = {prev:['threat', 'ef'], mit:['cons', 'ef'], esc:['barrier']}[group];
+  const need = {prev:'a threat (or escalation factor)', mit:'a consequence (or escalation factor)', esc:'a barrier'}[group];
+  if (fits && !(f && fits.includes(f.kind))) { toast(`Select ${need} first, then search again to add “${label}”`); return; }
+  libAdd(group, key);
+  if (group === 'threats' || group === 'cons') { const l = group === 'threats' ? D.threats : D.consequences; const id = l[l.length - 1].id; requestAnimationFrame(() => { select(id); gsCenter(id); }); }
+  else if (sel) requestAnimationFrame(() => gsCenter(sel));
+}
+async function gsTemplate(id){
+  await openTemplates();
+  const c = document.querySelector(`#mBody [data-tpl="${CSS.escape(id)}"], #mBody [data-ctpl="${CSS.escape(id)}"]`);
+  if (c) { c.scrollIntoView({block:'center'}); gsFlash(c); }
+}
+function gsHighlight(ids, q){
+  GSHL = ids && ids.size ? ids : null;
+  if (mode === 'table' && GSHL) setMode(editing ? 'edit' : 'view'); else { render(); if (GSHL) requestAnimationFrame(fit); }
+  const bar = $('#gsBar');
+  bar.hidden = !GSHL;
+  if (GSHL) bar.innerHTML = `<span>Highlighting ${GSHL.size} match${GSHL.size > 1 ? 'es' : ''} for “${esc(q.slice(0, 60))}”</span><button data-gsbar="1">Clear</button>`;
+}
+const GS = makeGlobalSearch({
+  placeholder:'Search this diagram, the library and templates…',
+  emptyHint:'Search names, descriptions, owners and framework references in this diagram, plus the library and templates.',
+  secs:['In this diagram', 'Library', 'Templates'],
+  kinds:{hazard:'Hazard', top:'Top event', threat:'Threats', cons:'Consequences', barrier:'Barriers', ef:'Escalation factors', efb:'Escalation factor barriers', template:'Templates'},
+  canOpen: () => $('#present').hidden,
+  collect(){
+    const out = [], codes = computeCodes(D), K = KIND_INFO;
+    const dia = (kind, it, crumb) => out.push({sec:'In this diagram', kind, color:K[kind].color, label:it.label, crumb:[codes[it.id], crumb].filter(Boolean).join(' · '),
+      fields:[['name', it.label], ['description', gsPlain(it.desc)], ['owner', it.owner], ['reference', it.ref], ['type', it.type]], go: mode === 'table' && (kind === 'hazard' || kind === 'top') ? 'Show in diagram' : 'Go to', pick:() => gsJump(it.id), id:it.id});
+    dia('hazard', Object.assign({}, D.hazard, {id:'hazard'}), ''); dia('top', Object.assign({}, D.topEvent, {id:'top'}), '');
+    for (const [list, kind] of [[D.threats, 'threat'], [D.consequences, 'cons']]) for (const r of list) {
+      dia(kind, r, '');
+      for (const b of r.barriers) { dia('barrier', b, 'on ' + r.label);
+        for (const e of b.escalations) { dia('ef', e, 'on ' + b.label); for (const x of e.barriers) dia('efb', x, 'on ' + e.label); } }
+    }
+    const lib = (group, kind, k, v, f) => out.push({sec:'Library', kind, color:K[kind].color, label:v[0], crumb:DOMAINS[domainOf(k)] || '', fields:f, go:'Add', pick:() => gsLib(group, k)});
+    for (const [k, v] of Object.entries(LIB.threats)) lib('threats', 'threat', k, v, [['name', v[0]], ['description', v[1]]]);
+    for (const [k, v] of Object.entries(LIB.cons)) lib('cons', 'cons', k, v, [['name', v[0]], ['description', v[1]]]);
+    for (const [k, v] of Object.entries(LIB.prev)) lib('prev', 'barrier', k, v, [['name', v[0]], ['reference', v[2]]]);
+    for (const [k, v] of Object.entries(LIB.mit)) lib('mit', 'barrier', k, v, [['name', v[0]], ['reference', v[2]]]);
+    for (const [k, v] of Object.entries(LIB.esc)) lib('esc', 'ef', k, v, [['name', v[0]]]);
+    for (const t of TEMPLATES) out.push({sec:'Templates', kind:'template', color:'#64748b', label:t.name, crumb:t.cat, fields:[['name', t.name], ['category', t.cat], ['source', t.source]], go:'Show', pick:() => gsTemplate(t.id)});
+    for (const t of TPL.list()) out.push({sec:'Templates', kind:'template', color:'#64748b', label:t.name, crumb:'Custom · ' + t.category, fields:[['name', t.name], ['category', t.category], ['description', gsPlain(t.desc)]], go:'Show', pick:() => gsTemplate(t.id)});
+    return out;
+  },
+  footer(results){ const n = results.filter(r => r.it.sec === 'In this diagram').length; return n ? `<button data-gsact="hl">Highlight ${n} in diagram</button>` : ''; },
+  onFooter(a, results, q){ if (a === 'hl') gsHighlight(new Set(results.filter(r => r.it.sec === 'In this diagram').map(r => r.it.id)), q); }
+});
+$('#bSearch').onclick = () => GS.open();
+$('#gsBar').addEventListener('click', e => { if (e.target.closest('[data-gsbar]')) gsHighlight(null); });
 </script>
 </body>
 </html>
