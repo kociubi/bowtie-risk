@@ -58,13 +58,13 @@ async def main():
         async with pg.expect_download() as d: await pg.click('#tXlsx')
         dl = await d.value; path2 = out('decision-tree-actions.xlsx'); await dl.save_as(path2)
         wb2, text2 = check(path2); ws2 = wb2.active
-        head = [c.value for c in ws2[4]]
+        head = [c.value for c in ws2[5]]
         print('dtree file', dl.suggested_filename, 'rows', ws2.max_row, 'table rows', n, 'header', head)
-        assert ws2.max_row == 4 + n and head[0] == 'Action description' and head[-1] == 'Used'
+        assert ws2.max_row == 5 + n and head[0] == 'Action description' and head[-1] == 'Used'
         await pg.check('#tXlDesc')
         async with pg.expect_download() as d: await pg.click('#tXlsx')
         dl = await d.value; path3 = out('decision-tree-actions-desc.xlsx'); await dl.save_as(path3)
-        wb3, text3 = check(path3); head3 = [c.value for c in wb3.active[4]]
+        wb3, text3 = check(path3); head3 = [c.value for c in wb3.active[5]]
         d0 = await pg.evaluate("() => __dtree.data ? __dtree.data.actions.find(a => a.desc).desc : ''")
         print('dtree with descriptions', head3[-1], bool(d0))
         assert head3[-1] == 'Long description' and (not d0 or d0[:40] in text3)
