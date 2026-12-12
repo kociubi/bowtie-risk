@@ -205,7 +205,9 @@ body.table-mode #tbl{display:block}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
-#tbl .xlbtn{margin-left:auto;background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
+#tbl .xlgrp{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+#tbl .xlgrp .check{margin:0;font-size:12.5px}
+#tbl .xlbtn{background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
 #tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
 #tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
 .btable{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
@@ -1412,11 +1414,17 @@ const XLSX = (() => {
   }
   return {fromTable, build};
 })();
+const xlDesc = () => { try { return localStorage.getItem('decision-trees.xlDesc') === '1'; } catch(e) { return false; } };
 // The action library table as an Excel workbook, without the delete-button column.
 function exportTableXlsx(){
   const t = document.querySelector('#tbl table.btable'); if (!t) return;
   const c = t.cloneNode(true);
   c.querySelectorAll('tr').forEach(tr => { const last = tr.lastElementChild; if (last && !last.textContent.trim().replace('✕', '')) last.remove(); });
+  const h = c.querySelector('thead th'); if (h) h.textContent = 'Action description';
+  if (xlDesc()) {  // the long description as the last column
+    const th = document.createElement('th'); th.textContent = 'Long description'; c.querySelector('thead tr').append(th);
+    c.querySelectorAll('tbody tr').forEach(tr => { const a = actionById(tr.dataset.row), td = document.createElement('td'); td.textContent = a ? a.desc || '' : ''; tr.append(td); });
+  }
   const g = XLSX.fromTable(c, {headFill:() => '#E8F7EF'});
   download(XLSX.build([Object.assign(g, {name:'Action library', top:[[{v:'File', b:true}, D.title || 'Decision trees'], [{v:'Actions', b:true}, String(D.actions.length)]]})]), fileBase() + '-actions.xlsx');
   toast('Exported the action library to Excel');
@@ -1424,7 +1432,7 @@ function exportTableXlsx(){
 function renderTable(){
   const el = $('#tbl');
   const rows = [...D.actions].sort((a, b) => (Object.keys(PHASE).indexOf(a.phase) - Object.keys(PHASE).indexOf(b.phase)) || (Number(a.disruption || 9) - Number(b.disruption || 9)) || a.name.localeCompare(b.name));
-  let h = `<div class="ttabs"><b>Action library</b><span class="cnt">${D.actions.length} actions, sorted by phase then least drastic first</span><button id="tXlsx" class="xlbtn" title="Download the action library as an Excel workbook (.xlsx)">⤓ Export to Excel</button></div><div class="twrap"><table class="btable"><thead><tr>` +
+  let h = `<div class="ttabs"><b>Action library</b><span class="cnt">${D.actions.length} actions, sorted by phase then least drastic first</span><span class="xlgrp"><button id="tXlsx" class="xlbtn" title="Download the action library as an Excel workbook (.xlsx)">⤓ Export to Excel</button><label class="check" title="Add each action's full description as a column in the Excel file"><input type="checkbox" id="tXlDesc"${xlDesc() ? ' checked' : ''}> with long descriptions</label></span></div><div class="twrap"><table class="btable"><thead><tr>` +
     TCOLS.map(([, l]) => `<th class="g-barrier">${l}</th>`).join('') + `<th class="g-barrier">Used</th><th class="g-barrier"></th></tr></thead><tbody>`;
   for (const a of rows) {
     h += `<tr data-row="${esc(a.id)}">`;
@@ -1466,6 +1474,7 @@ function initTable(){
   });
   el.addEventListener('click', e => {
     if (e.target.closest('#tXlsx')) { exportTableXlsx(); return; }
+    if (e.target.id === 'tXlDesc') { try { localStorage.setItem('decision-trees.xlDesc', e.target.checked ? '1' : '0'); } catch(err) {} return; }
     const del = e.target.closest('[data-tdel]');
     if (del) { const id = del.dataset.tdel; mutate(() => { D.actions = D.actions.filter(a => a.id !== id); for (const t of D.trees) walkNodes(t.node, n => { if (n.actionId === id) n.actionId = ''; }); if (selAction === id) selAction = null; }); toast('Deleted action (Undo to restore)'); return; }
     if (e.target.closest('[data-tadd]')) { const a = mkAction(); mutate(() => { D.actions.push(a); selAction = a.id; }); const t = $(`#tbl textarea[data-tid="${CSS.escape(a.id)}"][data-tk="name"]`); if (t) { t.focus(); t.select(); } return; }
@@ -1608,7 +1617,7 @@ const HELP = {
 <li><b>Disruption</b> is how drastic the action is, from 1 None to 5 Severe. <b>Time</b> is how long it takes to put in place; compare it with the tree's RTO and MTD.</li>
 <li><b>Reversibility</b>, <b>Evidence</b> and <b>Tip-off</b> come from CISA's containment trade-offs. <b>Approval</b> records who may authorize it.</li>
 <li>Rows are sorted by phase and then least drastic first. Click a row to edit its description in the panel. <b>+ Action</b> adds a row; ✕ deletes one (Undo restores it).</li>
-<li><b>⤓ Export to Excel</b> downloads the action library as an .xlsx workbook with the same columns.</li></ul>`},
+<li><b>⤓ Export to Excel</b> downloads the action library as an .xlsx workbook with the same columns. Tick <b>with long descriptions</b> to add each action's full description.</li></ul>`},
   present:{title:'Walk through', body:`
 <h4>Step through a tree</h4>
 <ul><li>Use it in a live incident or a tabletop exercise. Each card shows the current question or action with its ratings and guidance.</li>

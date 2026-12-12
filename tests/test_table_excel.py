@@ -38,6 +38,18 @@ async def main():
         # every barrier label of side L is in the sheet
         labels = await pg.evaluate("__bowtie.data.threats.flatMap(t => t.barriers.map(b => b.label))")
         assert all(l in text for l in labels)
+        h6 = [c.value for c in ws[6]]
+        print('header row 6', h6[:3], 'Long description' in h6)
+        assert h6[0] == 'Threat description' and 'Preventive barrier description' in h6 and 'Long description' not in h6
+        # with long descriptions: the description column appears even with the Show setting off
+        await pg.evaluate("() => { __bowtie.data.settings.showDesc = false; }")
+        await pg.check('#tXlDesc')
+        async with pg.expect_download() as d: await pg.click('#tXlsx')
+        dl = await d.value; path = out('bowtie-table-desc.xlsx'); await dl.save_as(path)
+        wb, text = check(path); h6 = [c.value for c in wb[wb.sheetnames[0]][6]]
+        print('with descriptions', h6.count('Long description')); assert h6.count('Long description') >= 2
+        desc0 = await pg.evaluate("__bowtie.data.threats[1].desc")
+        assert desc0 and desc0[:40] in text
         await pg.screenshot(path=out('table-excel-button.png'))
         # decision tree page
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(400)
@@ -48,7 +60,14 @@ async def main():
         wb2, text2 = check(path2); ws2 = wb2.active
         head = [c.value for c in ws2[4]]
         print('dtree file', dl.suggested_filename, 'rows', ws2.max_row, 'table rows', n, 'header', head)
-        assert ws2.max_row == 4 + n and head[0] == 'Action' and head[-1] == 'Used'
+        assert ws2.max_row == 4 + n and head[0] == 'Action description' and head[-1] == 'Used'
+        await pg.check('#tXlDesc')
+        async with pg.expect_download() as d: await pg.click('#tXlsx')
+        dl = await d.value; path3 = out('decision-tree-actions-desc.xlsx'); await dl.save_as(path3)
+        wb3, text3 = check(path3); head3 = [c.value for c in wb3.active[4]]
+        d0 = await pg.evaluate("() => __dtree.data ? __dtree.data.actions.find(a => a.desc).desc : ''")
+        print('dtree with descriptions', head3[-1], bool(d0))
+        assert head3[-1] == 'Long description' and (not d0 or d0[:40] in text3)
         if shutil.which('soffice'):
             r = subprocess.run(['soffice', '--headless', '--convert-to', 'csv', '--outdir', out(''), path], capture_output=True, text=True, timeout=120)
             print('libreoffice opens it', os.path.exists(out('bowtie-table.csv')))

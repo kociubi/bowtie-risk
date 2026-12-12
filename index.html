@@ -207,6 +207,8 @@ body.table-mode #tbl{display:block}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#tbl .xlgrp{display:inline-flex;align-items:center;gap:8px}
+#tbl .xlgrp .check{margin:0;font-size:12.5px}
 #tbl .xlbtn{background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
 #tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
 #tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
@@ -3649,9 +3651,9 @@ const XLSX = (() => {
 
 /* ============================== table mode ============================== */
 // A grouped register: one row per leaf (barrier, or escalation barrier when escalations are shown). Parent cells span their children.
-let TBL = (() => { try { return Object.assign({side:'L', esc:true}, JSON.parse(localStorage.getItem('bowtie-studio.table') || '{}')); } catch(e) { return {side:'L', esc:true}; } })();
+let TBL = (() => { try { return Object.assign({side:'L', esc:true, xlDesc:false}, JSON.parse(localStorage.getItem('bowtie-studio.table') || '{}')); } catch(e) { return {side:'L', esc:true}; } })();
 if (TBL.side !== 'L' && TBL.side !== 'R') TBL.side = 'L';
-const saveTbl = () => { try { localStorage.setItem('bowtie-studio.table', JSON.stringify({side:TBL.side, esc:!!TBL.esc})); } catch(e) {} };
+const saveTbl = () => { try { localStorage.setItem('bowtie-studio.table', JSON.stringify({side:TBL.side, esc:!!TBL.esc, xlDesc:!!TBL.xlDesc})); } catch(e) {} };
 function tblCols(kind){
   const S = D.settings, c = [];
   if (S.showCodes) c.push('code');
@@ -3708,7 +3710,7 @@ function renderTable(){
     </div>
     <div class="ttabs"><div class="seg"><button data-tside="L" class="${side === 'L' ? 'on' : ''}">Threats & preventive barriers <span class="cnt">${nT}</span></button><button data-tside="R" class="${side === 'R' ? 'on' : ''}">Consequences & mitigating barriers <span class="cnt">${nC}</span></button></div>
       <label class="check"><input type="checkbox" id="tEsc"${TBL.esc ? ' checked' : ''}> Escalation factors</label>
-      <button id="tXlsx" class="xlbtn" title="Download both sides of the table as an Excel workbook (.xlsx)">⤓ Export to Excel</button>
+      <span class="xlgrp"><button id="tXlsx" class="xlbtn" title="Download both sides of the table as an Excel workbook (.xlsx)">⤓ Export to Excel</button><label class="check" title="Add each item's full description as a column in the Excel file"><input type="checkbox" id="tXlDesc"${TBL.xlDesc ? ' checked' : ''}> with long descriptions</label></span>
       <span class="hint">Columns follow the <b>Show</b> settings in the panel. Click a row to edit its details there.</span></div>
     <div class="twrap">${tableHTML(side)}</div>
     <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
@@ -3758,7 +3760,12 @@ const xlGroup = td => (td.className.match(/\bg-(threat|cons|barrier|ef|efb)\b/) 
 function exportTableXlsx(){
   const tpl = document.createElement('template'), title = D.title || 'Bowtie';
   const sheets = [['L', 'Threats & preventive'], ['R', 'Consequences & mitigating']].map(([side, name]) => {
-    tpl.innerHTML = tableHTML(side);
+    // long descriptions follow the export checkbox, not the Show setting
+    const sd = D.settings.showDesc; D.settings.showDesc = !!TBL.xlDesc;
+    try { tpl.innerHTML = tableHTML(side); } finally { D.settings.showDesc = sd; }
+    // second header row: the name column holds each item's short description; the description column is the long one
+    tpl.content.querySelectorAll('thead tr:nth-child(2) th.c-label').forEach(th => { th.textContent += ' description'; });
+    tpl.content.querySelectorAll('thead tr:nth-child(2) th.c-desc').forEach(th => { th.textContent = 'Long description'; });
     const g = XLSX.fromTable(tpl.content.querySelector('table'), {headFill:td => (XL_FILL[xlGroup(td)] || [])[0], cellFill:td => (XL_FILL[xlGroup(td)] || [])[1]});
     return Object.assign(g, {name, top:[[{v:'Diagram', b:true}, title], [{v:'Hazard', b:true}, D.hazard.label], [{v:'Top event', b:true}, D.topEvent.label]]});
   });
@@ -3795,6 +3802,7 @@ function initTable(){
   el.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'tEsc') { TBL.esc = t.checked; saveTbl(); renderTable(); return; }
+    if (t.id === 'tXlDesc') { TBL.xlDesc = t.checked; saveTbl(); return; }
     if (!t.dataset.tk) return;
     write(t);
     if (tblSnap && tblSnap !== snapshot()) { pushUndo(tblSnap); tblSnap = snapshot(); }
@@ -3870,7 +3878,7 @@ const HELP = {
 <h4>Tips</h4>
 <ul><li>Columns follow the <b>Show</b> settings in the panel. Turn on reference codes, framework references or description summaries to see those columns; turn off barrier type or owner to hide them.</li>
 <li>Untick <b>Escalation factors</b> for a narrower table when you only need threats and barriers.</li>
-<li><b>⤓ Export to Excel</b> downloads an .xlsx workbook with one sheet per side (threats and consequences), the same columns as the table, merged cells for threats, consequences and escalation factors, and the hazard and top event at the top.</li>
+<li><b>⤓ Export to Excel</b> downloads an .xlsx workbook with one sheet per side (threats and consequences), the same columns as the table, merged cells for threats, consequences and escalation factors, and the hazard and top event at the top. Tick <b>with long descriptions</b> to add each item's full description as a column.</li>
 <li>Click a cell to open just what you need in the side panel: the apps cell opens the application picker, any other cell opens the description. Buttons at the top of the panel switch between <b>Description</b>, <b>Applications</b> and <b>All fields</b>.</li>
 <li>Press <kbd>Enter</kbd> to finish editing a name; <kbd>Tab</kbd> moves to the next cell.</li></ul>`},
   present:{title:'Present mode', body:`
