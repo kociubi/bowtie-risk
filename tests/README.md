@@ -15,6 +15,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 
 | Test | What it covers |
 |---|---|
+| ai_edition | Builds ai-edition/ and drives both AI pages with a fake Claude runtime: Ask Claude shown only when sampling is offered, new and changed bowties and trees go through the file checks (hostile text stays text, ids kept, descriptions restored, Undo), bad answers change nothing, exports use downloads, desktop install, prompt sizes |
 | security_xss | Opens a diagram with 400+ hostile strings in every field and walks every mode; no script may run |
 | security_csp_and_bad_files | Content Security Policy blocks network access; malformed and malicious files are rejected or cleaned |
 | security_tampered_storage | Tampered browser storage (mode, table settings, sections) cannot inject or break the app |
