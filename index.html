@@ -132,7 +132,8 @@ code.code{font-size:11px;margin-left:auto}
 .ptools{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line);font-size:13px}
 .pscroll{overflow:auto;padding:24px 0}
 .ppage.first{page:cover}.ppage:not(.first){width:8.5in;min-height:11in;page:detail}
-.ppage{width:11in;min-height:8.5in;box-sizing:border-box;margin:0 auto 24px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:.45in .5in;font-size:11pt}
+.ppage{position:relative;width:11in;min-height:8.5in;box-sizing:border-box;margin:0 auto 24px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:.45in .5in .7in;font-size:11pt}
+.pnum{position:absolute;left:.5in;right:.5in;bottom:.3in;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:5px;font-size:8.5pt;color:var(--muted)}
 .pbar{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:14px;font-size:13pt}
 .pbar span{font-size:10pt;color:var(--muted)}
 .pstats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;font-size:10.5pt;color:var(--muted)}
@@ -158,7 +159,8 @@ code.code{font-size:11px;margin-left:auto}
   #present{position:static;display:block;background:#fff}
   .ptools{display:none}
   .pscroll{overflow:visible;padding:0}
-  .ppage{margin:0;box-shadow:none;break-after:page;min-height:auto}
+  .ppage{margin:0;box-shadow:none;break-after:page;min-height:0;height:10.99in;overflow:hidden}
+  .ppage.first{height:8.49in}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 .chip.app{font-weight:700;font-size:11px;color:var(--c);border-color:color-mix(in srgb,var(--c) 45%,transparent);padding:3px 7px}
@@ -3495,6 +3497,7 @@ async function exportPPTX(){
     s.table(M, TOP + 0.05, cols, rows.slice(i, i + PER).map(([b, side, r]) => { const ef = EFF[b.eff] || EFF.unknown, st = STATUS[b.status];
       return [codes[b.id] || '', b.label, side === 'E' ? 'Escalation' : side, r.label, b.type || '', b.owner || '', {t:ef.label, c:ef.color}, st ? {t:st.label, c:st.color} : '—']; }), 8.5);
   }
+  slides.forEach((sl, i) => sl.text(SW - M - 2, SH - 0.3, 2, 0.24, [{runs:[[`${i + 1} / ${slides.length}`, {sz:9, c:'#6B7385'}]], sz:9, align:'r'}], {inset:0, anchor:'b', name:'Slide number'}));
   download(build(slides, title), fileBase() + '.pptx');
   toast(`Exported ${slides.length} slides to PowerPoint`);
   return slides.length;
@@ -3505,6 +3508,18 @@ function paginatePresentation(el){
   const fits = pg => pg.scrollHeight <= (pg.classList.contains('first') ? 8.5 : 11) * 96;
   let guard = 0;
   for (let pg = el.querySelector('.ppage'); pg && guard < 500; pg = pg.nextElementSibling, guard++) {
+    const tbody = pg.querySelector('.preg tbody');
+    if (tbody && !fits(pg) && tbody.children.length > 1) { // barrier register: move rows to a continued page with the same header row
+      const next = document.createElement('section');
+      next.className = 'ppage cont';
+      const bar = pg.querySelector('.pbar');
+      next.innerHTML = (bar ? (bar.querySelector('.cont-tag') ? bar.outerHTML : bar.outerHTML.replace(/<\/b>/, ' <span class="cont-tag">(continued)</span></b>')) : '') +
+        `<table class="preg">${pg.querySelector('.preg thead').outerHTML}<tbody></tbody></table>`;
+      const dest = next.querySelector('tbody');
+      pg.after(next);
+      while (!fits(pg) && tbody.children.length > 1) dest.prepend(tbody.lastElementChild);
+      continue;
+    }
     const cards = pg.querySelector('.pcards');
     if (!cards || fits(pg) || cards.children.length < 2) continue;
     const next = document.createElement('section');
@@ -3515,7 +3530,10 @@ function paginatePresentation(el){
     pg.after(next);
     while (!fits(pg) && cards.children.length > 1) dest.prepend(cards.lastElementChild);
   }
-  const n = el.querySelectorAll('.ppage').length;
+  const all = el.querySelectorAll('.ppage'), n = all.length;
+  all.forEach((pg, i) => { const f = document.createElement('div'); f.className = 'pnum';
+    const a = document.createElement('span'); a.textContent = D.title || 'Bowtie';
+    const b = document.createElement('span'); b.textContent = `Page ${i + 1} of ${n}`; f.append(a, b); pg.append(f); });
   const lbl = el.querySelector('.ptools span'); if (lbl) lbl.textContent = n + ' pages · US Letter (cover landscape, detail pages portrait)';
 }
 function closePresentation(){
@@ -3730,7 +3748,7 @@ const HELP = {
 <h4>Presentation pages</h4>
 <ul><li>The first page is a landscape overview of the full diagram. The following portrait pages cover the hazard and top event, each threat and consequence with a zoomed view and its barrier details, and a barrier register.</li>
 <li>Click <b>Save as PDF…</b> and choose <b>Save as PDF</b> as the printer. Pages are US Letter.</li>
-<li><b>Export PowerPoint</b> saves the same content as a .pptx deck of 16:9 landscape slides. Diagrams are pictures; titles, cards and the barrier register are editable text and tables. Long cards continue on extra slides.</li>
+<li><b>Export PowerPoint</b> saves the same content as a .pptx deck of 16:9 landscape slides. Diagrams are pictures; titles, cards and the barrier register are editable text and tables. Long cards continue on extra slides. Every PDF page shows "Page 3 of 12" at the bottom, and every slide shows "3 / 12".</li>
 <li>Long sections continue on extra pages automatically.</li></ul>
 <h4>Tips</h4>
 <ul><li>The pages use the same Show settings and descriptions as the diagram, so fill in descriptions first (<b>Fill missing descriptions</b> in the panel helps).</li>

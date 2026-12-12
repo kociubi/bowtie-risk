@@ -26,6 +26,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | scenario_categories | Category filter in the builder and library |
 | presentation_pdf | Presentation pages and PDF output (landscape cover, portrait detail pages) |
 | pptx_export | PowerPoint export: a valid .pptx package (every part parses, every link resolves), 16:9 slides with pictures and tables, hostile text kept as plain text |
+| page_numbers | Page numbers on every PDF page and PowerPoint slide; a long barrier register splits into numbered pages with no overflow sheets |
 | template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
 | app_tags / applications_list / app_hosting / hosting_options_consistent | App tags, the Applications list, per-app hosting, the hosting filter, and one consistent hosting list for every app |
 | owners | Owner list: add, rename, delete, persist |
