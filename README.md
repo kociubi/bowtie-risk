@@ -18,7 +18,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - View-mode filters: likelihood, severity, application, owner, barrier status, effectiveness, text search
 - Edit, View, Table and Present modes, each with a Help popup (`?`), including how to read a bowtie in View mode; collapsible side panel (`\`)
 - Table mode: enter the bowtie as a grouped register (one row per barrier, threat or consequence cells spanning their barriers) with column groups for threat / consequence, barrier, escalation factor and escalation barrier. Columns follow the Show settings; edits update the diagram live
-- Presentation export to paginated PDF (via the browser's print dialog)
+- Presentation export to paginated PDF (via the browser's print dialog), or to a PowerPoint deck of 16:9 landscape slides with editable text
 - Save/open JSON; export SVG and PNG; autosave in browser local storage
 
 ## Decision trees (incident response)

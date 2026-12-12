@@ -12,7 +12,7 @@ Tools: ESLint 9.39.5 with [eslint-plugin-no-unsanitized](https://github.com/mozi
 |---|---|---|
 | no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution anywhere. |
 | no-unsanitized/property and /method (innerHTML, insertAdjacentHTML) | 18 | Reviewed each one. Every value from a diagram, file or user is passed through `esc()` (HTML escaping) or the `md()` renderer, which escapes first and only turns http(s) links into anchors (opened with rel="noopener"). The remaining strings are fixed markup. Confirmed dynamically by the XSS test below. **No issue.** |
-| security/detect-object-injection (`obj[key]`) | 240 | Known noisy rule. Lookups are into the app's own constant tables (library, categories, hosting options). Keys that come from opened files are checked with an own-property test (`own()`), so names like `__proto__` or `constructor` are rejected before use. **No issue.** |
+| security/detect-object-injection (`obj[key]`) | 247 | Known noisy rule. Lookups are into the app's own constant tables (library, categories, hosting options), and the PowerPoint export's numeric byte and table indexes. Keys that come from opened files are checked with an own-property test (`own()`), so names like `__proto__` or `constructor` are rejected before use. **No issue.** |
 
 ## 2. Automated security tests (in `tests/`)
 
@@ -46,6 +46,7 @@ Same design as `index.html`: one file, the same Content Security Policy (no netw
 
 ### Residual notes (accepted)
 
+- The PowerPoint export builds the .pptx in the page (no network, no library). Text goes into the slide XML escaped, with characters XML does not allow removed; test_pptx_export checks hostile labels stay plain text and every part parses.
 - The CSP allows inline script and style, which a single-file app needs. The strict escaping above is what prevents injection; the network block limits the impact if anything were missed.
 - Diagrams in local storage are not encrypted, so anyone using the same browser profile can read them. Don't store secrets in a diagram.
 - The two pages read each other's local storage to show links (Bowtie Studio lists the response actions linked to a barrier; the decision tree page can link the bowtie open in Bowtie Studio). Both treat that data as untrusted and check and escape it like an opened file.
