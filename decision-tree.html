@@ -202,9 +202,13 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
 .btable td.c-desc textarea{max-height:72px;overflow:auto}.btable td.c-desc textarea:focus{max-height:320px}
 #tbl{display:none;position:absolute;inset:0;overflow:auto;background:#f7f8fb;padding:14px 16px 40px}
 body.table-mode #tbl{display:block}
+body.table-mode #bSvg,body.table-mode #bPng{display:none}
+#bSvg{background:#16a34a;color:#fff;border-color:#16a34a}#bSvg:hover{background:#15803d}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#editSeg{margin-left:6px}
+.btable .tro{display:block;padding:3px 4px;white-space:pre-wrap}.btable .tro-label{font-weight:600}
 #tbl .xlgrp{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
 #tbl .xlgrp .check{margin:0;font-size:12.5px}
 #tbl .xlbtn{background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
@@ -296,7 +300,8 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
   </div>
   <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to Bowtie Studio">Bowtie</a><a class="on" href="decision-tree.html" title="Incident decision trees (this page)" aria-current="page">Decision trees</a></div>
   <div class="sep"></div>
-  <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the decision tree">Edit</button><button data-mode="view" title="Read-only: filter actions and read their details">View</button><button data-mode="table" title="Edit the action library as a table">Table</button><button data-mode="present" title="Walk through a tree step by step and record decisions">Walk through</button></div>
+  <div class="seg" id="modeSeg"><button data-mode="diagram" title="The decision tree">Diagram</button><button data-mode="table" title="The action library as a table">Table</button><button data-mode="present" title="Walk through a tree step by step and record decisions">Walk through</button></div>
+  <div class="seg" id="editSeg" title="View is read-only: filter and read details. Edit lets you change things."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
   <div class="sep"></div>
   <select id="treeSel" title="Tree shown"></select>
   <button id="bAddTree" class="edit-only" title="Add a blank tree to this file">+ Tree</button>
@@ -1190,7 +1195,7 @@ function renderPanel(){
   const p = $('#panel');
   if (renderPanel.lastSel !== sel) { renderPanel.lastSel = sel; requestAnimationFrame(() => { p.scrollTop = 0; }); }
   if (mode === 'view') { p.innerHTML = filterHTML() + viewBody(); return; }
-  if (mode === 'table') { p.innerHTML = tablePanel(); return; }
+  if (mode === 'table') { p.innerHTML = editing ? tablePanel() : tableViewPanel(); return; }
   const f = findNode(sel);
   if (!f) { sel = null; p.innerHTML = treePanel(); return; }
   const n = f.node, info = TYPES[n.type];
@@ -1438,6 +1443,11 @@ function renderTable(){
     h += `<tr data-row="${esc(a.id)}">`;
     for (const [k, , map] of TCOLS) {
       const cls = `c-${k}${a.id === selAction ? ' tsel' : ''}`;
+      if (!editing && k !== 'links') {  // View: plain text
+        const o = map ? (map === CATS ? CATS[a[k]] : map[a[k]]) : null, lbl = map ? (o ? (typeof o === 'string' ? o : o.label) : '') : a[k];
+        const color = map === DISR ? (DISR[a.disruption] || DISR['']).color : map === PHASE ? PHASE[a.phase].color : map === REV ? (REV[a.reversible] || REV['']).color : '';
+        h += `<td class="${cls}${k === 'name' ? ' c-label' : ''}" data-row="${esc(a.id)}"><span class="tro${k === 'name' ? ' tro-label' : ''}"${color ? ` style="color:${color};font-weight:600"` : ''}>${esc(lbl || '')}</span></td>`; continue;
+      }
       if (k === 'links') { h += `<td class="${cls}" data-row="${esc(a.id)}" title="Edit links in the panel">${a.links.map(l => esc(linkLabel(l))).join('<br>') || '<span class="muted">—</span>'}</td>`; continue; }
       if (map) {
         const o = map === CATS ? [['', '—'], ...opts(CATS)] : opts(map);
@@ -1445,13 +1455,24 @@ function renderTable(){
         h += `<td class="${cls}" data-row="${esc(a.id)}"><select data-tid="${esc(a.id)}" data-tk="${k}"${color ? ` style="color:${color};font-weight:600"` : ''}>` + o.map(([v, l]) => `<option value="${esc(v)}"${a[k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('') + `</select></td>`;
       } else h += `<td class="${cls}${k === 'name' ? ' c-label' : ''}" data-row="${esc(a.id)}"><textarea rows="1" data-tid="${esc(a.id)}" data-tk="${k}">${esc(a[k])}</textarea></td>`;
     }
-    h += `<td class="c-code" data-row="${esc(a.id)}">${usesOf(a.id).length}</td><td data-row="${esc(a.id)}"><button class="tb" data-tdel="${esc(a.id)}" title="Delete this action">✕</button></td></tr>`;
+    h += `<td class="c-code" data-row="${esc(a.id)}">${usesOf(a.id).length}</td><td data-row="${esc(a.id)}">${editing ? `<button class="tb" data-tdel="${esc(a.id)}" title="Delete this action">✕</button>` : ''}</td></tr>`;
   }
-  h += `</tbody></table></div><div class="tfoot"><button class="add-b" data-tadd="1">+ Action</button></div>`;
+  h += `</tbody></table></div>` + (editing ? `<div class="tfoot"><button class="add-b" data-tadd="1">+ Action</button></div>` : '');
   el.innerHTML = h;
   el.querySelectorAll('textarea').forEach(autoGrow);
 }
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+// Table, View: the action's ratings and formatted description, read-only.
+function tableViewPanel(){
+  const a = actionById(selAction);
+  if (!a) return `<h2><span class="dot" style="background:#2fb170"></span>Action library</h2><div class="hint">Click a row to read the action's ratings and description here. Switch to <b>Edit</b> to make changes.</div>`;
+  const u = usesOf(a.id);
+  return `<h2><span class="dot" style="background:#2fb170"></span>Library action</h2><div class="vtitle">${esc(a.name)}</div>${actionBadges(a)}` +
+    `<div class="used">${u.length ? 'Used in: ' + u.map(x => esc(x.tree.name)).filter((v, i, l) => l.indexOf(v) === i).join(', ') : 'Not used in any tree yet.'}</div>` +
+    (a.links.length ? `<div class="hint">Bowtie barriers: ${a.links.map(l => esc(linkLabel(l))).join('; ')}</div>` : '') +
+    (a.ref ? `<div class="hint">Reference: ${esc(a.ref)}</div>` : '') + (a.owner ? `<div class="hint">Owner: ${esc(a.owner)}</div>` : '') +
+    `<div class="md">${md(a.desc) || '<p class="hint">No description yet.</p>'}</div>`;
+}
 function tablePanel(){
   const a = actionById(selAction);
   if (!a) return `<h2><span class="dot" style="background:#2fb170"></span>Action library</h2><div class="hint">Each row is one action that trees can use. Rate every action on the same scales so trees can be compared and filtered. Click a row to see all of its fields and its description here.</div>` + sec('key', 'Scales', keyHTML() +
@@ -1505,7 +1526,7 @@ function openWalk(){
   document.body.classList.add('presenting');
   $('#walk').hidden = false; renderWalk();
 }
-function closeWalk(){ $('#walk').hidden = true; document.body.classList.remove('presenting'); W = null; document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); }
+function closeWalk(){ $('#walk').hidden = true; document.body.classList.remove('presenting'); W = null; syncModeBar(); }
 const hhmm = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function renderWalk(){
   const f = findNode(W.node), t = tree();
@@ -1559,17 +1580,30 @@ $('#walk').addEventListener('click', e => {
 });
 
 /* ============================== modes ============================== */
-let mode = (() => { try { const m = localStorage.getItem('decision-trees.mode'); return ['edit', 'view', 'table'].includes(m) ? m : 'edit'; } catch(e) { return 'edit'; } })();
+// Two choices in the toolbar: the area (Diagram, Table, Walk through) and, for Diagram and Table, View or Edit.
+// Internally mode is 'edit' or 'view' (diagram) or 'table'; `editing` says whether the table is editable.
+// Stored as edit, view, table or tview (table, read-only).
+let mode = 'edit', editing = true;
+(() => { let m; try { m = localStorage.getItem('decision-trees.mode'); } catch(e) {}
+  if (m === 'tview') { mode = 'table'; editing = false; } else if (['edit', 'view', 'table'].includes(m)) { mode = m; editing = m !== 'view'; } })();
 function setMode(m){
-  if (!['edit', 'view', 'table', 'present'].includes(m)) m = 'edit';
+  if (!['edit', 'view', 'table', 'tview', 'present'].includes(m)) m = 'edit';
   if (m === 'present') { endInline(false); openWalk(); return; }
-  mode = m; try { localStorage.setItem('decision-trees.mode', m); } catch(e) {}
-  document.body.classList.toggle('view-mode', m === 'view');
-  document.body.classList.toggle('table-mode', m === 'table');
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (m === 'tview') { mode = 'table'; editing = false; } else { mode = m; editing = m !== 'view'; }
+  try { localStorage.setItem('decision-trees.mode', mode === 'table' && !editing ? 'tview' : mode); } catch(e) {}
+  syncModeBar();
   endInline(false); render(); renderPanel();
-  if (m !== 'table') requestAnimationFrame(fit);
+  if (mode !== 'table') requestAnimationFrame(fit);
 }
+function syncModeBar(present){
+  document.body.classList.toggle('view-mode', !editing);
+  document.body.classList.toggle('table-mode', mode === 'table');
+  const area = present ? 'present' : mode === 'table' ? 'table' : 'diagram';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === area));
+  document.querySelectorAll('#editSeg button').forEach(b => b.classList.toggle('on', (b.dataset.edit === '1') === editing));
+}
+const setArea = a => a === 'present' ? setMode('present') : setMode(a === 'table' ? (editing ? 'table' : 'tview') : (editing ? 'edit' : 'view'));
+const setEditing = on => setMode(mode === 'table' ? (on ? 'table' : 'tview') : (on ? 'edit' : 'view'));
 function togglePanel(force){
   const c = force != null ? force : !document.body.classList.contains('collapsed');
   document.body.classList.toggle('collapsed', c);
@@ -1580,7 +1614,9 @@ function togglePanel(force){
 
 /* ============================== help ============================== */
 const HELP = {
-  edit:{title:'Edit mode', body:`
+  edit:{title:'Editing a tree', body:`
+<h4>Diagram, Table, Walk through</h4>
+<ul><li>The toolbar has three areas: <b>Diagram</b> (the tree), <b>Table</b> (the action library) and <b>Walk through</b>. Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
 <h4>What a decision tree shows</h4>
 <p>Each tree starts from one situation and helps the team choose which measures to take, in what order, knowing that some are more drastic or slower than others. It pairs with a bowtie: prevention-side trees start from a <b>threat</b>, mitigation-side trees from a <b>consequence</b>.</p>
 <ul><li><b>Trigger</b> (blue): what was observed.</li>
@@ -1611,7 +1647,9 @@ const HELP = {
 <h4>Filter</h4>
 <ul><li>Open <b>Filter actions</b> to show only actions with certain ratings, for example reversible actions under 1 hour that an incident lead can approve, or only actions linked to one bowtie barrier. Other actions are dimmed.</li>
 <li>Click any box to read its full description, ratings and sources.</li></ul>`},
-  table:{title:'Table mode: the action library', body:`
+  table:{title:'Table: the action library', body:`
+<h4>View or edit</h4>
+<ul><li>In <b>View</b> the table is read-only text; click a row to read the action's ratings and formatted description in the side panel. Switch to <b>Edit</b> to change values, add or delete actions.</li></ul>
 <h4>Rate every action on the same scales</h4>
 <ul><li>Each row is one library action. Trees point to these actions, so a change here shows in every tree that uses it.</li>
 <li><b>Disruption</b> is how drastic the action is, from 1 None to 5 Severe. <b>Time</b> is how long it takes to put in place; compare it with the tree's RTO and MTD.</li>
@@ -1628,7 +1666,7 @@ const HELP = {
 function openHelp(which){
   let cur = which || (!$('#walk').hidden ? 'present' : mode);
   if (!own(HELP, cur)) cur = 'edit';
-  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'present' ? 'Walk through' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
+  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'present' ? 'Walk through' : k === 'edit' ? 'Editing' : k === 'view' ? 'Viewing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
   openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
@@ -1821,7 +1859,7 @@ document.addEventListener('keydown', e => {
   if (e.key === '?') { openHelp(); return; }
   if (!$('#walk').hidden) { if (e.key === 'Escape') closeWalk(); return; }
   if (e.key === '\\') { togglePanel(); return; }
-  if (mode === 'table') { if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } return; }
+  if (mode === 'table') { if (editing && mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } return; }
   if (mode === 'view') { if (e.key === 'Escape') select(null); else if (e.key === 'f' || e.key === 'F') fit(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
@@ -1898,13 +1936,12 @@ $('#bPng').onclick = exportPNG;
 
 /* ============================== boot ============================== */
 D = loadInitial();
-document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setArea(b.dataset.mode));
+document.querySelectorAll('#editSeg button').forEach(b => b.onclick = () => setEditing(b.dataset.edit === '1'));
 $('#bPanel').onclick = () => togglePanel();
 $('#bHelp').onclick = () => openHelp();
-document.body.classList.toggle('view-mode', mode === 'view');
-document.body.classList.toggle('table-mode', mode === 'table');
 initTable();
-document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+syncModeBar();
 try { if (localStorage.getItem('decision-trees.panel') === 'collapsed') togglePanel(true); } catch(e) {}
 render(); renderPanel(); updateButtons();
 requestAnimationFrame(fit);

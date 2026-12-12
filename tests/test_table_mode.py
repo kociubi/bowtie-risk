@@ -41,7 +41,7 @@ async def main():
         print('noesc', await pg.evaluate("() => [...document.querySelectorAll('#tbl thead tr:first-child th')].map(t=>t.textContent).join('|')"))
         await pg.click('#tbl [data-tact=add-row]'); await pg.wait_for_timeout(200)
         print('cons', await pg.evaluate("() => D.consequences.at(-1).label"))
-        await pg.click('#modeSeg [data-mode=edit]'); await pg.wait_for_timeout(300)
+        await pg.click('#modeSeg [data-mode=diagram]'); await pg.wait_for_timeout(300)
         print('stage visible', await pg.evaluate("() => getComputedStyle(document.querySelector('#stage')).display"))
         await pg.reload(); await pg.wait_for_timeout(300)
         print('errors', errs)

@@ -16,7 +16,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - Threat likelihood (with best-guess defaults) alongside consequence severity
 - One primary type per threat (people, software, hardware, environment, third party, process) and consequence (financial, legal/regulatory, reputational, operational, customer, safety, privacy, environmental), shown as small icons with a key
 - View-mode filters: likelihood, severity, application, owner, barrier status, effectiveness, text search
-- Edit, View, Table and Present modes, each with a Help popup (`?`), including how to read a bowtie in View mode; collapsible side panel (`\`)
+- Diagram, Table and Present areas with a View / Edit switch (View is read-only), each with a Help popup (`?`), including how to read a bowtie in View mode; collapsible side panel (`\`)
 - Table mode: enter the bowtie as a grouped register (one row per barrier, threat or consequence cells spanning their barriers) with column groups for threat / consequence, barrier, escalation factor and escalation barrier. Columns follow the Show settings; edits update the diagram live. Export to Excel downloads both sides as an .xlsx workbook.
 - Presentation export to paginated PDF (via the browser's print dialog), or to a PowerPoint deck of 16:9 landscape slides with editable text
 - Save/open JSON; export SVG and PNG; autosave in browser local storage

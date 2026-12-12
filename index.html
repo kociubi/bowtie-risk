@@ -204,7 +204,14 @@ details.subsec[open]>summary::before{transform:rotate(45deg)}
 .btable td.c-desc textarea{max-height:72px;overflow:auto}.btable td.c-desc textarea:focus{max-height:320px}
 #tbl{display:none;position:absolute;inset:0;overflow:auto;background:#f7f8fb;padding:14px 16px 40px}
 body.table-mode #tbl{display:block}
+body.table-mode #bSvg,body.table-mode #bPng{display:none}
+#bSvg{background:#16a34a;color:#fff;border-color:#16a34a}#bSvg:hover{background:#15803d}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
+#editSeg{margin-left:6px}
+.btable .tro{display:inline-flex;align-items:center;gap:5px;padding:3px 4px;white-space:pre-wrap}.btable .tro .sw{flex:0 0 auto}
+.btable .tro-label{display:block;font-weight:600}.btable td.g-threat .tro-label{color:#16306f}.btable td.g-cons .tro-label{color:#741a1f}.btable td.g-ef .tro-label{color:#5c3f00}
+.btable .tapps.ro{border:0;cursor:pointer}.btable .tmd{font-size:12px;max-height:120px;overflow:auto;padding:0 4px}.btable .tmd p{margin:0 0 4px}
+#tbl .ttopv{font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer}#tbl .ttopv.tsel{box-shadow:inset 0 0 0 2px var(--accent)}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
 #tbl .xlgrp{display:inline-flex;align-items:center;gap:8px}
@@ -270,7 +277,8 @@ a.btn{text-decoration:none}
   </div>
   <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a></div>
   <div class="sep"></div>
-  <div class="seg" id="modeSeg"><button data-mode="edit" title="Edit the diagram">Edit</button><button data-mode="view" title="Read-only: click a box to see its details">View</button><button data-mode="table" title="Enter and edit the diagram as a table">Table</button><button data-mode="present" title="Paginated presentation and PDF">Present</button></div>
+  <div class="seg" id="modeSeg"><button data-mode="diagram" title="The bowtie diagram">Diagram</button><button data-mode="table" title="The bowtie as a table (register)">Table</button><button data-mode="present" title="Paginated presentation, PDF and PowerPoint">Present</button></div>
+  <div class="seg" id="editSeg" title="View is read-only: click an item to read its details. Edit lets you change it."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
   <div class="sep"></div>
   <button id="bNew" class="edit-only" title="New blank diagram">New</button>
   <button id="bTemplates" class="edit-only" title="Start from a standard bowtie">Templates</button>
@@ -2663,6 +2671,7 @@ function renderPanel(){
   // a different box was selected: start its details at the top instead of where the last one was scrolled
   if (renderPanel.lastSel !== sel) { renderPanel.lastSel = sel; requestAnimationFrame(() => { p.scrollTop = 0; }); }
   if (mode === 'view') { viewPanel(); return; }
+  if (mode === 'table' && !editing) { viewPanelBody(); return; }
   const f = findNode(sel);
   if (!f) { sel = null; p.innerHTML = diagramPanel(); filterLib(); return; }
   const it = f.item, k = f.kind, info = KIND_INFO[k];
@@ -3048,17 +3057,30 @@ function dtreeSection(f){
 }
 
 /* ============================== modes, view panel, presentation ============================== */
-let mode = (() => { try { const m = localStorage.getItem('bowtie-studio.mode'); return ['edit', 'view', 'table'].includes(m) ? m : 'edit'; } catch(e) { return 'edit'; } })();
+// Two choices in the toolbar: the area (Diagram, Table, Present) and, for Diagram and Table, View or Edit.
+// Internally mode is 'edit' or 'view' (diagram) or 'table'; `editing` says whether the table is editable.
+// Stored as edit, view, table or tview (table, read-only).
+let mode = 'edit', editing = true;
+(() => { let m; try { m = localStorage.getItem('bowtie-studio.mode'); } catch(e) {}
+  if (m === 'tview') { mode = 'table'; editing = false; } else if (['edit', 'view', 'table'].includes(m)) { mode = m; editing = m !== 'view'; } })();
 function setMode(m){
-  if (!['edit', 'view', 'table', 'present'].includes(m)) m = 'edit';
+  if (!['edit', 'view', 'table', 'tview', 'present'].includes(m)) m = 'edit';
   if (m === 'present') { openPresentation(); return; }
-  mode = m; try { localStorage.setItem('bowtie-studio.mode', m); } catch(e) {}
-  document.body.classList.toggle('view-mode', m === 'view');
-  document.body.classList.toggle('table-mode', m === 'table');
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (m === 'tview') { mode = 'table'; editing = false; } else { mode = m; editing = m !== 'view'; }
+  try { localStorage.setItem('bowtie-studio.mode', mode === 'table' && !editing ? 'tview' : mode); } catch(e) {}
+  syncModeBar();
   endInline(false); render(); renderPanel();
-  if (m !== 'table') requestAnimationFrame(fit);
+  if (mode !== 'table') requestAnimationFrame(fit);
 }
+function syncModeBar(present){
+  document.body.classList.toggle('view-mode', !editing);
+  document.body.classList.toggle('table-mode', mode === 'table');
+  const area = present ? 'present' : mode === 'table' ? 'table' : 'diagram';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === area));
+  document.querySelectorAll('#editSeg button').forEach(b => b.classList.toggle('on', (b.dataset.edit === '1') === editing));
+}
+const setArea = a => a === 'present' ? setMode('present') : setMode(a === 'table' ? (editing ? 'table' : 'tview') : (editing ? 'edit' : 'view'));
+const setEditing = on => setMode(mode === 'table' ? (on ? 'table' : 'tview') : (on ? 'edit' : 'view'));
 function togglePanel(force){
   const c = force != null ? force : !document.body.classList.contains('collapsed');
   document.body.classList.toggle('collapsed', c);
@@ -3263,7 +3285,7 @@ function openPresentation(){
   $('#pHelp').onclick = () => openHelp('present');
   $('#pPdf').onclick = () => { const t = document.title; document.title = fileBase(); window.print(); document.title = t; };
   $('#pPpt').onclick = () => { const b = $('#pPpt'); b.disabled = true; b.textContent = 'Exporting…'; exportPPTX().catch(err => toast('PowerPoint export failed: ' + err.message)).finally(() => { b.disabled = false; b.textContent = 'Export PowerPoint'; }); };
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === 'present'));
+  syncModeBar(true);
 }
 /* ---------- PowerPoint export ---------- */
 // Builds a .pptx (Office Open XML) in the browser with no libraries: a small ZIP writer (stored, no
@@ -3541,7 +3563,7 @@ function paginatePresentation(el){
 }
 function closePresentation(){
   $('#present').hidden = true; $('#present').innerHTML = ''; document.body.classList.remove('presenting');
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  syncModeBar();
 }
 
 /* ============================== Excel export ============================== */
@@ -3673,6 +3695,22 @@ function tblCell(kind, it, col, codes, span){
   const cls = `g-${kind}${it.id === sel ? ' tsel' : ''}`;
   const td = (inner, extra = '') => `<td class="${cls} c-${col}${extra}" data-row="${it.id}"${rs}>${inner}</td>`;
   const side = TBL.side;
+  if (!editing) {  // View: plain text, no inputs or buttons
+    const tag = (o, fallback = '') => o && o.label && o.label !== 'Not set' ? `<span class="tro"><i class="sw" style="background:${o.color || '#a3aab8'}"></i>${esc(o.label)}</span>` : fallback;
+    switch (col) {
+      case 'code': return td(`<span class="tcode">${esc(codes[it.id] || '')}</span>`);
+      case 'label': return td(`<div class="tro tro-label">${esc(it.label || 'Untitled')}</div>`);
+      case 'cat': { const c = catsFor(side)[it.cat]; return td(c ? `<span class="tro">${esc(c.label)}</span>` : ''); }
+      case 'likelihood': return td(tag(LIKE[it.likelihood]));
+      case 'severity': return td(tag(SEV[it.severity]));
+      case 'eff': return td(tag(EFF[it.eff] || EFF.unknown));
+      case 'status': return td(tag(STATUS[it.status]));
+      case 'type': case 'owner': case 'ref': return td(`<span class="tro">${esc(it[col] || '')}</span>`);
+      case 'apps': return td(`<div class="tapps ro">${(it.apps || []).filter(a => APP[a]).map(a => `<span class="chip app on" style="--c:${APP[a].c}">${esc(APP[a].code)}</span>`).join('')}</div>`);
+      case 'desc': return td(`<div class="md tmd">${md(it.desc) || ''}</div>`);
+    }
+    return td('');
+  }
   switch (col) {
     case 'code': return td(`<span class="tcode">${esc(codes[it.id] || '')}</span>`);
     case 'label': {
@@ -3705,15 +3743,17 @@ function renderTable(){
   const caret = inTbl && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   const side = TBL.side, nT = D.threats.length, nC = D.consequences.length;
   el.innerHTML = `<div class="ttop">
-      <div class="tcenter"><label class="f">Hazard</label><textarea rows="1" data-tid="hazard" data-tk="label">${esc(D.hazard.label)}</textarea></div>
-      <div class="tcenter"><label class="f">Top event</label><textarea rows="1" data-tid="top" data-tk="label">${esc(D.topEvent.label)}</textarea></div>
+      ${editing ? `<div class="tcenter"><label class="f">Hazard</label><textarea rows="1" data-tid="hazard" data-tk="label">${esc(D.hazard.label)}</textarea></div>
+      <div class="tcenter"><label class="f">Top event</label><textarea rows="1" data-tid="top" data-tk="label">${esc(D.topEvent.label)}</textarea></div>` :
+      `<div class="tcenter"><label class="f">Hazard</label><div class="ttopv${sel === 'hazard' ? ' tsel' : ''}" data-tsel="hazard">${esc(D.hazard.label)}</div></div>
+      <div class="tcenter"><label class="f">Top event</label><div class="ttopv${sel === 'top' ? ' tsel' : ''}" data-tsel="top">${esc(D.topEvent.label)}</div></div>`}
     </div>
     <div class="ttabs"><div class="seg"><button data-tside="L" class="${side === 'L' ? 'on' : ''}">Threats & preventive barriers <span class="cnt">${nT}</span></button><button data-tside="R" class="${side === 'R' ? 'on' : ''}">Consequences & mitigating barriers <span class="cnt">${nC}</span></button></div>
       <label class="check"><input type="checkbox" id="tEsc"${TBL.esc ? ' checked' : ''}> Escalation factors</label>
       <span class="xlgrp"><button id="tXlsx" class="xlbtn" title="Download both sides of the table as an Excel workbook (.xlsx)">⤓ Export to Excel</button><label class="check" title="Add each item's full description as a column in the Excel file"><input type="checkbox" id="tXlDesc"${TBL.xlDesc ? ' checked' : ''}> with long descriptions</label></span>
-      <span class="hint">Columns follow the <b>Show</b> settings in the panel. Click a row to edit its details there.</span></div>
+      <span class="hint">Columns follow the <b>Show</b> settings in the panel. ${editing ? 'Click a row to edit its details there.' : 'Click a row to read its details there. Switch to <b>Edit</b> to make changes.'}</span></div>
     <div class="twrap">${tableHTML(side)}</div>
-    <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
+    ${editing ? `<div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>` : ''}`;
   el.querySelectorAll('textarea').forEach(autoGrow);
   const wrap = el.querySelector('.twrap'); if (wrap) { wrap.scrollLeft = sx; wrap.scrollTop = sy; } el.scrollTop = oy;
   if (fkey) { const n = el.querySelector(fkey); if (n) { n.focus({preventScroll:true}); if (caret && n.setSelectionRange) try { n.setSelectionRange(caret[0], caret[1]); } catch(e) {} } }
@@ -3760,9 +3800,9 @@ const xlGroup = td => (td.className.match(/\bg-(threat|cons|barrier|ef|efb)\b/) 
 function exportTableXlsx(){
   const tpl = document.createElement('template'), title = D.title || 'Bowtie';
   const sheets = [['L', 'Threats & preventive'], ['R', 'Consequences & mitigating']].map(([side, name]) => {
-    // long descriptions follow the export checkbox, not the Show setting
-    const sd = D.settings.showDesc; D.settings.showDesc = !!TBL.xlDesc;
-    try { tpl.innerHTML = tableHTML(side); } finally { D.settings.showDesc = sd; }
+    // long descriptions follow the export checkbox, not the Show setting; cells are read from the editable markup
+    const sd = D.settings.showDesc, ed = editing; D.settings.showDesc = !!TBL.xlDesc; editing = true;
+    try { tpl.innerHTML = tableHTML(side); } finally { D.settings.showDesc = sd; editing = ed; }
     // second header row: the name column holds each item's short description; the description column is the long one
     tpl.content.querySelectorAll('thead tr:nth-child(2) th.c-label').forEach(th => { th.textContent += ' description'; });
     tpl.content.querySelectorAll('thead tr:nth-child(2) th.c-desc').forEach(th => { th.textContent = 'Long description'; });
@@ -3812,6 +3852,7 @@ function initTable(){
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && e.target.dataset.tk === 'label') { e.preventDefault(); e.target.blur(); } });
   el.addEventListener('click', e => {
     if (e.target.closest('#tXlsx')) { exportTableXlsx(); return; }
+    const ts = e.target.closest('[data-tsel]'); if (ts) { select(ts.dataset.tsel); return; }
     const s = e.target.closest('[data-tside]'); if (s) { TBL.side = s.dataset.tside; saveTbl(); renderTable(); return; }
     const p = e.target.closest('[data-tpick]'); if (p) { tblFocusRow(p.dataset.tpick, 'apps'); togglePanel(false); return; }
     const b = e.target.closest('[data-tact]');
@@ -3832,7 +3873,9 @@ function tblFocusAfter(id){ renderTable(); const t = document.querySelector(`#tb
 
 /* ============================== help ============================== */
 const HELP = {
-  edit:{title:'Edit mode', body:`
+  edit:{title:'Editing the diagram', body:`
+<h4>Diagram, Table, Present</h4>
+<ul><li>The toolbar has three areas: <b>Diagram</b> (the bowtie), <b>Table</b> (the same bowtie as a register) and <b>Present</b> (pages for PDF and PowerPoint). Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
 <h4>Build the diagram</h4>
 <ul><li><b>Start fast:</b> <b>Templates</b> opens a ready-made bowtie. <b>Guided builder</b> (<b>Builder</b> on narrower screens) walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
 <li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box and the colored buttons at the top of the panel add a barrier (green), an escalation factor (amber), or another threat (blue) or consequence (red), and move, duplicate or delete it. The panel scrolls back to the top each time you pick a different box.</li>
@@ -3848,7 +3891,7 @@ const HELP = {
 <li>Set where each application is hosted with its dropdown under <b>Applications</b> (shown when no box is selected). Options include the utility data center, the on-premise OT network, corporate or vendor cloud on Azure, AWS or Google Cloud, and SaaS. Vendor-operated apps get a dashed tag, cloud-hosted apps a cloud mark.</li>
 <li>On narrower screens the toolbar shortens its labels; hover a button for its full name.</li>
 <li>Export SVG for documents that need to scale, PNG for slides and email.</li></ul>`},
-  view:{title:'View mode: reading a bowtie', body:`
+  view:{title:'Viewing: how to read a bowtie', body:`
 <h4>What a bowtie shows</h4>
 <p>A bowtie diagram tells the story of one risk from cause to effect, and shows what keeps it under control. Read it from left to right.</p>
 <ul><li><b>Hazard</b> (black and yellow box at the top): something valuable or necessary that could cause harm if control over it is lost. It is normal business, not a failure.</li>
@@ -3869,7 +3912,9 @@ const HELP = {
 <ul><li>Click any box to read its full description and details in the panel. Nothing can be changed by accident.</li>
 <li>Open <b>Filter</b> in the panel to show only certain likelihoods, severities, types, apps, hosting, owners, statuses or effectiveness, or to search text. <b>Clear filters</b> resets them.</li>
 <li><kbd>F</kbd> fits the diagram to the screen; scroll to zoom and drag to pan.</li></ul>`},
-  table:{title:'Table mode', body:`
+  table:{title:'Table', body:`
+<h4>View or edit</h4>
+<ul><li>In <b>View</b> the table is read-only: values show as plain text and clicking a row shows its full details and formatted description in the side panel. Switch to <b>Edit</b> to type in cells, use the dropdowns and the add, move and delete buttons.</li></ul>
 <h4>Enter the bowtie as a table</h4>
 <ul><li>Use the tabs to switch between <b>Threats & preventive barriers</b> and <b>Consequences & mitigating barriers</b>. Hazard and top event are at the top.</li>
 <li>Each row is one barrier. A threat or consequence spans all of its barriers, and an escalation factor spans its escalation barriers. Click anywhere in a cell to select that item.</li>
@@ -3896,7 +3941,7 @@ const HELP = {
 function openHelp(which){
   let cur = which || (!$('#present').hidden ? 'present' : mode);
   if (!Object.prototype.hasOwnProperty.call(HELP, cur)) cur = 'edit';
-  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'view' ? 'View (reading a bowtie)' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
+  const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'view' ? 'Viewing (reading a bowtie)' : k === 'edit' ? 'Editing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
   openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
@@ -4112,6 +4157,7 @@ document.addEventListener('keydown', e => {
   if (!$('#present').hidden) { if (e.key === 'Escape') closePresentation(); return; }
   if (e.key === '\\') { togglePanel(); return; }
   if (mode === 'view') { if (e.key === 'Escape') select(null); else if (e.key === 'f' || e.key === 'F') fit(); return; }
+  if (mode === 'table' && !editing) { if (e.key === 'Escape') select(null); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   const f = findNode(sel);
@@ -4189,13 +4235,12 @@ $('#bPng').onclick = exportPNG;
 
 /* ============================== boot ============================== */
 D = loadInitial();
-document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setArea(b.dataset.mode));
+document.querySelectorAll('#editSeg button').forEach(b => b.onclick = () => setEditing(b.dataset.edit === '1'));
 $('#bPanel').onclick = () => togglePanel();
 $('#bHelp').onclick = () => openHelp();
-document.body.classList.toggle('view-mode', mode === 'view');
-document.body.classList.toggle('table-mode', mode === 'table');
 initTable();
-document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+syncModeBar();
 try { if (localStorage.getItem('bowtie-studio.panel') === 'collapsed') togglePanel(true); } catch(e) {}
 render(); renderPanel(); updateButtons();
 requestAnimationFrame(fit);

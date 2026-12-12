@@ -19,7 +19,7 @@ async def main():
         await pg.evaluate("__bowtie.select(__bowtie.data.threats[0].barriers[0].id)")
         await pg.screenshot(path=out('m1.png'))
         # view mode
-        await pg.click('#modeSeg [data-mode=view]'); await pg.wait_for_timeout(200)
+        await pg.click('#editSeg [data-edit=\"0\"]'); await pg.wait_for_timeout(200)
         await pg.evaluate("__bowtie.select(__bowtie.data.threats[0].id)")
         await pg.screenshot(path=out('m2.png'))
         await pg.click('#bPanel'); await pg.wait_for_timeout(200); await pg.click('#bFit')
