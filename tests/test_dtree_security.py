@@ -40,7 +40,11 @@ async def main():
             steps += [f"() => {{ D.cur = D.trees[{i}].id; __dtree.setMode('edit'); }}", "() => { let ids = []; walkNodes(tree().node, n => ids.push(n.id)); ids.slice(0, 6).forEach(id => __dtree.select(id)); }",
                       "() => __dtree.select(null)", "() => __dtree.setMode('view')", "() => { let ids = []; walkNodes(tree().node, n => ids.push(n.id)); ids.slice(0, 6).forEach(id => __dtree.select(id)); }",
                       "() => __dtree.setMode('table')", "() => document.querySelector('#tbl tbody td[data-row]')?.click()", "() => __dtree.setMode('present')",
-                      "() => { for (let k = 0; k < 6; k++) document.querySelector('#walk .wchoices button')?.click(); }", "() => closeWalk()"]
+                      "() => { for (let k = 0; k < 6; k++) document.querySelector('#walk .wchoices button')?.click(); }", "() => closeWalk()",
+                      # barrier picker: every scope, with a search and a pick
+                      "() => { __dtree.setMode('edit'); let id = null; walkNodes(tree().node, n => { if (!id && n.type === 'action') id = n.id; }); __dtree.select(id); document.querySelector('[data-lpopen]')?.click(); }",
+                      "() => { for (const b of document.querySelectorAll('[data-lpscope]')) { b.click(); const q = document.querySelector('#lpQ'); if (q) { q.value = 'a'; q.dispatchEvent(new Event('input', {bubbles:true})); } document.querySelector('.lpitem:not([disabled])')?.click(); } }",
+                      "() => document.querySelector('[data-lpclose]')?.click()"]
         for s in steps:
             try: await pg.evaluate(s)
             except Exception as e: print('step err', s[:50], str(e)[:80])

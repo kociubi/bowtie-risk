@@ -274,6 +274,13 @@ header>*{flex-shrink:0}
 @media (max-width:1400px){header #treeSel{max-width:150px}#zoomLabel,.brand{display:none}header{gap:2px}.sep{margin:0 2px}}
 /* ============================== decision trees ============================== */
 a.btn{text-decoration:none}
+.lpopen{margin:2px 0 8px;background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+.lpick{border:1px solid var(--line,#d9dde5);border-radius:8px;padding:8px;margin:4px 0 10px;background:var(--panel2,#fafbfc)}
+.lphead{display:flex;gap:6px;align-items:center;margin-bottom:6px}.lphead .seg{flex:1;display:flex}.lphead .seg button{flex:1;font-size:12px;padding:4px 6px}
+.lpclose{padding:2px 8px}.lpick select,.lpick input{width:100%;margin-bottom:6px;box-sizing:border-box}
+.lplist{max-height:300px;overflow:auto}.lpgrp{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;margin:6px 0 2px}
+.lpitem{display:block;width:100%;text-align:left;font-size:12.5px;padding:4px 6px;margin:1px 0;border-color:transparent;background:transparent;white-space:normal}
+.lpitem:hover:not(:disabled){background:#eef2ff;border-color:#c7d2fe}.lpitem:disabled{color:#2f9e5f;opacity:1}
 .chip.lk{cursor:default;gap:4px}.chip.lk b{cursor:pointer;margin-left:4px;color:var(--muted)}.chip.lk b:hover{color:#c4262e}.chip.lk-in{border-color:#2fb170}.chip.lk-lib{border-color:#e0a100}.chip.lk-none{border-color:#c4262e;text-decoration:line-through}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
@@ -478,6 +485,56 @@ function barrierChoices(t){
   for (const [k, v] of Object.entries(BT.barriers)) if (!out.some(x => sameItem(x.l, {key:k, label:v}))) out.push({l:{key:k, id:'', label:v}, group:'Bowtie Studio library'});
   return out;
 }
+// Library category of a Bowtie Studio barrier key (same split as the bowtie page's categories).
+function libCat(k){ return /^u_gm_/.test(k) ? 'gridmod' : /^u_/.test(k) ? 'ami' : /^h_/.test(k) ? 'hosting' : 'cyber'; }
+const LP_CATS = {all:'All categories', cyber:'Cybersecurity', ami:'Electric Utility - AMI and other', gridmod:'Electric Utility - Grid Modernization', hosting:'Hosting & cloud'};
+// Barrier picker state: scope 'tree' (this tree's threat or consequence in the linked bowtie), 'bowtie' (whole linked bowtie) or 'lib' (library).
+const LP = {open:false, scope:'', cat:'all', q:''};
+function lpScopes(t){
+  const out = [];
+  if (D.btLink) {
+    const r0 = [...D.btLink.threats, ...D.btLink.consequences].find(r => sameItem(r, rootOf(t)));
+    if (r0) out.push(['tree', 'This ' + (t.side === 'prevention' ? 'threat' : 'consequence')]);
+    out.push(['bowtie', 'Linked bowtie']);
+  }
+  out.push(['lib', 'Library']);
+  return out;
+}
+function lpChoices(t){
+  const scopes = lpScopes(t).map(x => x[0]);
+  if (!scopes.includes(LP.scope)) LP.scope = scopes[0];
+  let out;
+  if (LP.scope === 'lib') out = Object.entries(BT.barriers).filter(([k]) => LP.cat === 'all' || libCat(k) === LP.cat).map(([k, v]) => ({l:{key:k, id:'', label:v}, group:LP_CATS[libCat(k)]}));
+  else {
+    const rows = [...D.btLink.threats, ...D.btLink.consequences];
+    const use = LP.scope === 'tree' ? rows.filter(r => sameItem(r, rootOf(t))) : rows;
+    out = []; for (const r of use) for (const b of r.barriers) if (!out.some(x => sameItem(x.l, b))) out.push({l:b, group:r.label});
+  }
+  const q = LP.q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (q.length) out = out.filter(c => { const s = (linkLabel(c.l) + ' ' + c.group).toLowerCase(); return q.every(w => s.includes(w)); });
+  return out;
+}
+function lpResultsHTML(a){
+  const ch = lpChoices(tree()), max = 80; let grp = null, h = '';
+  ch.slice(0, max).forEach(c => {
+    if (c.group !== grp) { h += `<div class="lpgrp">${esc(c.group)}</div>`; grp = c.group; }
+    const has = a.links.some(l => sameItem(l, c.l));
+    h += `<button class="lpitem"${has ? ' disabled title="Already linked"' : ''} data-lpkey="${esc(c.l.key || '')}" data-lpid="${esc(c.l.id || '')}" data-aid="${esc(a.id)}">${has ? '✓ ' : '+ '}${esc(linkLabel(c.l))}</button>`;
+  });
+  if (!ch.length) h = `<div class="hint">No barriers match.</div>`;
+  else if (ch.length > max) h += `<div class="hint">Showing ${max} of ${ch.length}. Type to narrow the list.</div>`;
+  return h;
+}
+function linkPickerHTML(a){
+  if (!LP.open) return `<button class="lpopen" data-lpopen="1">+ Link a barrier…</button>`;
+  const t = tree(), sc = lpScopes(t); lpChoices(t);
+  let h = `<div class="lpick"><div class="lphead"><div class="seg lpscope">` + sc.map(([k, l]) => `<button data-lpscope="${k}"${LP.scope === k ? ' class="on"' : ''}>${esc(l)}</button>`).join('') + `</div><button class="lpclose" data-lpclose="1" title="Close">✕</button></div>`;
+  if (LP.scope === 'lib') h += `<select id="lpCat">` + Object.entries(LP_CATS).map(([k, l]) => `<option value="${k}"${LP.cat === k ? ' selected' : ''}>${esc(l)}</option>`).join('') + `</select>`;
+  h += `<input id="lpQ" type="search" placeholder="Search barriers…" value="${esc(LP.q)}" autocomplete="off">`;
+  if (!D.btLink) h += `<div class="hint">Link a bowtie (toolbar) to pick from its barriers instead of the whole library.</div>`;
+  return h + `<div class="lplist" id="lpList">${lpResultsHTML(a)}</div></div>`;
+}
+function lpAction(){ return mode === 'table' ? actionById(selAction) : (findNode(sel) && actionById(findNode(sel).node.actionId)); }
 // A trimmed copy of a bowtie: its threats and consequences, each with its barriers (escalation barriers included).
 function bowtieSnapshot(raw){
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -1213,10 +1270,7 @@ function actionFields(a){
   h += fText('Framework reference (e.g. RS.MI-01 · CIP-008)', a.id, 'ref', a.ref);
   h += `<label class="f">Bowtie barriers this action supports</label><div class="chips links">` +
     (a.links.length ? a.links.map((l, i) => { const st = linkStatus(l); return `<span class="chip lk lk-${st}" title="${st === 'in' ? 'Found in the bowtie' : st === 'lib' ? 'In the Bowtie Studio library, not in the linked bowtie' : 'Not found in the linked bowtie'}">${esc(linkLabel(l))}<b data-unlinkbar="${i}" data-aid="${esc(a.id)}" title="Remove link">×</b></span>`; }).join('') : '<span class="hint">None linked yet.</span>') + `</div>`;
-  const ch = barrierChoices(tree()); let grp = null;
-  h += `<select data-addlink="1" data-aid="${esc(a.id)}"><option value="">+ Link a barrier…</option>` + ch.map((c, i) => {
-    let o = ''; if (c.group !== grp) { o += (grp !== null ? '</optgroup>' : '') + `<optgroup label="${esc(c.group)}">`; grp = c.group; }
-    return o + `<option value="${i}"${a.links.some(l => sameItem(l, c.l)) ? ' disabled' : ''}>${esc(linkLabel(c.l))}</option>`; }).join('') + (grp !== null ? '</optgroup>' : '') + `</select>`;
+  h += linkPickerHTML(a);
   h += fText('Barrier notes', a.id, 'barriers', a.barriers);
   h += fMd(a.id, a.desc, 7);
   return h;
@@ -1676,6 +1730,7 @@ const HELP = {
 <ul><li>Each tree starts from a bowtie <b>threat</b> (prevention) or <b>consequence</b> (mitigation). Pick it in the tree panel.</li>
 <li>Each library action lists the <b>bowtie barriers</b> it supports. Starter actions come linked to Bowtie Studio library barriers, so they match any bowtie built from its templates.</li>
 <li><b>Use the bowtie open in Bowtie Studio</b> or <b>Link a bowtie file</b> to pick from your own diagram's threats, consequences and barriers, including ones you added yourself.</li>
+<li><b>+ Link a barrier…</b> opens a picker. <b>This threat</b> (or consequence) shows only the barriers on this tree's row of the linked bowtie, <b>Linked bowtie</b> shows all of its barriers, and <b>Library</b> lists the Bowtie Studio library by category. Type in the search box to narrow any of them.</li>
 <li>In Bowtie Studio, select a barrier and click <b>Open in Decision trees</b>: this page opens in View mode filtered to the actions linked to it.</li></ul>`},
   view:{title:'View mode: reading a decision tree', body:`
 <h4>Read from left to right</h4>
@@ -1941,6 +1996,7 @@ const BINDABLE = new Set(['title', 'theme', 'showBadges', 'showDesc', 'legend', 
   'phase', 'cat', 'disruption', 'time', 'reversible', 'evidence', 'tipoff', 'effort', 'approval', 'effect', 'cost', 'ref', 'barriers']);
 function onField(e){
   const el = e.target, key = el.dataset.bind;
+  if (el.id === 'lpQ') { LP.q = el.value.slice(0, 200); const a = lpAction(), l = $('#lpList'); if (a && l) l.innerHTML = lpResultsHTML(a); return; }
   if (el.id === 'fltQ') { FLT.q = el.value.trim(); render.fltOpen = true; render(); clearTimeout(onField.ft); onField.ft = setTimeout(() => { const pos = el.selectionStart; renderPanel(); const n = $('#fltQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 350); return; }
   if (!key || !BINDABLE.has(key)) return;
   const tgt = bindTarget(el); if (!tgt) return;
@@ -1952,7 +2008,7 @@ function onField(e){
 panel.addEventListener('input', onField);
 panel.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('filters')) { render.fltOpen = d.open; return; } if (!d.dataset || !d.dataset.sec) return; SECS[d.dataset.sec] = d.open; try { localStorage.setItem(SECS_KEY, JSON.stringify(SECS)); } catch(err) {} }, true);
 panel.addEventListener('change', e => {
-  if (e.target.dataset.addlink) { const a = actionById(e.target.dataset.aid), c = barrierChoices(tree())[Number(e.target.value)]; if (a && c && a.links.length < 30 && !a.links.some(l => sameItem(l, c.l))) mutate(() => { a.links.push({key:c.l.key, id:c.l.id, label:c.l.label}); }); return; }
+  if (e.target.id === 'lpCat') { if (own(LP_CATS, e.target.value)) LP.cat = e.target.value; renderPanel(); return; }
   if (e.target.dataset.rootpick) { const t = tree(), v = e.target.value; let it = null;
     if (v.startsWith('s:')) it = rootRows(t)[Number(v.slice(2))];
     else if (v.startsWith('k:')) { const k = v.slice(2), lib = t.side === 'prevention' ? BT.threats : BT.cons; if (own(lib, k)) it = {key:k, id:'', label:lib[k]}; }
@@ -1971,6 +2027,12 @@ panel.addEventListener('click', e => {
   const fl = e.target.closest('[data-flt]');
   const fb2 = e.target.closest('[data-fltbar]');
   if (fb2) { const r = fb2.dataset.fltbar; FLT.bar.has(r) ? FLT.bar.delete(r) : FLT.bar.add(r); render.fltOpen = true; render(); renderPanel(); return; }
+  if (e.target.closest('[data-lpopen]')) { LP.open = true; LP.q = ''; renderPanel(); requestAnimationFrame(() => { const q = $('#lpQ'); if (q) q.focus(); }); return; }
+  if (e.target.closest('[data-lpclose]')) { LP.open = false; renderPanel(); return; }
+  const lsc = e.target.closest('[data-lpscope]'); if (lsc) { LP.scope = lsc.dataset.lpscope; renderPanel(); return; }
+  const lpi = e.target.closest('[data-lpkey]');
+  if (lpi) { const a = actionById(lpi.dataset.aid), want = {key:lpi.dataset.lpkey, id:lpi.dataset.lpid}, c = lpChoices(tree()).find(x => (x.l.key || '') === want.key && (x.l.id || '') === want.id);
+    if (a && c && a.links.length < 30 && !a.links.some(l => sameItem(l, c.l))) { const st = $('#panel').scrollTop; mutate(() => { a.links.push({key:c.l.key, id:c.l.id, label:c.l.label}); }); requestAnimationFrame(() => { $('#panel').scrollTop = st; }); } return; }
   const ul = e.target.closest('[data-unlinkbar]');
   if (ul) { const a = actionById(ul.dataset.aid), i = Number(ul.dataset.unlinkbar); if (a && a.links[i]) mutate(() => { a.links.splice(i, 1); }); return; }
   if (fl && own(FLT_FIELDS, fl.dataset.flt)) { const set = FLT[fl.dataset.flt]; const v = fl.dataset.v; set.has(v) ? set.delete(v) : set.add(v); render.fltOpen = true; render(); renderPanel(); return; }
