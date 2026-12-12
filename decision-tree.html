@@ -319,6 +319,37 @@ body.table-mode #bAddTree{display:none}
 .wlog time{color:var(--muted);font-size:11.5px;margin-right:4px}
 .wnote{width:100%;margin-top:14px}
 #tbl .btable td select{min-width:116px}#tbl .btable td.c-time select,#tbl .btable td.c-effort select,#tbl .btable td.c-cost select,#tbl .btable td.c-tipoff select,#tbl .btable td.c-effect select{min-width:104px}#tbl .btable td.c-reversible select,#tbl .btable td.c-approval select,#tbl .btable td.c-evidence select{min-width:150px}#tbl .btable td.c-ref,#tbl .btable td.c-owner,#tbl .btable td.c-barriers{min-width:150px}
+#gsearch{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:60;display:flex;justify-content:center;align-items:flex-start;padding-top:9vh}
+#gsearch[hidden]{display:none}
+.gsbox{width:min(720px,94vw);max-height:78vh;display:flex;flex-direction:column;background:#fff;color:#1b2333;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+.gsin{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #e5e8ef;color:#6b7280}
+.gsin input{flex:1;border:0;outline:0;font-size:16px;color:#1b2333;background:transparent;padding:4px 0}
+.gsbox kbd{font:11px/1 ui-monospace,monospace;border:1px solid #d6dae3;border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:#fafbfc;color:#4b5563}
+.gschips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}.gschips:empty{display:none}
+.gschips button{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #d6dae3;background:#fff;color:#374151;cursor:pointer}
+.gschips button span{color:#6b7280;margin-left:2px}.gschips button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}.gschips button.on span{color:#e0e7ff}
+.gsres{overflow:auto;padding:4px 8px 10px;flex:1}
+.gssec{font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:.04em;margin:12px 6px 2px;border-bottom:1px solid #eef0f4;padding-bottom:3px}
+.gssec span,.gskind span{font-weight:500;color:#9aa1ad;margin-left:4px}
+.gskind{font-size:11.5px;font-weight:600;color:#6b7280;margin:8px 6px 2px}
+.gsitem{display:flex;align-items:flex-start;gap:9px;padding:6px 8px;border-radius:7px;cursor:pointer}
+.gsitem.act{background:#eef2ff}
+.gsdot{width:10px;height:10px;border-radius:3px;margin-top:4px;flex:none}
+.gst{flex:1;min-width:0}.gsl{font-size:13.5px}.gsc{font-size:12px;color:#6b7280;margin-top:1px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gsc i{font-style:normal;color:#9aa1ad}
+.gsitem mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px}
+.gsgo{font-size:11px;color:#4f46e5;white-space:nowrap;margin-top:2px;opacity:0}.gsitem.act .gsgo{opacity:1}
+.gsmore{margin:2px 0 0 26px;font-size:12px;border:0;background:none;color:#4f46e5;cursor:pointer;padding:2px}
+.gsempty{padding:24px 12px;color:#6b7280;font-size:13px;text-align:center}
+.gsfoot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #e5e8ef;font-size:12px;color:#6b7280;flex-wrap:wrap}
+.gsfoot .gskeys{margin-left:auto}.gsfoot button{font-size:12px}
+#bSearch{display:inline-flex;align-items:center;gap:4px}
+.gsflash{animation:gsflash 1.8s ease-out}
+@keyframes gsflash{0%,40%{filter:drop-shadow(0 0 0 #f59e0b) drop-shadow(0 0 10px #f59e0b)}100%{filter:none}}
+td.gsflash{animation:gsflashtd 1.8s ease-out}
+@keyframes gsflashtd{0%,40%{background:#fde68a}100%{background:transparent}}
+#gsBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:#1e1b4b;color:#fff;border-radius:999px;padding:5px 6px 5px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#gsBar[hidden]{display:none}#gsBar button{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff;color:#1e1b4b;border:0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -359,6 +390,7 @@ body.table-mode #bAddTree{display:none}
   <button id="bSvg" title="Export as SVG"><span class="w-lg">Export </span>SVG</button>
   <button id="bPng" class="primary" title="Export as PNG"><span class="w-lg">Export </span>PNG</button>
   <div class="sep"></div>
+  <button id="bSearch" title="Search everything (Ctrl+K or /)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="w-md"> Search</span></button>
   <button id="bHelp" class="helpbtn" title="Help for this mode (?)">?<span class="w-md"> Help</span></button>
   <button id="bPanel" title="Show or hide the side panel (\)">Panel ⟩</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
@@ -1757,11 +1789,12 @@ const HELP = {
 <li>The decision log on the right records each step with the time. <b>Export log</b> saves it as a Markdown file for the after-action review.</li>
 <li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
 };
+const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search every tree in this file (questions, answers, outcomes and notes), the action library, the starter actions and the starter trees.</li><li>Results are grouped: <b>In this file</b>, <b>Starter library</b>, <b>Starter trees</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a step opens its tree and flashes it. An action goes to where it is used, or to its Table row if no tree uses it. A starter action is added to this file's library. A starter tree opens the dialog at that card.</li></ul>`;
 function openHelp(which){
   let cur = which || (!$('#walk').hidden ? 'present' : mode);
   if (!own(HELP, cur)) cur = 'edit';
   const tabs = Object.entries(HELP).map(([k, v]) => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'present' ? 'Walk through' : k === 'edit' ? 'Editing' : k === 'view' ? 'Viewing' : k.charAt(0).toUpperCase() + k.slice(1)}</button>`).join('');
-  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
+  openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}${cur !== 'present' ? GS_HELP : ''}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
 }
@@ -2100,12 +2133,15 @@ inline.addEventListener('blur', () => endInline(true));
 
 /* keyboard */
 document.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (GS.isOpen) return;
+  if (mod && e.key.toLowerCase() === 'k' && modal.hidden) { e.preventDefault(); GS.open(); return; }
   if (!modal.hidden) { if (e.key === 'Escape') closeModal(); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? FILELINK.saveAs() : FILELINK.save(); return; }
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
   if (e.key === '?') { openHelp(); return; }
+  if (e.key === '/' && $('#walk').hidden) { e.preventDefault(); GS.open(); return; }
   if (!$('#walk').hidden) { if (e.key === 'Escape') closeWalk(); return; }
   if (e.key === '\\') { togglePanel(); return; }
   if (mode === 'table') { if (editing && mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } return; }
@@ -2307,6 +2343,167 @@ function applyHash(){
 applyHash();
 window.addEventListener('hashchange', applyHash);
 window.__dtree = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openWalk, addTemplate, TEMPLATES };
+/* ============================== global search (experimental) ============================== */
+// A search popup (🔍 button, Ctrl+K or /). The page supplies the items; results are grouped by section, then by type.
+// cfg: collect() -> [{sec, kind, color, label, crumb, fields:[[name, text], ...], go, pick()}], kinds: {kind: plural title}, secs: [section order],
+//      footer(results) -> html, onFooter(el), placeholder
+function makeGlobalSearch(cfg){
+  const ov = document.createElement('div'); ov.id = 'gsearch'; ov.hidden = true;
+  ov.innerHTML = `<div class="gsbox" role="dialog" aria-label="Search"><div class="gsin"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>` +
+    `<input id="gsQ" type="search" autocomplete="off" spellcheck="false" maxlength="200"><kbd>Esc</kbd></div><div class="gschips" id="gsChips"></div><div class="gsres" id="gsRes"></div><div class="gsfoot" id="gsFoot"></div></div>`;
+  document.body.appendChild(ov);
+  const q = ov.querySelector('#gsQ'); q.placeholder = cfg.placeholder || 'Search…';
+  let items = [], shown = [], act = 0, chip = 'all', results = [];
+  const terms = s => s.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function match(it, ts){
+    let score = 0, where = null;
+    for (const t of ts) {
+      let hit = false;
+      for (let i = 0; i < it.fields.length; i++) {
+        const v = it.fields[i][1] || '', p = v.toLowerCase().indexOf(t);
+        if (p < 0) continue;
+        hit = true; score += i === 0 ? (p === 0 ? 6 : 4) : 1;
+        if (i > 0 && !where) where = [it.fields[i][0], v, p];
+        break;
+      }
+      if (!hit) return null;
+    }
+    const lab = (it.fields[0][1] || '').toLowerCase();
+    return {score, where: ts.every(t => lab.includes(t)) ? null : where};
+  }
+  function hl(text, ts){
+    if (!ts.length) return esc(text);
+    const parts = String(text).split(new RegExp('(' + ts.map(reEsc).join('|') + ')', 'ig'));
+    return parts.map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
+  }
+  function snippet(v, p){ const a = Math.max(0, p - 40), s = v.slice(a, p + 90).replace(/\s+/g, ' '); return (a ? '…' : '') + s + (p + 90 < v.length ? '…' : ''); }
+  function draw(){
+    const ts = terms(q.value);
+    const res = $('#gsRes'), chips = $('#gsChips'), foot = $('#gsFoot');
+    if (!ts.length) { results = []; shown = []; chips.innerHTML = ''; res.innerHTML = `<div class="gsempty">${cfg.emptyHint || 'Type to search.'}</div>`; foot.innerHTML = keysHint(); return; }
+    results = items.map(it => { const m = match(it, ts); return m && Object.assign({it}, m); }).filter(Boolean);
+    const kinds = Object.keys(cfg.kinds), secs = cfg.secs;
+    results.sort((a, b) => secs.indexOf(a.it.sec) - secs.indexOf(b.it.sec) || kinds.indexOf(a.it.kind) - kinds.indexOf(b.it.kind) || b.score - a.score);
+    const cnt = {}; results.forEach(r => { cnt[r.it.kind] = (cnt[r.it.kind] || 0) + 1; });
+    if (chip !== 'all' && !cnt[chip]) chip = 'all';
+    chips.innerHTML = `<button data-gschip="all"${chip === 'all' ? ' class="on"' : ''}>All <span>${results.length}</span></button>` +
+      kinds.filter(k => cnt[k]).map(k => `<button data-gschip="${k}"${chip === k ? ' class="on"' : ''}>${esc(cfg.kinds[k])} <span>${cnt[k]}</span></button>`).join('');
+    const vis = results.filter(r => chip === 'all' || r.it.kind === chip);
+    shown = []; let h = '';
+    for (const s of secs) {
+      const inSec = vis.filter(r => r.it.sec === s); if (!inSec.length) continue;
+      h += `<div class="gssec">${esc(s)} <span>${inSec.length}</span></div>`;
+      for (const k of kinds) {
+        const g = inSec.filter(r => r.it.kind === k); if (!g.length) continue;
+        h += `<div class="gskind">${esc(cfg.kinds[k])} <span>${g.length}</span></div>`;
+        const lim = chip === 'all' ? 8 : 200;
+        for (const r of g.slice(0, lim)) {
+          const n = shown.push(r) - 1, it = r.it;
+          h += `<div class="gsitem" data-gsi="${n}"><span class="gsdot" style="background:${it.color}"></span><div class="gst"><div class="gsl">${hl(it.label || '(untitled)', ts)}</div>` +
+            ((it.crumb || r.where) ? `<div class="gsc">${it.crumb ? esc(it.crumb) : ''}${it.crumb && r.where ? ' · ' : ''}${r.where ? `<i>in ${esc(r.where[0])}:</i> ${hl(snippet(r.where[1], r.where[2]), ts)}` : ''}</div>` : '') +
+            `</div>${it.go ? `<span class="gsgo">${esc(it.go)}</span>` : ''}</div>`;
+        }
+        if (g.length > lim) h += `<button class="gsmore" data-gschip="${k}">Show all ${g.length} ${esc(cfg.kinds[k].toLowerCase())}</button>`;
+      }
+    }
+    res.innerHTML = h || `<div class="gsempty">No matches for “${esc(q.value.trim())}”.</div>`;
+    act = Math.min(act, Math.max(0, shown.length - 1)); mark();
+    foot.innerHTML = (cfg.footer ? cfg.footer(results) : '') + keysHint();
+  }
+  const keysHint = () => `<span class="gskeys"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</span>`;
+  function mark(){ ov.querySelectorAll('.gsitem').forEach(e => e.classList.toggle('act', Number(e.dataset.gsi) === act)); const e = ov.querySelector('.gsitem.act'); if (e) e.scrollIntoView({block:'nearest'}); }
+  function pick(n){ const r = shown[n]; if (!r) return; close(); r.it.pick(); }
+  function open(){ if (cfg.canOpen && !cfg.canOpen()) return; items = cfg.collect(); ov.hidden = false; act = 0; q.focus(); q.select(); draw(); }
+  function close(){ ov.hidden = true; }
+  q.addEventListener('input', () => { act = 0; draw(); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); act = Math.min(act + 1, shown.length - 1); mark(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act - 1, 0); mark(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(act); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    e.stopPropagation();
+  });
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
+  ov.addEventListener('mousemove', e => { const i = e.target.closest('.gsitem'); if (i && Number(i.dataset.gsi) !== act) { act = Number(i.dataset.gsi); mark(); } });
+  ov.addEventListener('click', e => {
+    const c = e.target.closest('[data-gschip]'); if (c) { chip = c.dataset.gschip; act = 0; draw(); q.focus(); return; }
+    const i = e.target.closest('.gsitem'); if (i) { pick(Number(i.dataset.gsi)); return; }
+    if (cfg.onFooter && e.target.closest('#gsFoot [data-gsact]')) { const a = e.target.closest('[data-gsact]').dataset.gsact; close(); cfg.onFooter(a, results, q.value.trim()); }
+  });
+  return {open, close, get isOpen(){ return !ov.hidden; }};
+}
+const gsPlain = v => String(v || '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]+/g, '');
+function gsFlash(el){ if (!el) return; el.classList.remove('gsflash'); void el.getBoundingClientRect(); el.classList.add('gsflash'); setTimeout(() => el.classList.remove('gsflash'), 1800); }
+// Decision tree page: search every tree in this file, its action library, the starter actions and the starter trees.
+function gsCenter(id){
+  const el = stage.querySelector(`[data-id="${CSS.escape(id)}"]`); if (!el) return;
+  const b = el.getBBox(), r = stage.getBoundingClientRect();
+  if (view.k < 0.7) view.k = 0.9;
+  view.x = r.width / 2 - (b.x + b.width / 2) * view.k; view.y = r.height / 2 - (b.y + b.height / 2) * view.k;
+  applyView(); gsFlash(el);
+}
+const gsLater = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+function gsTree(treeId, nodeId){
+  if (!D.trees.some(t => t.id === treeId)) return;
+  const switched = D.cur !== treeId;
+  if (switched) { D.cur = treeId; sel = null; commit(); }
+  if (mode === 'table') setMode(editing ? 'edit' : 'view');
+  else if (switched) requestAnimationFrame(fit);
+  gsLater(() => { if (nodeId) { select(nodeId); gsCenter(nodeId); } else fit(); });
+}
+function gsActionRow(id){
+  if (mode !== 'table') setMode(editing ? 'table' : 'tview');
+  if (tblScope === 'tree' && !usesOf(id).some(u => u.tree === tree())) setTblScope('all');
+  selAction = id; renderTable(); renderPanel();
+  gsLater(() => { const td = document.querySelector(`#tbl td[data-row="${CSS.escape(id)}"]`); if (td) { td.scrollIntoView({block:'center', inline:'nearest'}); gsFlash(td); } });
+}
+function gsAction(id){
+  if (mode === 'table') return gsActionRow(id);
+  const u = usesOf(id), here = u.find(x => x.tree === tree()) || u[0];
+  if (here) gsTree(here.tree.id, here.node.id); else gsActionRow(id);
+}
+function gsStarter(key){
+  const have = D.actions.find(a => a.key === key);
+  if (have) { gsAction(have.id); return; }
+  if (!editing) setEditing(true);
+  const a = libAction(key); mutate(() => { D.actions.push(a); });
+  toast(`Added “${a.name}” to this file's action library`); gsActionRow(a.id);
+}
+async function gsTemplate(id){
+  await openTemplates();
+  const c = document.querySelector(`#mBody [data-tpl="${CSS.escape(id)}"], #mBody [data-ctpl="${CSS.escape(id)}"]`);
+  if (c) { c.scrollIntoView({block:'center'}); gsFlash(c); }
+}
+const GS = makeGlobalSearch({
+  placeholder:'Search trees, steps, actions and starter trees…',
+  emptyHint:'Search every tree in this file (questions, answers, outcomes, actions and notes), the action library, the starter actions and the starter trees.',
+  secs:['In this file', 'Starter library', 'Starter trees'],
+  kinds:{tree:'Trees', trigger:'Triggers', decision:'Questions', outcome:'Outcomes', step:'Action steps', action:'Actions', template:'Starter trees'},
+  canOpen: () => $('#walk').hidden,
+  collect(){
+    const out = [], sec = 'In this file';
+    for (const t of D.trees) {
+      out.push({sec, kind:'tree', color:'#4f46e5', label:t.name, crumb:(t.side === 'prevention' ? 'Threat: ' : 'Consequence: ') + (t.root || '—'), fields:[['name', t.name], ['threat or consequence', t.root], ['description', gsPlain(t.desc)], ['owner', t.owner]], go:'Open', pick:() => gsTree(t.id)});
+      walkNodes(t.node, (n, p) => {
+        if (n.type === 'action') { const a = actionById(n.actionId); if (a) return; }   // linked steps are found through their action
+        const kind = n.type === 'action' ? 'step' : n.type;
+        out.push({sec, kind, color:(TYPES[n.type] || TYPES.action).color, label:nodeLabel(n), crumb:t.name + (p ? ' · after ' + nodeLabel(p) : ''), fields:[['text', nodeLabel(n)], ['answer', n.answer], ['notes', gsPlain(n.desc)]], go:'Go to', pick:() => gsTree(t.id, n.id)});
+      });
+    }
+    for (const a of D.actions) {
+      const u = usesOf(a.id), names = [...new Set(u.map(x => x.tree.name))];
+      out.push({sec, kind:'action', color:TYPES.action.color, label:a.name, crumb:u.length ? 'Used in ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ` and ${names.length - 2} more` : '') : 'Not used in any tree',
+        fields:[['name', a.name], ['description', gsPlain(a.desc)], ['owner', a.owner], ['reference', a.ref], ['barrier notes', a.barriers], ['linked barriers', a.links.map(linkLabel).join(' · ')]], go:u.length && mode !== 'table' ? 'Go to' : 'Show in table', pick:() => gsAction(a.id)});
+    }
+    const have = new Set(D.actions.map(a => a.key).filter(Boolean));
+    for (const [k, v] of Object.entries(LIB)) if (!have.has(k)) out.push({sec:'Starter library', kind:'action', color:'#94a3b8', label:v[0], crumb:(CATS[v[2]] || '') + (v[11] ? ' · ' + v[11] : ''), fields:[['name', v[0]], ['description', gsPlain(v[12])], ['reference', v[11]]], go:'Add to file', pick:() => gsStarter(k)});
+    for (const t of TEMPLATES) out.push({sec:'Starter trees', kind:'template', color:'#64748b', label:t.name, crumb:t.cat + ' · ' + (t.side === 'prevention' ? 'Threat: ' : 'Consequence: ') + t.root, fields:[['name', t.name], ['threat or consequence', t.root], ['description', gsPlain(t.desc)], ['source', t.src]], go:'Show', pick:() => gsTemplate(t.id)});
+    for (const t of TPL.list()) out.push({sec:'Starter trees', kind:'template', color:'#64748b', label:t.name, crumb:'Custom · ' + t.category, fields:[['name', t.name], ['category', t.category], ['description', gsPlain(t.desc)]], go:'Show', pick:() => gsTemplate(t.id)});
+    return out;
+  }
+});
+$('#bSearch').onclick = () => GS.open();
 </script>
 </body>
 </html>
