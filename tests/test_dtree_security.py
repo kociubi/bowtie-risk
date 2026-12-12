@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, DTREE_URL, CHROME, out
 import asyncio, json, tempfile
 from playwright.async_api import async_playwright
 # Decision tree page: hostile strings in every field, tampered storage, a malicious file, and CSP blocking network access.
@@ -9,7 +9,7 @@ try { if (!sessionStorage.getItem('dt-seeded')) { localStorage.setItem('decision
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True); pg = await ctx.new_page(); errs = []; msgs = []
+        ctx = await b.new_context(accept_downloads=True); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []; msgs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: msgs.append(m.text))
         await pg.add_init_script(INIT)
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(300)

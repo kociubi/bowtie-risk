@@ -1,10 +1,10 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, APP_URL, CHROME, out
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True); pg = await ctx.new_page()
+        ctx = await b.new_context(accept_downloads=True); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page()
         msgs=[]; pg.on('console', lambda m: msgs.append(m.text)); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL)
         for bid in ['#bPng','#bSvg','#bSave']:

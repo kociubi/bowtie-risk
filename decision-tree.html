@@ -113,6 +113,9 @@ body.view-mode .edit-only{display:none}
 .fpop[hidden]{display:none}
 .fpop button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;white-space:nowrap}
 .fpop button:hover,.fpop button:focus-visible{background:var(--soft)}
+.fcheck{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:13px;cursor:pointer;white-space:nowrap}.fcheck:has(input:disabled){opacity:.55;cursor:default}
+.fname{position:relative;padding:5px 6px;color:#b4bac6;border-color:transparent;background:transparent;line-height:0}.fname.linked{color:var(--ink)}
+.fname.dirty::after{content:'';position:absolute;top:2px;right:1px;width:7px;height:7px;border-radius:50%;background:#d97706;box-shadow:0 0 0 1.5px #fff}
 .fpop .fsep{height:1px;background:var(--line);margin:4px 2px}.fpop .fkey{font-size:11px;color:var(--muted)}
 #bFile[aria-expanded=true]{background:var(--soft)}
 body.view-mode .fpop .edit-only{display:none}
@@ -265,8 +268,8 @@ header>*{flex-shrink:0}
 @media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
 @media (max-width:1320px){#zoomLabel,.brand{display:none}header{gap:2px}}
-@media (max-width:1500px){#treeSel{max-width:170px}#toolSeg a,.seg button{padding-left:9px;padding-right:9px}}
-@media (max-width:1400px){#treeSel{max-width:130px}#zoomLabel,.brand{display:none}header{gap:2px}.sep{margin:0 2px}}
+@media (max-width:1500px){header #treeSel{max-width:190px}#toolSeg a,.seg button{padding-left:9px;padding-right:9px}}
+@media (max-width:1400px){header #treeSel{max-width:150px}#zoomLabel,.brand{display:none}header{gap:2px}.sep{margin:0 2px}}
 /* ============================== decision trees ============================== */
 a.btn{text-decoration:none}
 .chip.lk{cursor:default;gap:4px}.chip.lk b{cursor:pointer;margin-left:4px;color:var(--muted)}.chip.lk b:hover{color:#c4262e}.chip.lk-in{border-color:#2fb170}.chip.lk-lib{border-color:#e0a100}.chip.lk-none{border-color:#c4262e;text-decoration:line-through}
@@ -329,8 +332,12 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
       <button id="bTemplates" class="edit-only" role="menuitem" title="Add a starter tree">Add a starter tree…</button>
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .json decision tree file">Open…</button>
-      <button id="bSave" role="menuitem" title="Save as .json">Save<span class="fkey">Ctrl+S</span></button>
+      <button id="bSave" role="menuitem" title="Save to the current file, or choose one">Save<span class="fkey">Ctrl+S</span></button>
+      <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
+      <div class="fsep"></div>
+      <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
+  <button id="bFileName" class="fname" title="Not saved to a file yet"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 2.5h8.5l2.5 2.5v8.5h-11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 2.5v3.5h5v-3.5M4.8 13.5v-4h6.4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
   <div class="sep edit-only"></div>
   <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶<span class="w-md"> Undo</span></button>
   <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷<span class="w-md"> Redo</span></button>
@@ -881,7 +888,7 @@ function loadInitial(){
   try { const s = localStorage.getItem(STORE_KEY); if (s) return normalize(JSON.parse(s)); } catch(e) {}
   return templateFile('ransomware');
 }
-function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} }
+function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} if (window.FILELINK) FILELINK.changed(); }
 function snapshot(){ return JSON.stringify(D); }
 function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
 function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
@@ -1653,7 +1660,7 @@ const HELP = {
 <ul><li><kbd>Tab</kbd> adds a next step (an answer on a decision) · <kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use <b>File ▸ Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep a .json file you can share, and <b>File ▸ Open…</b> to load one.</li>
+<ul><li>Your work saves automatically in this browser. Use <b>File ▸ Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, Save writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk icon next to File to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead.</li>
 <li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools.</li></ul>
 <h4>Link to the bowtie</h4>
 <ul><li>Each tree starts from a bowtie <b>threat</b> (prevention) or <b>consequence</b> (mitigation). Pick it in the tree panel.</li>
@@ -1875,7 +1882,7 @@ document.addEventListener('keydown', e => {
   if (!modal.hidden) { if (e.key === 'Escape') closeModal(); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveJSON(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? FILELINK.saveAs() : FILELINK.save(); return; }
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
   if (e.key === '?') { openHelp(); return; }
   if (!$('#walk').hidden) { if (e.key === 'Escape') closeWalk(); return; }
@@ -1902,10 +1909,7 @@ function download(blob, name){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-function saveJSON(){
-  download(new Blob([JSON.stringify(Object.assign({format:'decision-trees', version:1}, D), null, 2)], {type:'application/json'}), fileBase() + '.dtree.json');
-  toast('Saved ' + fileBase() + '.dtree.json');
-}
+function saveJSON(){ return FILELINK.save(); }
 function exportSVGString(){
   const out = buildSVG({ui:false});
   const b = out.bbox;
@@ -1931,22 +1935,25 @@ $('#btFile').addEventListener('change', e => {
   file.text().then(txt => { let raw; try { raw = JSON.parse(txt); } catch(err) { toast('Could not read: ' + err.message); return; } linkBowtie(raw, 'from ' + file.name); });
   e.target.value = '';
 });
+// Load a file of trees from text; true when it worked.
+function openText(txt, fname){
+  const file = {name:fname};
+  try { const raw = JSON.parse(txt); if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Open it in Bowtie Studio.'); const d = normalize(raw); mutate(() => { D = d; sel = null; selAction = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); return true; }
+  catch (err) { toast('Could not open: ' + err.message); return false; }
+}
 $('#file').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
-  file.text().then(txt => {
-    try { const raw = JSON.parse(txt); if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Open it in Bowtie Studio.'); const d = normalize(raw); mutate(() => { D = d; sel = null; selAction = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); }
-    catch (err) { toast('Could not open: ' + err.message); }
-  });
+  file.text().then(txt => { if (openText(txt, file.name)) FILELINK.opened(file.name); });
   e.target.value = '';
 });
 
 /* toolbar */
-$('#bNew').onclick = () => { mutate(() => { D = blankFile(); sel = null; selAction = null; }); fit(); toast('New file (Undo to get the old one back)'); };
+$('#bNew').onclick = () => { mutate(() => { D = blankFile(); sel = null; selAction = null; }); FILELINK.detach(); fit(); toast('New file (Undo to get the old one back)'); };
 $('#bTemplates').onclick = openTemplates;
 $('#bAddTree').onclick = () => doAct('add-tree');
 $('#treeSel').onchange = e => { if (D.trees.some(t => t.id === e.target.value)) { D.cur = e.target.value; sel = null; commit(); requestAnimationFrame(fit); } };
-$('#bOpen').onclick = () => $('#file').click();
-$('#bSave').onclick = saveJSON;
+$('#bOpen').onclick = () => FILELINK.open();
+$('#bSave').onclick = () => FILELINK.save();
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
 $('#bZoomIn').onclick = () => zoomAt(1.2);
@@ -1973,6 +1980,77 @@ $('#bPng').onclick = exportPNG;
   }, true);
   window.addEventListener('resize', close); window.addEventListener('blur', close);
 })();
+
+/* ============================== file link: Save, Save As, auto-save ============================== */
+// Where the File System Access API exists (Chrome, Edge), Open and Save As keep a link to the real file, so Save writes
+// straight back to it and auto-save can update it every 5 minutes. Elsewhere Save and Save As download a copy and Open
+// uses a file upload. The link lasts until the page is reloaded; your work is always kept in this browser as well.
+function makeFileLink(c){
+  const can = () => typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function';
+  let handle = null, name = '', dirty = false, saved = null, auto = false;
+  try { auto = localStorage.getItem(c.autoKey) === '1'; } catch(e) {}
+  const types = [{description:c.label, accept:{'application/json':['.json']}}];
+  const time = d => d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  function show(){
+    const b = document.getElementById('bFileName');
+    if (b) {
+      b.classList.toggle('linked', !!name); b.classList.toggle('dirty', !!name && dirty);
+      b.title = name ? `${name}\n${saved ? (handle ? 'Saved ' : 'Downloaded ') + time(saved) : 'Opened'}${dirty ? ' · unsaved changes' : ''}` +
+        (handle ? (auto ? '\nAuto-save on: every 5 minutes' : '\nAuto-save off') : can() ? '' : '\nThis browser downloads a copy on Save') + '\nClick to save'
+        : 'Not saved to a file yet (your work is kept in this browser). Click to save.';
+      b.setAttribute('aria-label', name ? 'File: ' + name + (dirty ? ' (unsaved changes)' : '') : 'Not saved to a file yet');
+    }
+    const cb = document.getElementById('fAuto');
+    if (cb) { cb.checked = auto; cb.disabled = !can(); cb.closest('label').title = can() ? 'Every 5 minutes, save changes to the file you opened or saved' : 'Auto-save needs Chrome or Edge, which can write to the file directly'; }
+  }
+  async function write(h, ask){
+    if (h.queryPermission && await h.queryPermission({mode:'readwrite'}) !== 'granted') {
+      if (!ask || !h.requestPermission || await h.requestPermission({mode:'readwrite'}) !== 'granted') throw new Error('permission to write the file was not given');
+    }
+    const w = await h.createWritable(); await w.write(c.serialize()); await w.close();
+  }
+  const done = (msg) => { saved = new Date(); dirty = false; show(); toast(msg + ' ' + name); };
+  async function saveAs(){
+    if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); return; }
+    let h;
+    try { h = await window.showSaveFilePicker({suggestedName:name || c.suggest(), types}); }
+    catch (e) { if (!e || e.name !== 'AbortError') toast('Save failed: ' + (e && e.message)); return; }
+    try { await write(h, true); handle = h; name = h.name; done('Saved'); } catch (e) { toast('Save failed: ' + e.message); }
+  }
+  async function save(){
+    if (!handle) return saveAs();
+    try { await write(handle, true); done('Saved'); } catch (e) { toast('Save failed: ' + e.message); }
+  }
+  async function open(){
+    if (!can()) { c.upload(); return; }
+    let h;
+    try { [h] = await window.showOpenFilePicker({types, multiple:false}); }
+    catch (e) { if (!e || e.name !== 'AbortError') toast('Open failed: ' + (e && e.message)); return; }
+    try { const f = await h.getFile(); if (c.open(await f.text(), f.name)) { handle = h; name = f.name; saved = null; dirty = false; show(); } }
+    catch (e) { toast('Could not open: ' + e.message); }
+  }
+  // auto-save: only to a linked file, only when something changed, and only if writing is already allowed (no prompts)
+  async function tick(){
+    if (!auto || !handle || !dirty) return false;
+    try { await write(handle, false); done('Auto-saved'); return true; } catch (e) { return false; }
+  }
+  setInterval(tick, 5 * 60 * 1000);
+  return {
+    save, saveAs, open, tick, show,
+    opened(n){ handle = null; name = n; saved = null; dirty = false; show(); },   // opened through the upload fallback
+    changed(){ if (!dirty) { dirty = true; if (name) show(); } },
+    detach(){ handle = null; name = ''; saved = null; dirty = false; show(); },  // new content: Save must not overwrite the old file
+    setAuto(on){ auto = !!on; try { localStorage.setItem(c.autoKey, auto ? '1' : '0'); } catch(e) {} show(); },
+    get state(){ return {name, dirty, linked:!!handle, auto}; }
+  };
+}
+window.FILELINK = makeFileLink({label:'Decision trees', autoKey:'decision-trees.autosave', suggest:() => fileBase() + '.dtree.json', upload:() => $('#file').click(), open:openText,
+  serialize:() => JSON.stringify(Object.assign({format:'decision-trees', version:1}, D), null, 2)});
+$('#fAuto').addEventListener('change', e => FILELINK.setAuto(e.target.checked));
+$('#bFileName').onclick = () => FILELINK.save();
+$('#bSaveAs').onclick = () => FILELINK.saveAs();
+$('#bFile').addEventListener('click', () => FILELINK.show());
+FILELINK.show();
 
 /* ============================== boot ============================== */
 D = loadInitial();

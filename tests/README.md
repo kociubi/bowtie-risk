@@ -29,6 +29,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | table_excel | Table mode Export to Excel on both pages: valid .xlsx that opens in openpyxl and LibreOffice, both bowtie sides with merged cells, header wording, the long-description option on both pages, the action library, hostile text kept as text (never a formula) |
 | table_view_toggle | Diagram / Table / Present (Walk through) bar with a View / Edit switch on both pages: read-only table and panel in View, the switch carries across areas and is remembered, SVG/PNG only in Diagram, hostile text stays text |
 | file_menu | File menu on both pages: items, open and close (button, Escape, outside click, picking an item), arrow keys, View hides editing items, no toolbar overflow at 1280px |
+| save_and_autosave | Save, Save As, the file icon and auto-save on both pages (File System Access API faked), and the download fallback in other browsers |
 | page_numbers | Page numbers on every PDF page and PowerPoint slide; a long barrier register splits into numbered pages with no overflow sheets |
 | template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
 | app_tags / applications_list / app_hosting / hosting_options_consistent | App tags, the Applications list, per-app hosting, the hosting filter, and one consistent hosting list for every app |
