@@ -78,6 +78,8 @@ button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color
 .card .te{font-size:12px;color:#b4471b;font-weight:600;margin-bottom:6px}
 .card .meta{font-size:11.5px;color:var(--muted)}
 .card .src{font-size:11px;color:var(--muted);margin-top:6px;font-style:italic}
+.ctplbar button{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}.ctplbar button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ctplbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:13px}.card.ctpl{position:relative}.card.ctpl .x{position:absolute;top:6px;right:6px;font-size:11px;padding:1px 6px}
 .card.new{border-style:dashed;display:flex;flex-direction:column;justify-content:center}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .picklist{border:1px solid var(--line);border-radius:10px;max-height:46vh;overflow:auto;padding:4px}
@@ -333,6 +335,7 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .json decision tree file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
+      <button id="bSaveTpl" class="edit-only" role="menuitem" title="Save the tree shown as a reusable starter tree">Save tree as template…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
@@ -1653,6 +1656,7 @@ const HELP = {
 <li>A dashed amber arrow is <b>if not possible</b>: a fallback that replaces the step before it, then the tree carries on from that step's next step.</li></ul>
 <h4>Build a tree</h4>
 <ul><li><b>File ▸ Add a starter tree…</b> adds a starter tree built from CISA, NIST and NERC guidance. <b>+ Tree</b> adds a blank one. A file can hold many trees that share one action library; switch between them with the drop-down in the toolbar.</li>
+<li><b>Your own starter trees:</b> <b>File ▸ Save tree as template…</b> saves the tree shown, with its actions, as a reusable starter tree. In the Starter trees list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose; <b>Import template files…</b> works in any browser.</li>
 <li>Select a box and use the buttons at the top of the panel to add the next action, a decision, an outcome, an answer, or an <b>if not possible</b> fallback.</li>
 <li>Action steps point to the <b>action library</b>. Rate each action once; every tree that uses it shows the same ratings. <b>Make a copy</b> splits a step off when it needs different ratings.</li></ul>
 <h4>Keyboard</h4>
@@ -1705,13 +1709,161 @@ function openModal(title, body, foot){ $('#mTitle').textContent = title; $('#mBo
 function closeModal(){ modal.hidden = true; $('#mBody').onclick = null; }
 $('#mClose').onclick = closeModal;
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-function openTemplates(){
+/* ============================== custom templates ============================== */
+// User-made templates, added next to the built-in ones. In Chrome and Edge you connect a templates folder once
+// (for example the repo's custom-templates/ folder, or a shared OneDrive or SharePoint folder): every .json template in it
+// is listed, and Save as template writes there. The folder is remembered in this browser (IndexedDB); the browser may
+// ask once per session to allow it again. Other browsers keep imported or saved templates in browser storage.
+// Templates are plain diagram data and go through the same checks as opening a file; no code is ever loaded.
+function makeTemplateStore(c){
+  const canDir = () => typeof window.showDirectoryPicker === 'function';
+  let dir = null, loaded = [], status = '';
+  const MAX = 5 * 1024 * 1024;
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    let rq; try { rq = indexedDB.open(c.db, 1); } catch (e) { return rej(e); }
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => rej(rq.error);
+    rq.onsuccess = () => { try { const tx = rq.result.transaction('kv', mode), st = tx.objectStore('kv'); const r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); } catch (e) { rej(e); } };
+  });
+  const remember = h => idb('readwrite', st => h ? st.put(h, 'dir') : st.delete('dir')).catch(() => {});
+  const recall = () => idb('readonly', st => st.get('dir')).catch(() => null);
+  const local = () => { try { const a = JSON.parse(localStorage.getItem(c.localKey) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.text === 'string' && typeof x.file === 'string') : []; } catch (e) { return []; } };
+  const setLocal = a => { try { localStorage.setItem(c.localKey, JSON.stringify(a)); return true; } catch (e) { toast('Browser storage is full; connect a templates folder instead'); return false; } };
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  // file text -> template entry, or null when it is not a template of this page's kind
+  function parse(txt, file, source){
+    let raw; try { raw = JSON.parse(txt); } catch (e) { return null; }
+    if (!raw || typeof raw !== 'object' || raw.format !== c.format) return null;
+    const m = raw.template && typeof raw.template === 'object' ? raw.template : {};
+    return {id:source + ':' + file, file, source, name:str(m.name, 120) || str(raw.title, 120) || file.replace(/\.json$/i, ''), category:str(m.category, 80) || 'Custom', desc:str(m.description, 600), data:raw};
+  }
+  async function readDir(h){
+    const out = [];
+    for await (const [name, f] of h.entries()) {
+      if (f.kind !== 'file' || !/\.json$/i.test(name)) continue;
+      try { const file = await f.getFile(); if (file.size > MAX) continue; const t = parse(await file.text(), name, 'folder'); if (t) out.push(t); } catch (e) {}
+    }
+    return out.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+  }
+  async function allowed(h, ask){
+    if (!h.queryPermission) return true;
+    if (await h.queryPermission({mode:'readwrite'}) === 'granted') return true;
+    return !!ask && !!h.requestPermission && await h.requestPermission({mode:'readwrite'}) === 'granted';
+  }
+  // refresh(ask): ask=true only from a click, since the browser shows a permission prompt
+  async function refresh(ask){
+    if (!dir) dir = await recall() || null;
+    if (!dir) { loaded = []; status = canDir() ? 'none' : 'unsupported'; return; }
+    try { if (!await allowed(dir, ask)) { loaded = []; status = 'needs-permission'; return; } loaded = await readDir(dir); status = 'ok'; }
+    catch (e) { loaded = []; status = 'error'; }
+  }
+  async function connect(){
+    let h; try { h = await window.showDirectoryPicker({id:c.db, mode:'readwrite'}); } catch (e) { if (!e || e.name !== 'AbortError') toast('Could not open the folder: ' + (e && e.message)); return false; }
+    dir = h; await remember(h); await refresh(true); return true;
+  }
+  async function disconnect(){ dir = null; loaded = []; await remember(null); status = canDir() ? 'none' : 'unsupported'; }
+  const slug = n => (String(n).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) || 'template') + c.suffix;
+  // save a template: to the folder when one is connected (or chosen now), else to browser storage
+  async function save(meta, data){
+    const body = JSON.stringify(Object.assign({format:c.format, version:1, template:{name:str(meta.name, 120), category:str(meta.category, 80) || 'Custom', description:str(meta.description, 600), saved:new Date().toISOString()}}, data), null, 2);
+    if (!dir && canDir() && meta.toFolder) { if (!await connect()) return null; }
+    if (dir && await allowed(dir, true)) {
+      let n = slug(meta.name), i = 2;
+      while (await dir.getFileHandle(n).then(() => true, () => false)) n = slug(meta.name).replace(c.suffix, '-' + (i++) + c.suffix);
+      const f = await dir.getFileHandle(n, {create:true}), w = await f.createWritable(); await w.write(body); await w.close();
+      await refresh(false); return {where:'folder', file:n, folder:dir.name};
+    }
+    const a = local(); a.push({file:slug(meta.name) + '#' + Date.now(), text:body}); if (!setLocal(a)) return null;
+    return {where:'browser'};
+  }
+  async function importFiles(files){
+    const a = local(); let n = 0;
+    for (const f of files) { if (f.size > MAX) continue; const txt = await f.text(); if (parse(txt, f.name, 'browser')) { a.push({file:f.name + '#' + Date.now() + n, text:txt}); n++; } }
+    if (n) setLocal(a); return n;
+  }
+  function removeLocal(id){ setLocal(local().filter(x => 'browser:' + x.file !== id)); }
+  function list(){ return [...loaded, ...local().map(x => parse(x.text, x.file, 'browser')).filter(Boolean)]; }
+  return {refresh, connect, disconnect, save, importFiles, removeLocal, list, canDir, get status(){ return status; }, get folder(){ return dir ? dir.name : ''; }};
+}
+const TPL = makeTemplateStore({format:'decision-trees', db:'decision-trees-templates', localKey:'decision-trees.templates', suffix:'.dtree-template.json'});
+// Add a custom template's tree to this file. Its actions join the library: one with the same library key as an
+// action already here is reused; the rest get fresh ids. Node and tree ids are always fresh.
+function addCustomTemplate(raw){
+  const src = normalize(JSON.parse(JSON.stringify(raw)));
+  const t0 = src.trees.find(t => t.id === src.cur) || src.trees[0]; if (!t0) throw new Error('no tree in this template');
+  const byKey = {}; for (const a of D.actions) if (a.key) byKey[a.key] = a;
+  const used = new Set(); walkNodes(t0.node, n => { if (n.actionId) used.add(n.actionId); });
+  const map = {}, added = [];
+  for (const a of src.actions) {
+    if (!used.has(a.id)) continue;
+    if (a.key && byKey[a.key]) { map[a.id] = byKey[a.key].id; continue; }
+    const c = Object.assign({}, a, {id:uid()}); map[a.id] = c.id; added.push(c);
+  }
+  const t = JSON.parse(JSON.stringify(t0)); t.id = uid();
+  walkNodes(t.node, n => { n.id = uid(); if (n.actionId) n.actionId = map[n.actionId] || ''; });
+  mutate(() => { D.actions.push(...added); D.trees.push(t); D.cur = t.id; sel = null; });
+  return t;
+}
+function customTplHTML(){
+  const list = TPL.list(), st = TPL.status, f = esc(TPL.folder);
+  const where = st === 'ok' ? `Folder <b>${f}</b> <button data-cact="reload">Reload</button> <button data-cact="connect">Change folder…</button> <button data-cact="disconnect">Disconnect</button>`
+    : st === 'needs-permission' ? `<button class="primary" data-cact="allow">Allow access to “${f}”</button> <button data-cact="disconnect">Disconnect</button>`
+    : st === 'unsupported' ? `This browser can't connect a folder. Imported templates are kept in this browser.`
+    : st === 'error' ? `Could not read the folder. <button data-cact="connect">Choose a folder…</button>`
+    : `<button class="primary" data-cact="connect">Connect templates folder…</button> <span class="hint">for example the <code>custom-templates</code> folder next to this app, or a shared folder</span>`;
+  let h = `<div class="cat">Custom starter trees</div><div class="ctplbar">${where} <button data-cact="import">Import template files…</button><input type="file" id="tplFile" accept=".json,application/json" multiple hidden></div>`;
+  if (list.length) {
+    h += `<div class="cards">`;
+    for (const t of list) h += `<div class="card ctpl" data-ctpl="${esc(t.id)}"><b>${esc(t.name)}</b><div class="te">${esc(t.category)}</div>` + (t.desc ? `<div class="meta">${esc(t.desc)}</div>` : '') +
+      `<div class="src">${t.source === 'folder' ? esc(t.file) : 'Saved in this browser'}</div>${t.source === 'browser' ? `<button class="x" data-cdel="${esc(t.id)}" title="Remove this template from the browser">✕</button>` : ''}</div>`;
+    h += `</div>`;
+  } else h += `<div class="hint" style="margin-bottom:16px">No custom starter trees yet. Build a tree, then use <b>File ▸ Save tree as template…</b>.</div>`;
+  return h;
+}
+async function customTplClick(e){
+  const a = e.target.closest('[data-cact]');
+  if (a) {
+    const act = a.dataset.cact;
+    if (act === 'import') { $('#tplFile').click(); return true; }
+    if (act === 'connect') await TPL.connect(); else if (act === 'disconnect') await TPL.disconnect(); else await TPL.refresh(true);
+    openTemplates(); return true;
+  }
+  const x = e.target.closest('[data-cdel]'); if (x) { TPL.removeLocal(x.dataset.cdel); openTemplates(); return true; }
+  const c = e.target.closest('[data-ctpl]');
+  if (c) {
+    const t = TPL.list().find(t => t.id === c.dataset.ctpl); if (!t) return true;
+    try { addCustomTemplate(t.data); closeModal(); requestAnimationFrame(fit); toast('Added starter tree: ' + t.name); } catch (err) { toast('Could not use this template: ' + err.message); }
+    return true;
+  }
+  return false;
+}
+function openSaveTemplate(){
+  const t = tree(), st = TPL.status, cats = [...new Set(TEMPLATES.map(t => t.cat))];
+  const where = st === 'ok' ? `Saves to the folder <b>${esc(TPL.folder)}</b> as a .json file.`
+    : TPL.canDir() ? `<label class="check"><input type="checkbox" id="stFolder" checked> Save into a templates folder (you choose it next; it is remembered)</label><div class="hint">Untick to keep the template in this browser only.</div>`
+    : `Saved in this browser. Use <b>File ▸ Save As…</b> to also keep a copy as a file you can share.`;
+  openModal('Save tree as template', `<div class="hint">Saves the tree shown (“${esc(t.name)}”) with the library actions it uses.</div><label class="f">Template name</label><input id="stName" maxlength="120" value="${esc(t.name)}">
+    <label class="f">Category</label><input id="stCat" maxlength="80" list="stCats" value="Custom"><datalist id="stCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <label class="f">Description (optional)</label><textarea id="stDesc" rows="3" maxlength="600"></textarea><div class="hint" style="margin-top:10px">${where}</div>`,
+    `<button id="stCancel">Cancel</button><button class="primary" id="stSave">Save template</button>`);
+  $('#stCancel').onclick = closeModal;
+  $('#stSave').onclick = async () => {
+    const meta = {name:$('#stName').value.trim() || t.name, category:$('#stCat').value.trim(), description:$('#stDesc').value.trim(), toFolder:!!($('#stFolder') && $('#stFolder').checked)};
+    const used = new Set(); walkNodes(t.node, n => { if (n.actionId) used.add(n.actionId); });
+    const data = JSON.parse(JSON.stringify({title:t.name, settings:D.settings, actions:D.actions.filter(a => used.has(a.id)), trees:[t], cur:t.id}));
+    try { const r = await TPL.save(meta, data); if (!r) return; closeModal(); toast(r.where === 'folder' ? `Saved template ${r.file} to ${r.folder}` : 'Saved template in this browser'); }
+    catch (err) { toast('Could not save the template: ' + err.message); }
+  };
+}
+async function openTemplates(){
+  await TPL.refresh(false);
   const cats = [...new Set(TEMPLATES.map(t => t.cat))];
   const body = `<div class="hint" style="margin-bottom:12px">A starter tree is added to this file as a new tree, and its actions join the library (actions it shares with trees already here are reused). Undo removes it.</div>` +
     cats.map(c => `<div class="cat">${esc(c)}</div><div class="cards">` + TEMPLATES.filter(t => t.cat === c).map(t =>
       `<div class="card" data-tpl="${t.id}"><b>${esc(t.name)}</b><div class="te">${t.side === 'prevention' ? 'Threat' : 'Consequence'}: ${esc(t.root)}</div><div class="meta">${esc(mdSummary(t.desc, 160))}</div><div class="src">${esc(t.src)}</div></div>`).join('') + `</div>`).join('');
-  openModal('Starter trees', body);
-  $('#mBody').onclick = e => { const c = e.target.closest('[data-tpl]'); if (!c) return; const tpl = TEMPLATES.find(t => t.id === c.dataset.tpl); mutate(() => { addTemplate(D, tpl); sel = null; }); closeModal(); requestAnimationFrame(fit); toast('Added ' + tpl.name); };
+  openModal('Starter trees', customTplHTML() + body);
+  $('#tplFile').onchange = async e => { const n = await TPL.importFiles([...e.target.files]); toast(n ? `Imported ${n} template${n > 1 ? 's' : ''}` : 'No decision tree templates found in those files'); openTemplates(); };
+  $('#mBody').onclick = async e => { if (await customTplClick(e)) return; const c = e.target.closest('[data-tpl]'); if (!c) return; const tpl = TEMPLATES.find(t => t.id === c.dataset.tpl); mutate(() => { addTemplate(D, tpl); sel = null; }); closeModal(); requestAnimationFrame(fit); toast('Added ' + tpl.name); };
 }
 
 /* ============================== actions ============================== */
@@ -1949,6 +2101,7 @@ $('#file').addEventListener('change', e => {
 /* toolbar */
 $('#bNew').onclick = () => { mutate(() => { D = blankFile(); sel = null; selAction = null; }); FILELINK.detach(); fit(); toast('New file (Undo to get the old one back)'); };
 $('#bTemplates').onclick = openTemplates;
+$('#bSaveTpl').onclick = openSaveTemplate;
 $('#bAddTree').onclick = () => doAct('add-tree');
 $('#treeSel').onchange = e => { if (D.trees.some(t => t.id === e.target.value)) { D.cur = e.target.value; sel = null; commit(); requestAnimationFrame(fit); } };
 $('#bOpen').onclick = () => FILELINK.open();

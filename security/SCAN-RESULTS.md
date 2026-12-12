@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-11 · **App version:** commit `d93bbd6` (index.html) · **Result:** no exploitable issues found
+**Date:** 2026-12-12 · **App version:** after commit `edd2bbe`, with custom templates (index.html and decision-tree.html) · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -11,8 +11,8 @@ Tools: ESLint 9.39.5 with [eslint-plugin-no-unsanitized](https://github.com/mozi
 | Rule | Findings | Triage |
 |---|---|---|
 | no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution anywhere. |
-| no-unsanitized/property and /method (innerHTML, insertAdjacentHTML) | 18 | Reviewed each one. Every value from a diagram, file or user is passed through `esc()` (HTML escaping) or the `md()` renderer, which escapes first and only turns http(s) links into anchors (opened with rel="noopener"). The remaining strings are fixed markup. Confirmed dynamically by the XSS test below. **No issue.** |
-| security/detect-object-injection (`obj[key]`) | 247 | Known noisy rule. Lookups are into the app's own constant tables (library, categories, hosting options), and the PowerPoint export's numeric byte and table indexes. Keys that come from opened files are checked with an own-property test (`own()`), so names like `__proto__` or `constructor` are rejected before use. **No issue.** |
+| no-unsanitized/property and /method (innerHTML, insertAdjacentHTML) | 20 | Reviewed each one. Every value from a diagram, file or user is passed through `esc()` (HTML escaping) or the `md()` renderer, which escapes first and only turns http(s) links into anchors (opened with rel="noopener"). The remaining strings are fixed markup. Confirmed dynamically by the XSS test below. **No issue.** |
+| security/detect-object-injection (`obj[key]`) | 266 | Known noisy rule. Lookups are into the app's own constant tables (library, categories, hosting options), and the PowerPoint export's numeric byte and table indexes. Keys that come from opened files are checked with an own-property test (`own()`), so names like `__proto__` or `constructor` are rejected before use. **No issue.** |
 
 ## 2. Automated security tests (in `tests/`)
 
@@ -32,7 +32,8 @@ All 28 tests pass, including these security tests:
 - **No third-party code:** the app is one HTML file with no libraries, CDNs, fonts, trackers or analytics.
 - **Data stays local:** diagrams live in the browser's local storage and in JSON files the user saves. Nothing is uploaded.
 - **Opening files:** every field is type-checked, length-limited and whitelisted (ids, settings, categories, likelihood, severity, effectiveness, status, hosting, apps) before use.
-- **Exports:** SVG and PNG exports are built from escaped text. The PDF is printed by the browser.
+- **Exports:** SVG and PNG exports are built from escaped text. The PDF is printed by the browser. The Excel and PowerPoint exports are built in the page; cell text is written as inline strings (never formulas) with characters XML does not allow removed.
+- **Saving to files and folders (Chrome and Edge):** Save, Save As and auto-save write only to a file the user picked, and auto-save never asks for new permission. A connected templates folder is only read for `.json` files under 5 MB and written only by Save as template; the folder handle is kept in IndexedDB. Template files are data: they go through the same `normalize()` checks as opening a file, and their names, categories and descriptions are escaped. No code is ever loaded from the folder (test_custom_templates checks hostile template names).
 
 ## 4. Decision tree page (`decision-tree.html`)
 
@@ -42,7 +43,7 @@ Same design as `index.html`: one file, the same Content Security Policy (no netw
 |---|---|---|
 | no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution. |
 | no-unsanitized/property (innerHTML) | 11 | Every value from a file or the user goes through `esc()` or `md()`; the rest is fixed markup. Confirmed by test_dtree_security. **No issue.** |
-| security/detect-object-injection | 31 | Lookups into the page's constant tables (rating scales, phases, node types, the Bowtie Studio key catalog). Ratings, ids and settings from opened files are checked with `own()` and an id pattern; bowtie keys must match `^[a-z][a-z0-9_]{0,59}$`; panel and table edits only write to an allow-list of field names. **No issue.** |
+| security/detect-object-injection | 49 | Lookups into the page's constant tables (rating scales, phases, node types, the Bowtie Studio key catalog). Ratings, ids and settings from opened files are checked with `own()` and an id pattern; bowtie keys must match `^[a-z][a-z0-9_]{0,59}$`; panel and table edits only write to an allow-list of field names. **No issue.** |
 
 ### Residual notes (accepted)
 

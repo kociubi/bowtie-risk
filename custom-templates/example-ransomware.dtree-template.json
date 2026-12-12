@@ -1,0 +1,515 @@
+{
+  "format": "decision-trees",
+  "version": 1,
+  "template": {
+    "name": "Example: Ransomware: encryption in progress (team copy)",
+    "category": "Cybersecurity",
+    "description": "An example custom starter tree. Any tree saved with File > Save tree as template lands in this folder."
+  },
+  "title": "Ransomware: encryption in progress",
+  "settings": {
+    "theme": "light",
+    "showBadges": true,
+    "showDesc": false,
+    "legend": true
+  },
+  "actions": [
+    {
+      "id": "nmxkv0r3i40a9",
+      "key": "brief",
+      "name": "Brief leadership and open an incident bridge",
+      "desc": "Start incident management: name an incident lead, open an out-of-band bridge (phone, not the possibly compromised email or chat) and brief leadership.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "notify",
+      "cat": "communications",
+      "disruption": "1",
+      "time": "m15",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "low",
+      "effort": "S",
+      "approval": "lead",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MA-01 \u00b7 RS.CO",
+      "barriers": "",
+      "links": [
+        {
+          "key": "ir_plan",
+          "id": "",
+          "label": "Incident response plan & playbooks"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3i7bn2",
+      "key": "switch_off",
+      "name": "Take affected subnets offline at the switch",
+      "desc": "When several systems or subnets are affected, take the network offline at the switch level. Prioritize isolating critical systems. Coordinate out of band so the attacker is not tipped off.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "contain",
+      "cat": "network",
+      "disruption": "4",
+      "time": "m15",
+      "reversible": "effort",
+      "evidence": "none",
+      "tipoff": "high",
+      "effort": "M",
+      "approval": "exec",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": [
+        {
+          "key": "seg_contain",
+          "id": "",
+          "label": "Segmentation limits lateral movement"
+        },
+        {
+          "key": "kill_switch",
+          "id": "",
+          "label": "Sever external connections (kill switch)"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3i9k0m",
+      "key": "unplug",
+      "name": "Unplug affected devices or drop them from Wi-Fi",
+      "desc": "Fallback when the network cannot be taken offline: unplug affected devices from the network or remove them from Wi-Fi.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "contain",
+      "cat": "endpoint",
+      "disruption": "3",
+      "time": "h1",
+      "reversible": "effort",
+      "evidence": "none",
+      "tipoff": "high",
+      "effort": "M",
+      "approval": "lead",
+      "effect": "partial",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": [
+        {
+          "key": "seg_contain",
+          "id": "",
+          "label": "Segmentation limits lateral movement"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3ibc4q",
+      "key": "power_down",
+      "name": "Power down affected devices",
+      "desc": "**Last resort.** Only if devices cannot be disconnected any other way: powering off destroys volatile memory evidence such as encryption keys and running processes.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "contain",
+      "cat": "endpoint",
+      "disruption": "4",
+      "time": "m15",
+      "reversible": "effort",
+      "evidence": "destroys",
+      "tipoff": "high",
+      "effort": "M",
+      "approval": "manager",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": []
+    },
+    {
+      "id": "nmxkv0r3idsff",
+      "key": "image",
+      "name": "Capture memory and disk images of sample hosts",
+      "desc": "Before eradication, preserve evidence: memory and disk images of sample affected hosts, snapshots of affected cloud volumes, volatile logs and malware samples.\n\nSources: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware), [CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)",
+      "phase": "investigate",
+      "cat": "data",
+      "disruption": "1",
+      "time": "h1",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "low",
+      "effort": "M",
+      "approval": "responder",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.AN-03",
+      "barriers": "",
+      "links": [
+        {
+          "key": "ir_retainer",
+          "id": "",
+          "label": "IR retainer / external forensics"
+        },
+        {
+          "key": "logging",
+          "id": "",
+          "label": "Centralized, tamper-proof logging"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3ignro",
+      "key": "remote_off",
+      "name": "Disable VPN, remote access and SSO entry points",
+      "desc": "Disable virtual private networks, remote access servers, single sign-on resources and cloud or public-facing assets that could allow continued access.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "contain",
+      "cat": "identity",
+      "disruption": "4",
+      "time": "h1",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "high",
+      "effort": "M",
+      "approval": "exec",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": [
+        {
+          "key": "kill_switch",
+          "id": "",
+          "label": "Sever external connections (kill switch)"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3iih50",
+      "key": "report_le",
+      "name": "Report to CISA and FBI and engage the IR retainer",
+      "desc": "Report the incident to CISA, the local FBI field office or IC3, and engage your incident response retainer or cyber insurer. Ask law enforcement about available decryptors.\n\nSource: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware)",
+      "phase": "notify",
+      "cat": "communications",
+      "disruption": "1",
+      "time": "h1",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "low",
+      "effort": "S",
+      "approval": "exec",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.CO-02 \u00b7 RS.CO-03",
+      "barriers": "",
+      "links": [
+        {
+          "key": "ir_retainer",
+          "id": "",
+          "label": "IR retainer / external forensics"
+        },
+        {
+          "key": "legal",
+          "id": "",
+          "label": "Legal counsel & regulator liaison"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3il0st",
+      "key": "block_ioc",
+      "name": "Block known attacker IPs and domains",
+      "desc": "Block and log traffic to known attacker IP addresses at the firewall and stop DNS resolution of known attacker domains.\n\nSource: [CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)",
+      "phase": "contain",
+      "cat": "network",
+      "disruption": "1",
+      "time": "m15",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "med",
+      "effort": "S",
+      "approval": "responder",
+      "effect": "partial",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": [
+        {
+          "key": "egress",
+          "id": "",
+          "label": "Egress filtering & exfiltration alerts"
+        },
+        {
+          "key": "threat_intel",
+          "id": "",
+          "label": "Threat intelligence & IoC sharing"
+        }
+      ]
+    },
+    {
+      "id": "nmxkv0r3iprao",
+      "key": "edr_iso",
+      "name": "Isolate affected hosts with EDR network containment",
+      "desc": "Use endpoint detection and response (EDR) host isolation to cut affected hosts off from the network while keeping the management channel for investigation.\n\nSource: [CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)",
+      "phase": "contain",
+      "cat": "endpoint",
+      "disruption": "2",
+      "time": "m15",
+      "reversible": "instant",
+      "evidence": "none",
+      "tipoff": "med",
+      "effort": "S",
+      "approval": "lead",
+      "effect": "full",
+      "cost": "",
+      "owner": "",
+      "ref": "RS.MI-01",
+      "barriers": "",
+      "links": [
+        {
+          "key": "edr_contain",
+          "id": "",
+          "label": "EDR automated host isolation"
+        }
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "id": "nmxkv0r3i0rd3",
+      "name": "Ransomware: encryption in progress",
+      "side": "mitigation",
+      "domain": "cyber",
+      "root": "Operations disrupted by ransomware encryption",
+      "rootKey": "systems_encrypted",
+      "rootId": "",
+      "bowtie": "",
+      "mtd": "",
+      "rto": "",
+      "owner": "",
+      "desc": "Contain fast without destroying evidence. Drastic network isolation is used only when several systems are affected, and powering devices off is the last resort.\n\nSources: [CISA #StopRansomware: I've been hit by ransomware](https://www.cisa.gov/stopransomware/ive-been-hit-ransomware), [CISA Federal Government Cybersecurity Incident and Vulnerability Response Playbooks](https://cisa.gov/sites/default/files/2024-08/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf)",
+      "node": {
+        "id": "nmxkv0r3i2jtg",
+        "type": "trigger",
+        "label": "Encryption or ransom notes found on servers",
+        "desc": "",
+        "via": "then",
+        "answer": "",
+        "actionId": "",
+        "timebox": "",
+        "children": [
+          {
+            "id": "nmxkv0r3i330m",
+            "type": "action",
+            "label": "",
+            "desc": "",
+            "via": "then",
+            "answer": "",
+            "actionId": "nmxkv0r3i40a9",
+            "timebox": "",
+            "children": [
+              {
+                "id": "nmxkv0r3i5xw2",
+                "type": "decision",
+                "label": "Are several systems or subnets affected?",
+                "desc": "",
+                "via": "then",
+                "answer": "",
+                "actionId": "",
+                "timebox": "",
+                "children": [
+                  {
+                    "id": "nmxkv0r3i65nb",
+                    "type": "action",
+                    "label": "",
+                    "desc": "",
+                    "via": "answer",
+                    "answer": "Yes",
+                    "actionId": "nmxkv0r3i7bn2",
+                    "timebox": "",
+                    "children": [
+                      {
+                        "id": "nmxkv0r3i8e1e",
+                        "type": "action",
+                        "label": "",
+                        "desc": "",
+                        "via": "fallback",
+                        "answer": "",
+                        "actionId": "nmxkv0r3i9k0m",
+                        "timebox": "",
+                        "children": [
+                          {
+                            "id": "nmxkv0r3ia36l",
+                            "type": "action",
+                            "label": "",
+                            "desc": "",
+                            "via": "fallback",
+                            "answer": "",
+                            "actionId": "nmxkv0r3ibc4q",
+                            "timebox": "",
+                            "children": []
+                          }
+                        ]
+                      },
+                      {
+                        "id": "nmxkv0r3icd30",
+                        "type": "action",
+                        "label": "",
+                        "desc": "",
+                        "via": "then",
+                        "answer": "",
+                        "actionId": "nmxkv0r3idsff",
+                        "timebox": "",
+                        "children": [
+                          {
+                            "id": "nmxkv0r3ienwr",
+                            "type": "decision",
+                            "label": "Is the attacker using remote access (VPN, RDP, SSO)?",
+                            "desc": "",
+                            "via": "then",
+                            "answer": "",
+                            "actionId": "",
+                            "timebox": "",
+                            "children": [
+                              {
+                                "id": "nmxkv0r3if9w1",
+                                "type": "action",
+                                "label": "",
+                                "desc": "",
+                                "via": "answer",
+                                "answer": "Yes",
+                                "actionId": "nmxkv0r3ignro",
+                                "timebox": "",
+                                "children": [
+                                  {
+                                    "id": "nmxkv0r3ihudn",
+                                    "type": "action",
+                                    "label": "",
+                                    "desc": "",
+                                    "via": "then",
+                                    "answer": "",
+                                    "actionId": "nmxkv0r3iih50",
+                                    "timebox": "",
+                                    "children": [
+                                      {
+                                        "id": "nmxkv0r3ijcea",
+                                        "type": "outcome",
+                                        "label": "Contained: move to eradication",
+                                        "desc": "Reset credentials (`Reset passwords and rotate keys`), rebuild and restore. Declare containment complete when no new signs of compromise appear.",
+                                        "via": "then",
+                                        "answer": "",
+                                        "actionId": "",
+                                        "timebox": "",
+                                        "children": []
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "nmxkv0r3ik7un",
+                                "type": "action",
+                                "label": "",
+                                "desc": "",
+                                "via": "answer",
+                                "answer": "No or unknown",
+                                "actionId": "nmxkv0r3il0st",
+                                "timebox": "",
+                                "children": [
+                                  {
+                                    "id": "nmxkv0r3imziu",
+                                    "type": "action",
+                                    "label": "",
+                                    "desc": "",
+                                    "via": "then",
+                                    "answer": "",
+                                    "actionId": "nmxkv0r3iih50",
+                                    "timebox": "",
+                                    "children": [
+                                      {
+                                        "id": "nmxkv0r3inbmw",
+                                        "type": "outcome",
+                                        "label": "Contained: move to eradication",
+                                        "desc": "",
+                                        "via": "then",
+                                        "answer": "",
+                                        "actionId": "",
+                                        "timebox": "",
+                                        "children": []
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "nmxkv0r3io23w",
+                    "type": "action",
+                    "label": "",
+                    "desc": "",
+                    "via": "answer",
+                    "answer": "No, one or a few hosts",
+                    "actionId": "nmxkv0r3iprao",
+                    "timebox": "",
+                    "children": [
+                      {
+                        "id": "nmxkv0r3iquhi",
+                        "type": "action",
+                        "label": "",
+                        "desc": "",
+                        "via": "fallback",
+                        "answer": "",
+                        "actionId": "nmxkv0r3i9k0m",
+                        "timebox": "",
+                        "children": []
+                      },
+                      {
+                        "id": "nmxkv0r3irkoh",
+                        "type": "action",
+                        "label": "",
+                        "desc": "",
+                        "via": "then",
+                        "answer": "",
+                        "actionId": "nmxkv0r3idsff",
+                        "timebox": "",
+                        "children": [
+                          {
+                            "id": "nmxkv0r3isf4q",
+                            "type": "action",
+                            "label": "",
+                            "desc": "",
+                            "via": "then",
+                            "answer": "",
+                            "actionId": "nmxkv0r3il0st",
+                            "timebox": "",
+                            "children": [
+                              {
+                                "id": "nmxkv0r3itrmt",
+                                "type": "outcome",
+                                "label": "Contained: hunt for other footholds",
+                                "desc": "Search for new admin accounts, unusual VPN logins and remote management tools before declaring containment.",
+                                "via": "then",
+                                "answer": "",
+                                "actionId": "",
+                                "timebox": "",
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "cur": "nmxkv0r3i0rd3"
+}

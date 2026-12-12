@@ -78,6 +78,8 @@ button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color
 .card .te{font-size:12px;color:#b4471b;font-weight:600;margin-bottom:6px}
 .card .meta{font-size:11.5px;color:var(--muted)}
 .card .src{font-size:11px;color:var(--muted);margin-top:6px;font-style:italic}
+.ctplbar button{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}.ctplbar button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ctplbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:13px}.card.ctpl{position:relative}.card.ctpl .x{position:absolute;top:6px;right:6px}
 .card.new{border-style:dashed;display:flex;flex-direction:column;justify-content:center}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .picklist{border:1px solid var(--line);border-radius:10px;max-height:46vh;overflow:auto;padding:4px}
@@ -306,6 +308,7 @@ a.btn{text-decoration:none}
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .json bowtie file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
+      <button id="bSaveTpl" class="edit-only" role="menuitem" title="Save this diagram as a reusable template">Save as template…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
@@ -2896,11 +2899,144 @@ $('#mClose').onclick = closeModal;
 modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(); });
 function loadDiagram(d){ mutate(() => { D = d; sel = null; }); if (window.FILELINK) FILELINK.detach(); closeModal(); requestAnimationFrame(fit); }
 
-function openTemplates(){
+/* ============================== custom templates ============================== */
+// User-made templates, added next to the built-in ones. In Chrome and Edge you connect a templates folder once
+// (for example the repo's custom-templates/ folder, or a shared OneDrive or SharePoint folder): every .json template in it
+// is listed, and Save as template writes there. The folder is remembered in this browser (IndexedDB); the browser may
+// ask once per session to allow it again. Other browsers keep imported or saved templates in browser storage.
+// Templates are plain diagram data and go through the same checks as opening a file; no code is ever loaded.
+function makeTemplateStore(c){
+  const canDir = () => typeof window.showDirectoryPicker === 'function';
+  let dir = null, loaded = [], status = '';
+  const MAX = 5 * 1024 * 1024;
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    let rq; try { rq = indexedDB.open(c.db, 1); } catch (e) { return rej(e); }
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => rej(rq.error);
+    rq.onsuccess = () => { try { const tx = rq.result.transaction('kv', mode), st = tx.objectStore('kv'); const r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); } catch (e) { rej(e); } };
+  });
+  const remember = h => idb('readwrite', st => h ? st.put(h, 'dir') : st.delete('dir')).catch(() => {});
+  const recall = () => idb('readonly', st => st.get('dir')).catch(() => null);
+  const local = () => { try { const a = JSON.parse(localStorage.getItem(c.localKey) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.text === 'string' && typeof x.file === 'string') : []; } catch (e) { return []; } };
+  const setLocal = a => { try { localStorage.setItem(c.localKey, JSON.stringify(a)); return true; } catch (e) { toast('Browser storage is full; connect a templates folder instead'); return false; } };
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  // file text -> template entry, or null when it is not a template of this page's kind
+  function parse(txt, file, source){
+    let raw; try { raw = JSON.parse(txt); } catch (e) { return null; }
+    if (!raw || typeof raw !== 'object' || raw.format !== c.format) return null;
+    const m = raw.template && typeof raw.template === 'object' ? raw.template : {};
+    return {id:source + ':' + file, file, source, name:str(m.name, 120) || str(raw.title, 120) || file.replace(/\.json$/i, ''), category:str(m.category, 80) || 'Custom', desc:str(m.description, 600), data:raw};
+  }
+  async function readDir(h){
+    const out = [];
+    for await (const [name, f] of h.entries()) {
+      if (f.kind !== 'file' || !/\.json$/i.test(name)) continue;
+      try { const file = await f.getFile(); if (file.size > MAX) continue; const t = parse(await file.text(), name, 'folder'); if (t) out.push(t); } catch (e) {}
+    }
+    return out.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+  }
+  async function allowed(h, ask){
+    if (!h.queryPermission) return true;
+    if (await h.queryPermission({mode:'readwrite'}) === 'granted') return true;
+    return !!ask && !!h.requestPermission && await h.requestPermission({mode:'readwrite'}) === 'granted';
+  }
+  // refresh(ask): ask=true only from a click, since the browser shows a permission prompt
+  async function refresh(ask){
+    if (!dir) dir = await recall() || null;
+    if (!dir) { loaded = []; status = canDir() ? 'none' : 'unsupported'; return; }
+    try { if (!await allowed(dir, ask)) { loaded = []; status = 'needs-permission'; return; } loaded = await readDir(dir); status = 'ok'; }
+    catch (e) { loaded = []; status = 'error'; }
+  }
+  async function connect(){
+    let h; try { h = await window.showDirectoryPicker({id:c.db, mode:'readwrite'}); } catch (e) { if (!e || e.name !== 'AbortError') toast('Could not open the folder: ' + (e && e.message)); return false; }
+    dir = h; await remember(h); await refresh(true); return true;
+  }
+  async function disconnect(){ dir = null; loaded = []; await remember(null); status = canDir() ? 'none' : 'unsupported'; }
+  const slug = n => (String(n).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) || 'template') + c.suffix;
+  // save a template: to the folder when one is connected (or chosen now), else to browser storage
+  async function save(meta, data){
+    const body = JSON.stringify(Object.assign({format:c.format, version:1, template:{name:str(meta.name, 120), category:str(meta.category, 80) || 'Custom', description:str(meta.description, 600), saved:new Date().toISOString()}}, data), null, 2);
+    if (!dir && canDir() && meta.toFolder) { if (!await connect()) return null; }
+    if (dir && await allowed(dir, true)) {
+      let n = slug(meta.name), i = 2;
+      while (await dir.getFileHandle(n).then(() => true, () => false)) n = slug(meta.name).replace(c.suffix, '-' + (i++) + c.suffix);
+      const f = await dir.getFileHandle(n, {create:true}), w = await f.createWritable(); await w.write(body); await w.close();
+      await refresh(false); return {where:'folder', file:n, folder:dir.name};
+    }
+    const a = local(); a.push({file:slug(meta.name) + '#' + Date.now(), text:body}); if (!setLocal(a)) return null;
+    return {where:'browser'};
+  }
+  async function importFiles(files){
+    const a = local(); let n = 0;
+    for (const f of files) { if (f.size > MAX) continue; const txt = await f.text(); if (parse(txt, f.name, 'browser')) { a.push({file:f.name + '#' + Date.now() + n, text:txt}); n++; } }
+    if (n) setLocal(a); return n;
+  }
+  function removeLocal(id){ setLocal(local().filter(x => 'browser:' + x.file !== id)); }
+  function list(){ return [...loaded, ...local().map(x => parse(x.text, x.file, 'browser')).filter(Boolean)]; }
+  return {refresh, connect, disconnect, save, importFiles, removeLocal, list, canDir, get status(){ return status; }, get folder(){ return dir ? dir.name : ''; }};
+}
+const TPL = makeTemplateStore({format:'bowtie-studio', db:'bowtie-studio-templates', localKey:'bowtie-studio.templates', suffix:'.bowtie-template.json'});
+// The "Custom templates" part of the Templates dialog.
+function customTplHTML(){
+  const list = TPL.list(), st = TPL.status, f = esc(TPL.folder);
+  const where = st === 'ok' ? `Folder <b>${f}</b> <button class="tb" data-cact="reload">Reload</button> <button class="tb" data-cact="connect">Change folder…</button> <button class="tb" data-cact="disconnect">Disconnect</button>`
+    : st === 'needs-permission' ? `<button class="primary" data-cact="allow">Allow access to “${f}”</button> <button class="tb" data-cact="disconnect">Disconnect</button>`
+    : st === 'unsupported' ? `This browser can't connect a folder. Imported templates are kept in this browser.`
+    : st === 'error' ? `Could not read the folder. <button class="tb" data-cact="connect">Choose a folder…</button>`
+    : `<button class="primary" data-cact="connect">Connect templates folder…</button> <span class="hint">for example the <code>custom-templates</code> folder next to this app, or a shared folder</span>`;
+  const count = a => Array.isArray(a) ? a.length : 0;
+  let h = `<div class="cat">Custom templates</div><div class="ctplbar">${where} <button class="tb" data-cact="import">Import template files…</button><input type="file" id="tplFile" accept=".json,application/json" multiple hidden></div>`;
+  if (list.length) {
+    h += `<div class="cards">`;
+    for (const t of list) h += `<div class="card ctpl" data-ctpl="${esc(t.id)}"><b>${esc(t.name)}</b><div class="te">${esc(t.category)}</div>` +
+      (t.desc ? `<div class="meta">${esc(t.desc)}</div>` : '') + `<div class="meta">${count(t.data.threats)} threats · ${count(t.data.consequences)} consequences</div>` +
+      `<div class="src">${t.source === 'folder' ? esc(t.file) : 'Saved in this browser'}</div>${t.source === 'browser' ? `<button class="tb x" data-cdel="${esc(t.id)}" title="Remove this template from the browser">✕</button>` : ''}</div>`;
+    h += `</div>`;
+  } else h += `<div class="hint" style="margin-bottom:16px">No custom templates yet. Build a diagram, then use <b>File ▸ Save as template…</b>.</div>`;
+  return h;
+}
+async function customTplClick(e){
+  const a = e.target.closest('[data-cact]');
+  if (a) {
+    const act = a.dataset.cact;
+    if (act === 'import') { $('#tplFile').click(); return true; }
+    if (act === 'connect') await TPL.connect(); else if (act === 'disconnect') await TPL.disconnect(); else await TPL.refresh(true);
+    openTemplates(); return true;
+  }
+  const x = e.target.closest('[data-cdel]'); if (x) { TPL.removeLocal(x.dataset.cdel); openTemplates(); return true; }
+  const c = e.target.closest('[data-ctpl]');
+  if (c) {
+    const t = TPL.list().find(t => t.id === c.dataset.ctpl); if (!t) return true;
+    try { const d = normalize(JSON.parse(JSON.stringify(t.data))); fillDescriptions(d); tagApps(d); mergeDiagramOwners(d); loadDiagram(d); toast('Started from template: ' + t.name); }
+    catch (err) { toast('Could not use this template: ' + err.message); }
+    return true;
+  }
+  return false;
+}
+function openSaveTemplate(){
+  const cats = Object.keys(CAT_DOM), st = TPL.status;
+  const where = st === 'ok' ? `Saves to the folder <b>${esc(TPL.folder)}</b> as a .json file.`
+    : TPL.canDir() ? `<label class="check"><input type="checkbox" id="stFolder" checked> Save into a templates folder (you choose it next; it is remembered)</label><div class="hint">Untick to keep the template in this browser only.</div>`
+    : `Saved in this browser. Use <b>File ▸ Save As…</b> to also keep a copy as a file you can share.`;
+  openModal('Save as template', `<label class="f">Template name</label><input id="stName" maxlength="120" value="${esc(D.title || '')}">
+    <label class="f">Category</label><input id="stCat" maxlength="80" list="stCats" value="Custom"><datalist id="stCats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <label class="f">Description (optional)</label><textarea id="stDesc" rows="3" maxlength="600"></textarea><div class="hint" style="margin-top:10px">${where}</div>`,
+    `<button id="stCancel">Cancel</button><button class="primary" id="stSave">Save template</button>`);
+  $('#stCancel').onclick = closeModal;
+  $('#stSave').onclick = async () => {
+    const meta = {name:$('#stName').value.trim() || D.title || 'Template', category:$('#stCat').value.trim(), description:$('#stDesc').value.trim(), toFolder:!!($('#stFolder') && $('#stFolder').checked)};
+    D.customApps = diagramCustomApps(D);
+    const data = JSON.parse(JSON.stringify(D));
+    try { const r = await TPL.save(meta, data); if (!r) return; closeModal(); toast(r.where === 'folder' ? `Saved template ${r.file} to ${r.folder}` : 'Saved template in this browser'); }
+    catch (err) { toast('Could not save the template: ' + err.message); }
+  };
+}
+async function openTemplates(){
+  await TPL.refresh(false);
   const cats = {};
   for (const c of Object.keys(CAT_DOM)) cats[c] = [];
   for (const t of TEMPLATES) (cats[t.cat] = cats[t.cat] || []).push(t);
-  let h = '';
+  let h = customTplHTML();
   for (const [cat, list] of Object.entries(cats)) {
     if (!list.length) continue;
     h += `<div class="cat">${esc(cat)}</div><div class="cards">`;
@@ -2919,7 +3055,9 @@ function openTemplates(){
     <div class="card new" data-tpl="__builder"><b>Guided builder →</b><div class="meta">Pick a scenario, set where its systems are hosted, choose threats & consequences</div></div></div>
     <div class="hint">Barrier effectiveness starts as <b>Unknown</b> in every template so you can rate it for your own organization.</div>`;
   openModal('Start from a template', h);
-  $('#mBody').onclick = e => {
+  $('#tplFile').onchange = async e => { const n = await TPL.importFiles([...e.target.files]); toast(n ? `Imported ${n} template${n > 1 ? 's' : ''}` : 'No bowtie templates found in those files'); openTemplates(); };
+  $('#mBody').onclick = async e => {
+    if (await customTplClick(e)) return;
     const c = e.target.closest('[data-tpl]'); if (!c) return;
     if (c.dataset.tpl === '__blank') return loadDiagram(blankDiagram());
     if (c.dataset.tpl === '__builder') return openBuilder();
@@ -3903,6 +4041,7 @@ const HELP = {
 <ul><li>The toolbar has three areas: <b>Diagram</b> (the bowtie), <b>Table</b> (the same bowtie as a register) and <b>Present</b> (pages for PDF and PowerPoint). Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
 <h4>Build the diagram</h4>
 <ul><li><b>Start fast:</b> open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
+<li><b>Your own templates:</b> <b>File ▸ Save as template…</b> saves the diagram as a reusable template. In the Templates list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose, such as the <code>custom-templates</code> folder in the repo or a shared team folder; <b>Import template files…</b> works in any browser. Built-in templates stay as they are.</li>
 <li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box and the colored buttons at the top of the panel add a barrier (green), an escalation factor (amber), or another threat (blue) or consequence (red), and move, duplicate or delete it. The panel scrolls back to the top each time you pick a different box.</li>
 <li><b>Edit text:</b> double-click a box, or select it and press <kbd>Enter</kbd>. Every other field (description, likelihood, severity, type, owner, effectiveness, status, apps) is in the side panel.</li>
 <li><b>Library:</b> with a box selected, the panel suggests matching threats, barriers and consequences. Pick a category to narrow the list, or search it.</li></ul>
@@ -4243,6 +4382,7 @@ $('#file').addEventListener('change', e => {
 /* toolbar */
 $('#bNew').onclick = () => { mutate(() => { D = blankDiagram(); sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); };
 $('#bTemplates').onclick = openTemplates;
+$('#bSaveTpl').onclick = openSaveTemplate;
 $('#bBuilder').onclick = openBuilder;
 $('#bOpen').onclick = () => FILELINK.open();
 $('#bUndo').onclick = undo;

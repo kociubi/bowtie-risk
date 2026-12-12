@@ -1,0 +1,1078 @@
+{
+  "format": "bowtie-studio",
+  "version": 1,
+  "template": {
+    "name": "Example: AMI cellular backhaul (team copy)",
+    "category": "Electric Utility - AMI",
+    "description": "An example custom template. Copy this pattern: any diagram saved with File > Save as template lands in this folder."
+  },
+  "title": "Cellular backhaul unavailable",
+  "settings": {
+    "theme": "light",
+    "showDesc": false,
+    "showType": true,
+    "showOwner": true,
+    "showRef": true,
+    "showStatus": true,
+    "legend": true,
+    "showApps": true,
+    "showCats": true
+  },
+  "hazard": {
+    "id": "hazard",
+    "label": "AMI collectors dependent on cellular backhaul",
+    "desc": "The **hazard** is the source of potential harm that the organization needs to keep under control. It is not bad in itself; it becomes a problem only when control is lost (the top event).",
+    "apps": [
+      "nan",
+      "backhaul"
+    ]
+  },
+  "topEvent": {
+    "id": "top",
+    "label": "Loss of backhaul between collectors and head-end",
+    "desc": "Collectors aggregate RF-mesh traffic from many meters and forward it to the head-end over a WAN backhaul, often commercial cellular. When backhaul fails, meters keep recording but the utility loses reads, outage messages and remote operations until it is restored.\n\nThe **top event** is the moment control over the hazard is lost. Threats on the left can cause it; preventive barriers stop them. Consequences on the right follow from it; mitigating barriers limit them.",
+    "apps": [
+      "nan",
+      "backhaul",
+      "hes",
+      "oms"
+    ]
+  },
+  "threats": [
+    {
+      "id": "nmxkuy475umozs",
+      "label": "Cellular carrier network outage",
+      "desc": "Most cellular-backhauled AMI collectors depend on one or two commercial carriers. A regional radio-network or core outage can take large numbers of collectors offline at once, even though the meters and RF mesh keep working.\n\n*Regional carrier core or radio-network outage takes collectors offline.*\n\n### Typical preventive controls\n- Dual-SIM / multi-carrier modems\n- Private LTE or fiber failover path\n- Carrier SLA with outage notifications\n- Backhaul link monitoring & alerting",
+      "likelihood": "likely",
+      "barriers": [
+        {
+          "id": "nmxkuy475unz5v",
+          "label": "Dual-SIM / multi-carrier modems",
+          "desc": "Dual-SIM or multi-carrier modems let collectors fail over to a second network. Verify that the two carriers do not share the same radio or core infrastructure in your service area.\n\n### Helps prevent\n- Cellular carrier network outage\n- Cell sites lose power during a grid outage\n\n### Can be weakened by\n- Both SIMs ride the same underlying network\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475uoqjx",
+              "label": "Both SIMs ride the same underlying network",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Dual-SIM / multi-carrier modems\n\n### Escalation controls\n- Verify carrier diversity (radio & core)",
+              "barriers": [
+                {
+                  "id": "nmxkuy475upp7o",
+                  "label": "Verify carrier diversity (radio & core)",
+                  "desc": "Escalation control that keeps *Dual-SIM / multi-carrier modems* working despite *Both SIMs ride the same underlying network*.\n\n**Type:** Procedural",
+                  "type": "Procedural",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "nan",
+                    "backhaul"
+                  ]
+                }
+              ],
+              "apps": [
+                "backhaul"
+              ]
+            }
+          ],
+          "key": "u_dual_carrier",
+          "apps": [
+            "backhaul"
+          ]
+        },
+        {
+          "id": "nmxkuy475uqs78",
+          "label": "Carrier SLA with outage notifications",
+          "desc": "Preventive control (organizational): carrier SLA with outage notifications.\n\n### Helps prevent\n- Cellular carrier network outage\n- SIM / APN / data-plan provisioning error\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_carrier_sla",
+          "apps": [
+            "backhaul",
+            "oms"
+          ]
+        },
+        {
+          "id": "nmxkuy475uree9",
+          "label": "Backhaul link monitoring & alerting",
+          "desc": "Preventive control (software / automation): backhaul link monitoring & alerting.\n\n### Helps prevent\n- Cellular carrier network outage\n- SIM / APN / data-plan provisioning error\n- Expired backhaul VPN or TLS certificates\n\n### Can be weakened by\n- Alarm flood during storms hides real failures\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475us9xr",
+              "label": "Alarm flood during storms hides real failures",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Backhaul link monitoring & alerting\n- Collector health telemetry\n- Head-end application & interface monitoring\n- Telecom link monitoring\n- Intrusion detection sensors\n\n### Escalation controls\n- Alarm correlation & suppression rules",
+              "barriers": [
+                {
+                  "id": "nmxkuy475utgrf",
+                  "label": "Alarm correlation & suppression rules",
+                  "desc": "Escalation control that keeps *Backhaul link monitoring & alerting* working despite *Alarm flood during storms hides real failures*.\n\n**Type:** Software / automation",
+                  "type": "Software / automation",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "oms"
+                  ]
+                }
+              ],
+              "apps": [
+                "oms"
+              ]
+            }
+          ],
+          "key": "u_backhaul_monitor",
+          "apps": [
+            "backhaul"
+          ]
+        }
+      ],
+      "key": "u_carrier_outage",
+      "apps": [
+        "backhaul"
+      ],
+      "cat": "third_party"
+    },
+    {
+      "id": "nmxkuy475uumw5",
+      "label": "Cell sites lose power during a grid outage",
+      "desc": "Commercial cell sites typically run on batteries for a limited time after losing grid power. In a long outage the backhaul fails exactly when last-gasp and restoration messages matter most \u2013 a common-mode failure between the grid and AMI.\n\n*Tower batteries run down in long outages \u2013 the same events AMI must report on.*\n\n### Typical preventive controls\n- Carrier priority & backup-power commitments\n- Dual-SIM / multi-carrier modems\n- Private LTE or fiber failover path",
+      "likelihood": "likely",
+      "barriers": [
+        {
+          "id": "nmxkuy475uvn8g",
+          "label": "Carrier priority & backup-power commitments",
+          "desc": "Preventive control (organizational): carrier priority & backup-power commitments.\n\n### Helps prevent\n- Cell sites lose power during a grid outage\n\n### Can be weakened by\n- Grid outage outlasts battery autonomy\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_carrier_priority",
+          "apps": [
+            "backhaul",
+            "backup"
+          ]
+        },
+        {
+          "id": "nmxkuy475uw1cz",
+          "label": "Private LTE or fiber failover path",
+          "desc": "Preventive control (hardware): private LTE or fiber failover path.\n\n### Helps prevent\n- Cellular carrier network outage\n- Cell sites lose power during a grid outage\n\n### Can be weakened by\n- Redundant paths share a common failure point\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475uxllq",
+              "label": "Redundant paths share a common failure point",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Redundant communication paths to RTUs\n- Physically diverse routing\n- Overlapping collector coverage\n- Private LTE or fiber failover path\n\n### Escalation controls\n- Path diversity audit",
+              "barriers": [
+                {
+                  "id": "nmxkuy475uy80f",
+                  "label": "Path diversity audit",
+                  "desc": "Escalation control that keeps *Private LTE or fiber failover path* working despite *Redundant paths share a common failure point*.\n\n**Type:** Procedural",
+                  "type": "Procedural",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "backhaul"
+                  ]
+                }
+              ],
+              "apps": [
+                "backhaul"
+              ]
+            }
+          ],
+          "key": "u_private_lte",
+          "apps": [
+            "backhaul"
+          ]
+        }
+      ],
+      "key": "u_cell_site_power",
+      "apps": [
+        "backhaul"
+      ],
+      "cat": "environment"
+    },
+    {
+      "id": "nmxkuy475uz0kd",
+      "label": "SIM / APN / data-plan provisioning error",
+      "desc": "Deactivated SIMs, APN change, plan expiry or carrier billing hold.\n\n### Typical preventive controls\n- SIM / connectivity management platform\n- Backhaul link monitoring & alerting\n- Carrier SLA with outage notifications",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy475v015w",
+          "label": "SIM / connectivity management platform",
+          "desc": "Preventive control (procedural): sIM / connectivity management platform.\n\n### Helps prevent\n- SIM / APN / data-plan provisioning error\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_sim_mgmt",
+          "apps": [
+            "backhaul"
+          ]
+        },
+        {
+          "id": "nmxkuy475v1pcl",
+          "label": "Backhaul link monitoring & alerting",
+          "desc": "Preventive control (software / automation): backhaul link monitoring & alerting.\n\n### Helps prevent\n- Cellular carrier network outage\n- SIM / APN / data-plan provisioning error\n- Expired backhaul VPN or TLS certificates\n\n### Can be weakened by\n- Alarm flood during storms hides real failures\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_backhaul_monitor",
+          "apps": [
+            "backhaul"
+          ]
+        }
+      ],
+      "key": "u_sim_apn",
+      "apps": [
+        "backhaul"
+      ],
+      "cat": "process"
+    },
+    {
+      "id": "nmxkuy475v2nyu",
+      "label": "Collector / access point hardware or power failure",
+      "desc": "Radio, power supply or battery fault at a pole-top collector.\n\n### Typical preventive controls\n- Collector battery backup\n- Overlapping collector coverage\n- Collector health telemetry",
+      "likelihood": "likely",
+      "barriers": [
+        {
+          "id": "nmxkuy475v3qc8",
+          "label": "Collector battery backup",
+          "desc": "Preventive control (hardware): collector battery backup.\n\n### Helps prevent\n- Collector / access point hardware or power failure\n\n### Can be weakened by\n- Grid outage outlasts battery autonomy\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475v40yr",
+              "label": "Grid outage outlasts battery autonomy",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Collector battery backup\n- Carrier priority & backup-power commitments\n- Battery & generator backup at comms sites\n\n### Escalation controls\n- Portable generators for key sites\n- Annual battery capacity testing",
+              "barriers": [
+                {
+                  "id": "nmxkuy475v5v09",
+                  "label": "Portable generators for key sites",
+                  "desc": "Escalation control that keeps *Collector battery backup* working despite *Grid outage outlasts battery autonomy*.\n\n**Type:** Hardware",
+                  "type": "Hardware",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "nan",
+                    "backup"
+                  ]
+                },
+                {
+                  "id": "nmxkuy475v66qk",
+                  "label": "Annual battery capacity testing",
+                  "desc": "Escalation control that keeps *Collector battery backup* working despite *Grid outage outlasts battery autonomy*.\n\n**Type:** Procedural",
+                  "type": "Procedural",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "nan",
+                    "backup"
+                  ]
+                }
+              ],
+              "apps": [
+                "nan",
+                "backup"
+              ]
+            }
+          ],
+          "key": "u_collector_battery",
+          "apps": [
+            "nan",
+            "backup"
+          ]
+        },
+        {
+          "id": "nmxkuy475v7gjw",
+          "label": "Overlapping collector coverage",
+          "desc": "Preventive control (hardware): overlapping collector coverage.\n\n### Helps prevent\n- Collector / access point hardware or power failure\n- Severe weather damages field telecom equipment\n- RF interference or jamming\n\n### Can be weakened by\n- Redundant paths share a common failure point\n- Vegetation growth degrades RF paths\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.\nTailored: Neighborhood Area Network (NAN) on Utility-owned & operated",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475v8q1f",
+              "label": "Vegetation growth degrades RF paths",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- RF propagation study & network design\n- Range extenders / relays in weak areas\n- Overlapping collector coverage\n\n### Escalation controls\n- Periodic RF health survey",
+              "barriers": [
+                {
+                  "id": "nmxkuy475v90rp",
+                  "label": "Periodic RF health survey",
+                  "desc": "Escalation control that keeps *Overlapping collector coverage* working despite *Vegetation growth degrades RF paths*.\n\n**Type:** Procedural",
+                  "type": "Procedural",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "nan"
+                  ]
+                }
+              ],
+              "apps": [
+                "nan"
+              ]
+            }
+          ],
+          "key": "u_mesh_redundancy",
+          "apps": [
+            "nan"
+          ]
+        },
+        {
+          "id": "nmxkuy475vaues",
+          "label": "Collector health telemetry",
+          "desc": "Preventive control (software / automation): collector health telemetry.\n\n### Helps prevent\n- Collector / access point hardware or power failure\n\n### Can be weakened by\n- Alarm flood during storms hides real failures\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.\nTailored: Neighborhood Area Network (NAN) on Utility-owned & operated",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "Utility",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_device_health",
+          "apps": [
+            "nan"
+          ]
+        }
+      ],
+      "key": "u_collector_hw",
+      "apps": [
+        "nan"
+      ],
+      "cat": "hardware"
+    },
+    {
+      "id": "nmxkuy475vb1fd",
+      "label": "Severe weather damages field telecom equipment",
+      "desc": "Wind, ice, lightning, flooding or wildfire.\n\n### Typical preventive controls\n- Storm-hardened mounting & surge protection\n- Overlapping collector coverage\n- Spare equipment stock & rapid replacement",
+      "likelihood": "likely",
+      "barriers": [
+        {
+          "id": "nmxkuy475vc60r",
+          "label": "Storm-hardened mounting & surge protection",
+          "desc": "Preventive control (hardware): storm-hardened mounting & surge protection.\n\n### Helps prevent\n- Severe weather damages field telecom equipment\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_hardened_mount",
+          "apps": [
+            "oms"
+          ]
+        },
+        {
+          "id": "nmxkuy475vdok1",
+          "label": "Spare equipment stock & rapid replacement",
+          "desc": "Preventive control (organizational): spare equipment stock & rapid replacement.\n\n### Helps prevent\n- Severe weather damages field telecom equipment\n\n### Can be weakened by\n- Single-vendor dependency for parts or fixes\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475ved90",
+              "label": "Single-vendor dependency for parts or fixes",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Spare equipment stock & rapid replacement\n- Vendor quality program & sample testing on receipt\n- Vendor escalation & support SLA\n- Field crew surge & meter exchange plan\n\n### Escalation controls\n- Strategic spares agreement",
+              "barriers": [
+                {
+                  "id": "nmxkuy475vf0xy",
+                  "label": "Strategic spares agreement",
+                  "desc": "Escalation control that keeps *Spare equipment stock & rapid replacement* working despite *Single-vendor dependency for parts or fixes*.\n\n**Type:** Organizational",
+                  "type": "Organizational",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "dev"
+                  ]
+                }
+              ],
+              "apps": [
+                "dev"
+              ]
+            }
+          ],
+          "key": "u_spares",
+          "apps": [
+            "wfm"
+          ]
+        }
+      ],
+      "key": "u_weather",
+      "apps": [
+        "field_tools"
+      ],
+      "cat": "environment"
+    },
+    {
+      "id": "nmxkuy475vgb0k",
+      "label": "Expired backhaul VPN or TLS certificates",
+      "desc": "Tunnels from collectors to head-end fail when certificates lapse.\n\n### Typical preventive controls\n- Certificate lifecycle management & expiry alerts\n- Backhaul link monitoring & alerting",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy475vh60v",
+          "label": "Certificate lifecycle management & expiry alerts",
+          "desc": "Preventive control (software / automation): certificate lifecycle management & expiry alerts.\n\n### Framework mapping\n- IEC 62351-9: key & certificate management for power-system equipment ([IEC 62351 (power-system data & communications security)](https://webstore.iec.ch/en/publication/6912))\n\n### Helps prevent\n- Expired backhaul VPN or TLS certificates\n- Meter security key or certificate mismatch\n- IEEE 2030.5 certificate or key problems\n\n### Can be weakened by\n- Certificates missing from inventory\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "IEC 62351-9",
+          "status": "",
+          "escalations": [],
+          "key": "u_cert_lifecycle",
+          "apps": [
+            "pki"
+          ]
+        }
+      ],
+      "key": "u_vpn_cert",
+      "apps": [
+        "backhaul",
+        "remote",
+        "pki"
+      ],
+      "cat": "process"
+    },
+    {
+      "id": "nmxkuy475vi30d",
+      "label": "Carrier technology sunset",
+      "desc": "Modems on a retiring network generation lose service.\n\n### Typical preventive controls\n- AMI asset registry (device type, firmware, modem tech)\n- Network sunset migration plan",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy475vj6be",
+          "label": "AMI asset registry (device type, firmware, modem tech)",
+          "desc": "Preventive control (procedural): aMI asset registry (device type, firmware, modem tech).\n\n### Framework mapping\n- CIS Control 1: Inventory and Control of Enterprise Assets ([CIS Critical Security Controls v8](https://www.cisecurity.org/controls/v8))\n- NIST CSF 2.0 ID.AM: Asset Management ([NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework))\n\n### Helps prevent\n- Carrier technology sunset\n- Wrong image for meter type or hardware revision\n- App incompatible with meter firmware or hardware generation\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "CIS 1 \u00b7 ID.AM",
+          "status": "",
+          "escalations": [],
+          "key": "u_asset_registry",
+          "apps": [
+            "meter",
+            "wfm"
+          ]
+        },
+        {
+          "id": "nmxkuy475vk68q",
+          "label": "Network sunset migration plan",
+          "desc": "Preventive control (organizational): network sunset migration plan.\n\n### Helps prevent\n- Carrier technology sunset\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.\nTailored: Collector backhaul (WAN) on Public cellular carrier",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "Carrier (contract)",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_sunset_plan",
+          "apps": [
+            "backhaul"
+          ]
+        }
+      ],
+      "key": "u_sunset",
+      "apps": [
+        "backhaul"
+      ],
+      "cat": "third_party"
+    },
+    {
+      "id": "nmxkuy476wbw2y",
+      "label": "HES: utility data-center power, cooling or hardware failure",
+      "desc": "Because the Head End System (HES) is hosted on: On-premise (utility data center)",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy476wc0h5",
+          "label": "Data-center UPS, generator & cooling redundancy",
+          "desc": "Preventive control (hardware): data-center UPS, generator & cooling redundancy.\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "h_dc_resilience",
+          "apps": [
+            "hes"
+          ]
+        },
+        {
+          "id": "nmxkuy476wd3k4",
+          "label": "High-availability cluster",
+          "desc": "Preventive control (hardware): high-availability cluster.\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "h_ha_cluster",
+          "apps": [
+            "hes"
+          ]
+        }
+      ],
+      "gen": "hosting",
+      "apps": [
+        "hes"
+      ],
+      "cat": "hardware"
+    },
+    {
+      "id": "nmxkuy476wemvr",
+      "label": "OMS / ADMS: control-center power, cooling or hardware failure",
+      "desc": "Because the Outage / distribution management (OMS / ADMS) is hosted on: On-premise OT network (control center)",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy476wfb90",
+          "label": "Data-center UPS, generator & cooling redundancy",
+          "desc": "Preventive control (hardware): data-center UPS, generator & cooling redundancy.\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility OT team",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "h_dc_resilience",
+          "apps": [
+            "oms"
+          ]
+        },
+        {
+          "id": "nmxkuy476wg43p",
+          "label": "Backup control center",
+          "desc": "Mitigating control (hardware): backup control center.\n\n### Framework mapping\n- NERC EOP-008: Loss of Control Center Functionality ([NERC CIP Reliability Standards](https://www.nerc.com/pa/Stand/Pages/CIPStandards.aspx))\n\n### Helps limit\n- Loss of real-time grid visibility & control\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility OT team",
+          "ref": "EOP-008",
+          "status": "",
+          "escalations": [],
+          "key": "u_backup_cc",
+          "apps": [
+            "scada",
+            "backup"
+          ]
+        }
+      ],
+      "gen": "hosting",
+      "apps": [
+        "oms"
+      ],
+      "cat": "hardware"
+    },
+    {
+      "id": "nmxkuy476wha62",
+      "label": "Integration failure across hosting boundaries",
+      "desc": "HES (On-premise (utility data center)) \u2194 OMS / ADMS (On-premise OT network (control center))",
+      "likelihood": "possible",
+      "barriers": [
+        {
+          "id": "nmxkuy476wis2l",
+          "label": "Message queuing with replay between systems",
+          "desc": "Preventive control (software / automation): message queuing with replay between systems.\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "h_mq_replay",
+          "apps": [
+            "nan",
+            "backhaul",
+            "hes"
+          ]
+        },
+        {
+          "id": "nmxkuy476wjv24",
+          "label": "End-to-end integration monitoring (message counts)",
+          "desc": "Preventive control (software / automation): end-to-end integration monitoring (message counts).\n\n### Framework mapping\n- NIST CSF 2.0 DE.CM: Continuous Monitoring ([NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework))\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "DE.CM",
+          "status": "",
+          "escalations": [],
+          "key": "h_integration_monitor",
+          "apps": [
+            "nan",
+            "backhaul",
+            "hes"
+          ]
+        },
+        {
+          "id": "nmxkuy476wk6c6",
+          "label": "Mutual TLS & certificate monitoring on integrations",
+          "desc": "Preventive control (software / automation): mutual TLS & certificate monitoring on integrations.\n\n### Framework mapping\n- NIST CSF 2.0 PR.DS: Data Security ([NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework))\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "PR.DS",
+          "status": "",
+          "escalations": [],
+          "key": "h_mtls",
+          "apps": [
+            "pki"
+          ]
+        }
+      ],
+      "gen": "hosting",
+      "apps": [
+        "nan",
+        "backhaul",
+        "hes"
+      ],
+      "cat": "third_party"
+    }
+  ],
+  "consequences": [
+    {
+      "id": "nmxkuy475vlrtf",
+      "label": "Missed interval reads & data gaps",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **Medium** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- Meter on-board interval data storage\n- Store-and-forward at collector\n- Automatic backfill of missed reads\n- VEE estimation in MDMS",
+      "severity": "medium",
+      "barriers": [
+        {
+          "id": "nmxkuy475vmizf",
+          "label": "Meter on-board interval data storage",
+          "desc": "Meters typically store interval data for a period (often weeks, varying by vendor, program and interval length). If backhaul returns within that window, missed reads can be backfilled without loss.\n\n### Helps limit\n- Missed interval reads & data gaps\n- Permanent data loss (meter memory overwritten)\n\n### Can be weakened by\n- Outage lasts longer than meter storage window\n\n### Evidence it works\nDesign records, inspection and test results, maintenance history.",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475vny6w",
+              "label": "Outage lasts longer than meter storage window",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Meter on-board interval data storage\n- Store-and-forward at collector\n\n### Escalation controls\n- Prioritize backfill of oldest data\n- Manual read before data is overwritten",
+              "barriers": [
+                {
+                  "id": "nmxkuy475vo7t8",
+                  "label": "Prioritize backfill of oldest data",
+                  "desc": "Escalation control that keeps *Meter on-board interval data storage* working despite *Outage lasts longer than meter storage window*.\n\n**Type:** Software / automation",
+                  "type": "Software / automation",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "hes"
+                  ]
+                },
+                {
+                  "id": "nmxkuy475vpnil",
+                  "label": "Manual read before data is overwritten",
+                  "desc": "Escalation control that keeps *Meter on-board interval data storage* working despite *Outage lasts longer than meter storage window*.\n\n**Type:** Procedural",
+                  "type": "Procedural",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "field_tools"
+                  ]
+                }
+              ],
+              "apps": [
+                "meter"
+              ]
+            }
+          ],
+          "key": "u_meter_storage",
+          "apps": [
+            "meter",
+            "mdms"
+          ]
+        },
+        {
+          "id": "nmxkuy475vq8o8",
+          "label": "Store-and-forward at collector",
+          "desc": "Mitigating control (software / automation): store-and-forward at collector.\n\n### Helps limit\n- Missed interval reads & data gaps\n\n### Can be weakened by\n- Outage lasts longer than meter storage window\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_store_forward",
+          "apps": [
+            "nan",
+            "hes"
+          ]
+        },
+        {
+          "id": "nmxkuy475vr5fh",
+          "label": "Automatic backfill of missed reads",
+          "desc": "Once communications return, the head-end requests missed intervals from meters. Large backlogs need throttling so backfill does not congest the network.\n\n### Helps limit\n- Missed interval reads & data gaps\n\n### Can be weakened by\n- Backfill congestion after reconnection\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [
+            {
+              "id": "nmxkuy475vskvf",
+              "label": "Backfill congestion after reconnection",
+              "desc": "A condition that degrades a barrier so it may fail when needed.\n\n### Weakens\n- Automatic backfill of missed reads\n\n### Escalation controls\n- Throttled backfill scheduling",
+              "barriers": [
+                {
+                  "id": "nmxkuy475vt3jj",
+                  "label": "Throttled backfill scheduling",
+                  "desc": "Escalation control that keeps *Automatic backfill of missed reads* working despite *Backfill congestion after reconnection*.\n\n**Type:** Software / automation",
+                  "type": "Software / automation",
+                  "eff": "unknown",
+                  "owner": "",
+                  "ref": "",
+                  "status": "",
+                  "apps": [
+                    "hes"
+                  ]
+                }
+              ],
+              "apps": [
+                "hes"
+              ]
+            }
+          ],
+          "key": "u_backfill",
+          "apps": [
+            "hes",
+            "mdms"
+          ]
+        },
+        {
+          "id": "nmxkuy476wlp0n",
+          "label": "Secondary data-center failover (HES)",
+          "desc": "Recovery for the Head End System (HES) on On-premise (utility data center)",
+          "type": "Hardware",
+          "eff": "unknown",
+          "owner": "Utility",
+          "ref": "CIP-009 \u00b7 RC.RP",
+          "status": "",
+          "escalations": [],
+          "key": "h_dr_onprem",
+          "apps": [
+            "hes"
+          ]
+        }
+      ],
+      "key": "u_missed_reads",
+      "apps": [
+        "hes",
+        "mdms"
+      ],
+      "cat": "operational"
+    },
+    {
+      "id": "nmxkuy475vui6t",
+      "label": "Permanent data loss (meter memory overwritten)",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **High** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- Meter on-board interval data storage\n- Manual / drive-by reads\n- VEE estimation in MDMS",
+      "severity": "high",
+      "barriers": [
+        {
+          "id": "nmxkuy475vvxq0",
+          "label": "Manual / drive-by reads",
+          "desc": "Mitigating control (procedural): manual / drive-by reads.\n\n### Helps limit\n- Permanent data loss (meter memory overwritten)\n- Estimated or delayed customer bills\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_manual_read",
+          "apps": [
+            "field_tools"
+          ]
+        },
+        {
+          "id": "nmxkuy475vwklb",
+          "label": "VEE estimation in MDMS",
+          "desc": "Validation, estimation & editing rules in the MDMS fill gaps with estimates so billing can proceed, and flag the reads for later correction.\n\n### Helps prevent\n- Missing or estimated interval data feeds the analytics\n- Late, missing or estimated settlement interval data\n- Load research meter data gaps or errors\n\n### Helps limit\n- Missed interval reads & data gaps\n- Permanent data loss (meter memory overwritten)\n- Estimated or delayed customer bills\n- Inaccurate billing determinants\n\n### Can be weakened by\n- VEE rules mis-configured\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_vee_est",
+          "apps": [
+            "mdms"
+          ]
+        }
+      ],
+      "key": "u_permanent_loss",
+      "apps": [
+        "meter"
+      ],
+      "cat": "operational"
+    },
+    {
+      "id": "nmxkuy475vx3gp",
+      "label": "Loss of outage visibility (last-gasp messages lost)",
+      "desc": "AMI last-gasp and power-restoration messages feed outage management. Without them, outage detection falls back to customer calls and SCADA, slowing restoration and nested-outage detection.\n\n### Typical mitigating controls\n- OMS fallback to customer calls, IVR & SCADA\n- Coordination with grid control room",
+      "severity": "high",
+      "barriers": [
+        {
+          "id": "nmxkuy475vyhti",
+          "label": "OMS fallback to customer calls, IVR & SCADA",
+          "desc": "Mitigating control (procedural): oMS fallback to customer calls, IVR & SCADA.\n\n### Helps limit\n- Loss of outage visibility (last-gasp messages lost)\n- Premise outage not detected automatically\n- Edge app capabilities unavailable\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_oms_fallback",
+          "apps": [
+            "cis",
+            "oms",
+            "scada"
+          ]
+        },
+        {
+          "id": "nmxkuy475vzph2",
+          "label": "Coordination with grid control room",
+          "desc": "Mitigating control (organizational): coordination with grid control room.\n\n### Helps limit\n- Loss of outage visibility (last-gasp messages lost)\n- Demand response / load control events not delivered\n- Grid instability from sudden load change\n- Edge app capabilities unavailable\n- Wrong operational decisions from bad edge analytics\n- DER / EV load mis-operated (curtailment or overload)\n- Load rebound or sudden swing at event end\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_grid_coord",
+          "apps": [
+            "scada"
+          ]
+        }
+      ],
+      "key": "u_outage_blind",
+      "apps": [
+        "meter"
+      ],
+      "cat": "operational"
+    },
+    {
+      "id": "nmxkuy475w0xyv",
+      "label": "Estimated or delayed customer bills",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **Medium** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- VEE estimation in MDMS\n- Billing exception hold & review\n- Customer communications & bill-explanation scripts\n- Manual / drive-by reads",
+      "severity": "medium",
+      "barriers": [
+        {
+          "id": "nmxkuy475w1ufn",
+          "label": "VEE estimation in MDMS",
+          "desc": "Validation, estimation & editing rules in the MDMS fill gaps with estimates so billing can proceed, and flag the reads for later correction.\n\n### Helps prevent\n- Missing or estimated interval data feeds the analytics\n- Late, missing or estimated settlement interval data\n- Load research meter data gaps or errors\n\n### Helps limit\n- Missed interval reads & data gaps\n- Permanent data loss (meter memory overwritten)\n- Estimated or delayed customer bills\n- Inaccurate billing determinants\n\n### Can be weakened by\n- VEE rules mis-configured\n\n### Evidence it works\nConfiguration exports, coverage reports against the asset inventory, alert and failover tests.",
+          "type": "Software / automation",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_vee_est",
+          "apps": [
+            "mdms"
+          ]
+        },
+        {
+          "id": "nmxkuy475w2mid",
+          "label": "Billing exception hold & review",
+          "desc": "Mitigating control (procedural): billing exception hold & review.\n\n### Helps prevent\n- Wrong billing setup (multiplier, rate, account status)\n\n### Helps limit\n- Estimated or delayed customer bills\n- Customer complaints & billing disputes\n- Inaccurate billing determinants\n- Metrology accuracy or billing-grade data affected\n\n### Can be weakened by\n- Exception queues not worked (backlog)\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_billing_hold",
+          "apps": [
+            "cis"
+          ]
+        },
+        {
+          "id": "nmxkuy475w3h9v",
+          "label": "Customer communications & bill-explanation scripts",
+          "desc": "Mitigating control (procedural): customer communications & bill-explanation scripts.\n\n### Helps prevent\n- Premise access problems (locked gates, dogs, opt-out)\n- Customer switching or enrollment error\n\n### Helps limit\n- Estimated or delayed customer bills\n- Premise outage not detected automatically\n- Remote connect / disconnect unavailable\n- Demand response / load control events not delivered\n- Customer complaints & billing disputes\n- Customers disconnected without cause\n- Safety impact (medical equipment, heating or cooling)\n- Extended customer outage\n- \u2026and 3 more\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_customer_comms",
+          "apps": [
+            "cis"
+          ]
+        }
+      ],
+      "key": "u_estimated_bills",
+      "apps": [
+        "mdms",
+        "cis"
+      ],
+      "cat": "customer"
+    },
+    {
+      "id": "nmxkuy475w4kx3",
+      "label": "Remote connect / disconnect unavailable",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **Medium** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- Field investigation work orders\n- Customer communications & bill-explanation scripts",
+      "severity": "medium",
+      "barriers": [
+        {
+          "id": "nmxkuy475w57pa",
+          "label": "Field investigation work orders",
+          "desc": "Mitigating control (procedural): field investigation work orders.\n\n### Helps limit\n- Remote connect / disconnect unavailable\n- Remote disconnect relay malfunction\n- Hazardous condition missed (loose neutral, hot socket)\n- Meter left non-communicating after field work\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_truck_roll",
+          "apps": [
+            "field_tools",
+            "wfm"
+          ]
+        },
+        {
+          "id": "nmxkuy475w6ju7",
+          "label": "Customer communications & bill-explanation scripts",
+          "desc": "Mitigating control (procedural): customer communications & bill-explanation scripts.\n\n### Helps prevent\n- Premise access problems (locked gates, dogs, opt-out)\n- Customer switching or enrollment error\n\n### Helps limit\n- Estimated or delayed customer bills\n- Premise outage not detected automatically\n- Remote connect / disconnect unavailable\n- Demand response / load control events not delivered\n- Customer complaints & billing disputes\n- Customers disconnected without cause\n- Safety impact (medical equipment, heating or cooling)\n- Extended customer outage\n- \u2026and 3 more\n\n### Evidence it works\nCurrent procedure document, training records, audit sampling of completed work.",
+          "type": "Procedural",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_customer_comms",
+          "apps": [
+            "cis"
+          ]
+        }
+      ],
+      "key": "u_no_remote_ops",
+      "apps": [
+        "meter"
+      ],
+      "cat": "operational"
+    },
+    {
+      "id": "nmxkuy475w7c3c",
+      "label": "Demand response / load control events not delivered",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **Medium** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- Coordination with grid control room\n- Customer communications & bill-explanation scripts",
+      "severity": "medium",
+      "barriers": [
+        {
+          "id": "nmxkuy475w8lyc",
+          "label": "Coordination with grid control room",
+          "desc": "Mitigating control (organizational): coordination with grid control room.\n\n### Helps limit\n- Loss of outage visibility (last-gasp messages lost)\n- Demand response / load control events not delivered\n- Grid instability from sudden load change\n- Edge app capabilities unavailable\n- Wrong operational decisions from bad edge analytics\n- DER / EV load mis-operated (curtailment or overload)\n- Load rebound or sudden swing at event end\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_grid_coord",
+          "apps": [
+            "scada"
+          ]
+        }
+      ],
+      "key": "u_dr_fail",
+      "apps": [
+        "scada",
+        "drms"
+      ],
+      "cat": "operational"
+    },
+    {
+      "id": "nmxkuy475w9360",
+      "label": "Missed regulatory performance metrics (read rate, billing accuracy)",
+      "desc": "Potential outcome if the top event is not contained. Default severity: **Medium** (adjust to your risk matrix).\n\n### Typical mitigating controls\n- Regulatory reporting & exemption filings",
+      "severity": "medium",
+      "barriers": [
+        {
+          "id": "nmxkuy475waztm",
+          "label": "Regulatory reporting & exemption filings",
+          "desc": "Mitigating control (organizational): regulatory reporting & exemption filings.\n\n### Helps limit\n- Missed regulatory performance metrics (read rate, billing accuracy)\n- NERC reliability standard violation\n- Missed regulatory savings targets or incentive penalties\n- Regulatory finding or penalty (PUC or market operator)\n\n### Evidence it works\nContracts and SLAs, RACI, management review minutes, KPI reports.",
+          "type": "Organizational",
+          "eff": "unknown",
+          "owner": "",
+          "ref": "",
+          "status": "",
+          "escalations": [],
+          "key": "u_reg_report",
+          "apps": [
+            "edp"
+          ]
+        }
+      ],
+      "key": "u_reg_metrics",
+      "apps": [
+        "cis"
+      ],
+      "cat": "legal"
+    }
+  ],
+  "scope": {
+    "backhaul": "A",
+    "nan": "A",
+    "hes": "A",
+    "oms": "A"
+  },
+  "hosting": {
+    "backhaul": "public_cell",
+    "nan": "utility_net",
+    "hes": "onprem",
+    "oms": "onprem_ot"
+  },
+  "customApps": []
+}
