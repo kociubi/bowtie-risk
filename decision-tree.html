@@ -205,6 +205,7 @@ body.table-mode #tbl{display:block}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#tbl .xlbtn{margin-left:auto;background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
 #tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
 #tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
 .btable{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
@@ -1307,10 +1308,123 @@ function viewBody(){
 /* ============================== table mode (action library) ============================== */
 const TCOLS = [['name', 'Action'], ['phase', 'Phase', PHASE], ['cat', 'Category', CATS], ['disruption', 'Disruption', DISR], ['time', 'Time', TIME], ['reversible', 'Reversibility', REV],
   ['evidence', 'Evidence', EVID], ['tipoff', 'Tip-off', TIP], ['approval', 'Approval', APPR], ['effort', 'Effort', EFFORT], ['effect', 'Effectiveness', EFFECT], ['cost', 'Cost', COST], ['owner', 'Owner'], ['ref', 'Reference'], ['links', 'Bowtie barriers'], ['barriers', 'Barrier notes']];
+/* ============================== Excel export ============================== */
+// Builds a .xlsx (Office Open XML) in the browser with no libraries: a small ZIP writer (stored, no compression)
+// and one worksheet per table. Text goes in as inline strings, never as formulas, so cell text cannot run as a formula.
+const XLSX = (() => {
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder();
+  function zip(files){
+    const parts = [], central = []; let off = 0;
+    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    for (const [name, text] of files) {
+      const data = enc.encode(text), nm = enc.encode(name), crc = crc32(data);
+      const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)];
+      const head = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...common]);
+      parts.push(head, nm, data);
+      central.push(new Uint8Array([0x50, 0x4b, 0x01, 0x02, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+      off += head.length + nm.length + data.length;
+    }
+    const csize = central.reduce((s, p) => s + p.length, 0);
+    const end = new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+    return new Blob([...parts, ...central, end], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  // XML text: escape markup and drop characters XML 1.0 does not allow (control characters, lone surrogates).
+  const x = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '$1')
+    .replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  const hex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? 'FF' + c.slice(1).toUpperCase() : '';
+  const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+  const XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const SNS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  // A table element to a grid. Cell value: a select's chosen option, a text box's value, chips joined, or the cell text.
+  // Buttons are left out. rowspan and colspan become merged cells.
+  function fromTable(table, opts = {}){
+    const val = td => {
+      const s = td.querySelector('select'); if (s) { const o = s.options[s.selectedIndex]; const t = o ? o.textContent.trim() : ''; return t === '—' ? '' : t; }
+      const t = td.querySelector('textarea, input:not([type=checkbox])'); if (t) return t.value;
+      const chips = td.querySelectorAll('.chip'); if (chips.length) return [...chips].map(c => c.textContent.trim()).join(', ');
+      const c = td.cloneNode(true); c.querySelectorAll('button, .hint, .tnone').forEach(b => b.remove()); c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      const v = c.textContent.replace(/[ \t]+/g, ' ').trim(); return v === '—' ? '' : v;
+    };
+    const rows = [], merges = [], taken = [];
+    const trs = [...table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr')];
+    const headN = table.querySelectorAll(':scope > thead > tr').length;
+    trs.forEach((tr, r) => {
+      rows[r] = rows[r] || []; taken[r] = taken[r] || [];
+      let c = 0;
+      for (const td of tr.children) {
+        while (taken[r][c]) c++;
+        const rs = Math.max(1, Math.min(1000, td.rowSpan || 1)), cs = Math.max(1, Math.min(100, td.colSpan || 1));
+        const head = r < headN;
+        rows[r][c] = {v:val(td), b:head, fill:head ? (opts.headFill && opts.headFill(td)) || '#EEF0F4' : (opts.cellFill && opts.cellFill(td)) || ''};
+        for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) { taken[r + i] = taken[r + i] || []; taken[r + i][c + j] = true; }
+        if (rs > 1 || cs > 1) merges.push([r, c, r + rs - 1, c + cs - 1]);
+        c += cs;
+      }
+    });
+    return {rows, merges, headN};
+  }
+  // sheets: [{name, rows:[[{v, b, fill}]], merges:[[r0,c0,r1,c1]], top (rows above the table), headN}]
+  function build(sheets){
+    const fills = ['', ''], xfs = ['0:0'], xfIndex = {'0:0':0};
+    const styleOf = cell => {
+      let f = 0; const h = hex(cell.fill);
+      if (h) { f = fills.indexOf(h); if (f < 2) { fills.push(h); f = fills.length - 1; } }
+      const key = (cell.b ? 1 : 0) + ':' + f;
+      if (!(key in xfIndex)) { xfIndex[key] = xfs.length; xfs.push(key); }
+      return xfIndex[key];
+    };
+    const sheetXml = sh => {
+      const top = sh.top || [], off = top.length + (top.length ? 1 : 0);
+      const all = [...top.map(r => r.map(v => typeof v === 'object' ? v : {v, b:false})), ...(top.length ? [[]] : []), ...sh.rows];
+      const ncol = Math.max(1, ...all.map(r => r.length));
+      const width = Array.from({length:ncol}, (_, c) => Math.max(9, Math.min(60, Math.max(0, ...all.slice(off).map(r => r[c] ? Math.max(...String(r[c].v).split('\n').map(l => Math.min(l.length, 99))) + 2 : 0)))));
+      const rowsX = all.map((r, i) => `<row r="${i + 1}">` + r.map((cell, c) => cell == null ? '' : `<c r="${colName(c)}${i + 1}" s="${styleOf(cell)}" t="inlineStr"><is><t xml:space="preserve">${x(String(cell.v).slice(0, 32000))}</t></is></c>`).join('') + '</row>').join('');
+      const mg = [...(ncol > 2 ? top.map((r, i) => [i - off, 1, i - off, ncol - 1]) : []), ...(sh.merges || [])].map(([r0, c0, r1, c1]) => `<mergeCell ref="${colName(c0)}${r0 + 1 + off}:${colName(c1)}${r1 + 1 + off}"/>`);
+      const hn = sh.headN || 0, lastHead = off + hn;
+      return XH + `<worksheet ${SNS}><sheetViews><sheetView workbookViewId="0">${hn ? `<pane ySplit="${lastHead}" topLeftCell="A${lastHead + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews>` +
+        `<cols>${width.map((w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX}</sheetData>` +
+        (hn && sh.rows.length > hn ? `<autoFilter ref="A${lastHead}:${colName(ncol - 1)}${off + sh.rows.length}"/>` : '') +
+        (mg.length ? `<mergeCells count="${mg.length}">${mg.join('')}</mergeCells>` : '') + `</worksheet>`;
+    };
+    const used = new Set();
+    const names = sheets.map((s, i) => { let n = String(s.name || 'Sheet' + (i + 1)).replace(/[\[\]:*?\/\\']/g, ' ').trim().slice(0, 31) || 'Sheet' + (i + 1); while (used.has(n.toLowerCase())) n = n.slice(0, 28) + ' ' + (i + 1); used.add(n.toLowerCase()); return n; });
+    const sheetFiles = sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]);
+    const styles = XH + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>` +
+      `<fills count="${fills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fills.slice(2).map(h => `<fill><patternFill patternType="solid"><fgColor rgb="${h}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>` +
+      `<borders count="2"><border/><border><left style="thin"><color rgb="FFDDE1E8"/></left><right style="thin"><color rgb="FFDDE1E8"/></right><top style="thin"><color rgb="FFDDE1E8"/></top><bottom style="thin"><color rgb="FFDDE1E8"/></bottom></border></borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">` +
+      xfs.map(k => { const [b, f] = k.split(':').map(Number); return `<xf numFmtId="0" fontId="${b}" fillId="${f}" borderId="${k === '0:0' ? 0 : 1}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>`; }).join('') +
+      `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const files = [
+      ['[Content_Types].xml', XH + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
+        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+        sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + `</Types>`],
+      ['_rels/.rels', XH + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', XH + `<workbook ${SNS}><sheets>${names.map((n, i) => `<sheet name="${x(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', XH + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}` +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ...sheetFiles,
+      ['xl/styles.xml', styles]
+    ];
+    return zip(files);
+  }
+  return {fromTable, build};
+})();
+// The action library table as an Excel workbook, without the delete-button column.
+function exportTableXlsx(){
+  const t = document.querySelector('#tbl table.btable'); if (!t) return;
+  const c = t.cloneNode(true);
+  c.querySelectorAll('tr').forEach(tr => { const last = tr.lastElementChild; if (last && !last.textContent.trim().replace('✕', '')) last.remove(); });
+  const g = XLSX.fromTable(c, {headFill:() => '#E8F7EF'});
+  download(XLSX.build([Object.assign(g, {name:'Action library', top:[[{v:'File', b:true}, D.title || 'Decision trees'], [{v:'Actions', b:true}, String(D.actions.length)]]})]), fileBase() + '-actions.xlsx');
+  toast('Exported the action library to Excel');
+}
 function renderTable(){
   const el = $('#tbl');
   const rows = [...D.actions].sort((a, b) => (Object.keys(PHASE).indexOf(a.phase) - Object.keys(PHASE).indexOf(b.phase)) || (Number(a.disruption || 9) - Number(b.disruption || 9)) || a.name.localeCompare(b.name));
-  let h = `<div class="ttabs"><b>Action library</b><span class="cnt">${D.actions.length} actions, sorted by phase then least drastic first</span></div><div class="twrap"><table class="btable"><thead><tr>` +
+  let h = `<div class="ttabs"><b>Action library</b><span class="cnt">${D.actions.length} actions, sorted by phase then least drastic first</span><button id="tXlsx" class="xlbtn" title="Download the action library as an Excel workbook (.xlsx)">⤓ Export to Excel</button></div><div class="twrap"><table class="btable"><thead><tr>` +
     TCOLS.map(([, l]) => `<th class="g-barrier">${l}</th>`).join('') + `<th class="g-barrier">Used</th><th class="g-barrier"></th></tr></thead><tbody>`;
   for (const a of rows) {
     h += `<tr data-row="${esc(a.id)}">`;
@@ -1351,6 +1465,7 @@ function initTable(){
     if (t.tagName === 'SELECT') { render(); renderPanel(); }
   });
   el.addEventListener('click', e => {
+    if (e.target.closest('#tXlsx')) { exportTableXlsx(); return; }
     const del = e.target.closest('[data-tdel]');
     if (del) { const id = del.dataset.tdel; mutate(() => { D.actions = D.actions.filter(a => a.id !== id); for (const t of D.trees) walkNodes(t.node, n => { if (n.actionId === id) n.actionId = ''; }); if (selAction === id) selAction = null; }); toast('Deleted action (Undo to restore)'); return; }
     if (e.target.closest('[data-tadd]')) { const a = mkAction(); mutate(() => { D.actions.push(a); selAction = a.id; }); const t = $(`#tbl textarea[data-tid="${CSS.escape(a.id)}"][data-tk="name"]`); if (t) { t.focus(); t.select(); } return; }
@@ -1492,7 +1607,8 @@ const HELP = {
 <ul><li>Each row is one library action. Trees point to these actions, so a change here shows in every tree that uses it.</li>
 <li><b>Disruption</b> is how drastic the action is, from 1 None to 5 Severe. <b>Time</b> is how long it takes to put in place; compare it with the tree's RTO and MTD.</li>
 <li><b>Reversibility</b>, <b>Evidence</b> and <b>Tip-off</b> come from CISA's containment trade-offs. <b>Approval</b> records who may authorize it.</li>
-<li>Rows are sorted by phase and then least drastic first. Click a row to edit its description in the panel. <b>+ Action</b> adds a row; ✕ deletes one (Undo restores it).</li></ul>`},
+<li>Rows are sorted by phase and then least drastic first. Click a row to edit its description in the panel. <b>+ Action</b> adds a row; ✕ deletes one (Undo restores it).</li>
+<li><b>⤓ Export to Excel</b> downloads the action library as an .xlsx workbook with the same columns.</li></ul>`},
   present:{title:'Walk through', body:`
 <h4>Step through a tree</h4>
 <ul><li>Use it in a live incident or a tabletop exercise. Each card shows the current question or action with its ratings and guidance.</li>

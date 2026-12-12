@@ -207,6 +207,7 @@ body.table-mode #tbl{display:block}
 body.table-mode #stage,body.table-mode #inline,body.table-mode #bZoomOut,body.table-mode #bZoomIn,body.table-mode #zoomLabel,body.table-mode #bFit,body.table-mode #bAddThreat,body.table-mode #bAddCons{display:none}
 #tbl .ttop{display:flex;gap:12px;margin-bottom:10px}#tbl .tcenter{flex:1;max-width:520px}
 #tbl .ttop textarea{width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;resize:none}
+#tbl .xlbtn{background:#e7f5ec;border-color:#9fd3b2;color:#176b3a;font-weight:600}#tbl .xlbtn:hover{background:#d5eedf}
 #tbl .ttabs{display:flex;align-items:center;gap:14px;margin:4px 0 10px;flex-wrap:wrap}#tbl .ttabs .cnt{font-size:11px;color:var(--muted);margin-left:4px}
 #tbl .twrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%;max-height:calc(100vh - 230px)}
 .btable{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
@@ -3541,6 +3542,111 @@ function closePresentation(){
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
 }
 
+/* ============================== Excel export ============================== */
+// Builds a .xlsx (Office Open XML) in the browser with no libraries: a small ZIP writer (stored, no compression)
+// and one worksheet per table. Text goes in as inline strings, never as formulas, so cell text cannot run as a formula.
+const XLSX = (() => {
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder();
+  function zip(files){
+    const parts = [], central = []; let off = 0;
+    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    for (const [name, text] of files) {
+      const data = enc.encode(text), nm = enc.encode(name), crc = crc32(data);
+      const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0)];
+      const head = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...common]);
+      parts.push(head, nm, data);
+      central.push(new Uint8Array([0x50, 0x4b, 0x01, 0x02, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nm);
+      off += head.length + nm.length + data.length;
+    }
+    const csize = central.reduce((s, p) => s + p.length, 0);
+    const end = new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+    return new Blob([...parts, ...central, end], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  // XML text: escape markup and drop characters XML 1.0 does not allow (control characters, lone surrogates).
+  const x = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '$1')
+    .replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  const hex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? 'FF' + c.slice(1).toUpperCase() : '';
+  const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+  const XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const SNS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  // A table element to a grid. Cell value: a select's chosen option, a text box's value, chips joined, or the cell text.
+  // Buttons are left out. rowspan and colspan become merged cells.
+  function fromTable(table, opts = {}){
+    const val = td => {
+      const s = td.querySelector('select'); if (s) { const o = s.options[s.selectedIndex]; const t = o ? o.textContent.trim() : ''; return t === '—' ? '' : t; }
+      const t = td.querySelector('textarea, input:not([type=checkbox])'); if (t) return t.value;
+      const chips = td.querySelectorAll('.chip'); if (chips.length) return [...chips].map(c => c.textContent.trim()).join(', ');
+      const c = td.cloneNode(true); c.querySelectorAll('button, .hint, .tnone').forEach(b => b.remove()); c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      const v = c.textContent.replace(/[ \t]+/g, ' ').trim(); return v === '—' ? '' : v;
+    };
+    const rows = [], merges = [], taken = [];
+    const trs = [...table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr')];
+    const headN = table.querySelectorAll(':scope > thead > tr').length;
+    trs.forEach((tr, r) => {
+      rows[r] = rows[r] || []; taken[r] = taken[r] || [];
+      let c = 0;
+      for (const td of tr.children) {
+        while (taken[r][c]) c++;
+        const rs = Math.max(1, Math.min(1000, td.rowSpan || 1)), cs = Math.max(1, Math.min(100, td.colSpan || 1));
+        const head = r < headN;
+        rows[r][c] = {v:val(td), b:head, fill:head ? (opts.headFill && opts.headFill(td)) || '#EEF0F4' : (opts.cellFill && opts.cellFill(td)) || ''};
+        for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) { taken[r + i] = taken[r + i] || []; taken[r + i][c + j] = true; }
+        if (rs > 1 || cs > 1) merges.push([r, c, r + rs - 1, c + cs - 1]);
+        c += cs;
+      }
+    });
+    return {rows, merges, headN};
+  }
+  // sheets: [{name, rows:[[{v, b, fill}]], merges:[[r0,c0,r1,c1]], top (rows above the table), headN}]
+  function build(sheets){
+    const fills = ['', ''], xfs = ['0:0'], xfIndex = {'0:0':0};
+    const styleOf = cell => {
+      let f = 0; const h = hex(cell.fill);
+      if (h) { f = fills.indexOf(h); if (f < 2) { fills.push(h); f = fills.length - 1; } }
+      const key = (cell.b ? 1 : 0) + ':' + f;
+      if (!(key in xfIndex)) { xfIndex[key] = xfs.length; xfs.push(key); }
+      return xfIndex[key];
+    };
+    const sheetXml = sh => {
+      const top = sh.top || [], off = top.length + (top.length ? 1 : 0);
+      const all = [...top.map(r => r.map(v => typeof v === 'object' ? v : {v, b:false})), ...(top.length ? [[]] : []), ...sh.rows];
+      const ncol = Math.max(1, ...all.map(r => r.length));
+      const width = Array.from({length:ncol}, (_, c) => Math.max(9, Math.min(60, Math.max(0, ...all.slice(off).map(r => r[c] ? Math.max(...String(r[c].v).split('\n').map(l => Math.min(l.length, 99))) + 2 : 0)))));
+      const rowsX = all.map((r, i) => `<row r="${i + 1}">` + r.map((cell, c) => cell == null ? '' : `<c r="${colName(c)}${i + 1}" s="${styleOf(cell)}" t="inlineStr"><is><t xml:space="preserve">${x(String(cell.v).slice(0, 32000))}</t></is></c>`).join('') + '</row>').join('');
+      const mg = [...(ncol > 2 ? top.map((r, i) => [i - off, 1, i - off, ncol - 1]) : []), ...(sh.merges || [])].map(([r0, c0, r1, c1]) => `<mergeCell ref="${colName(c0)}${r0 + 1 + off}:${colName(c1)}${r1 + 1 + off}"/>`);
+      const hn = sh.headN || 0, lastHead = off + hn;
+      return XH + `<worksheet ${SNS}><sheetViews><sheetView workbookViewId="0">${hn ? `<pane ySplit="${lastHead}" topLeftCell="A${lastHead + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews>` +
+        `<cols>${width.map((w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX}</sheetData>` +
+        (hn && sh.rows.length > hn ? `<autoFilter ref="A${lastHead}:${colName(ncol - 1)}${off + sh.rows.length}"/>` : '') +
+        (mg.length ? `<mergeCells count="${mg.length}">${mg.join('')}</mergeCells>` : '') + `</worksheet>`;
+    };
+    const used = new Set();
+    const names = sheets.map((s, i) => { let n = String(s.name || 'Sheet' + (i + 1)).replace(/[\[\]:*?\/\\']/g, ' ').trim().slice(0, 31) || 'Sheet' + (i + 1); while (used.has(n.toLowerCase())) n = n.slice(0, 28) + ' ' + (i + 1); used.add(n.toLowerCase()); return n; });
+    const sheetFiles = sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]);
+    const styles = XH + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>` +
+      `<fills count="${fills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fills.slice(2).map(h => `<fill><patternFill patternType="solid"><fgColor rgb="${h}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>` +
+      `<borders count="2"><border/><border><left style="thin"><color rgb="FFDDE1E8"/></left><right style="thin"><color rgb="FFDDE1E8"/></right><top style="thin"><color rgb="FFDDE1E8"/></top><bottom style="thin"><color rgb="FFDDE1E8"/></bottom></border></borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">` +
+      xfs.map(k => { const [b, f] = k.split(':').map(Number); return `<xf numFmtId="0" fontId="${b}" fillId="${f}" borderId="${k === '0:0' ? 0 : 1}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>`; }).join('') +
+      `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const files = [
+      ['[Content_Types].xml', XH + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
+        `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+        sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + `</Types>`],
+      ['_rels/.rels', XH + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', XH + `<workbook ${SNS}><sheets>${names.map((n, i) => `<sheet name="${x(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', XH + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}` +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ...sheetFiles,
+      ['xl/styles.xml', styles]
+    ];
+    return zip(files);
+  }
+  return {fromTable, build};
+})();
+
 /* ============================== table mode ============================== */
 // A grouped register: one row per leaf (barrier, or escalation barrier when escalations are shown). Parent cells span their children.
 let TBL = (() => { try { return Object.assign({side:'L', esc:true}, JSON.parse(localStorage.getItem('bowtie-studio.table') || '{}')); } catch(e) { return {side:'L', esc:true}; } })();
@@ -3595,7 +3701,27 @@ function renderTable(){
   const a = document.activeElement, inTbl = a && el.contains(a);
   const fkey = inTbl && a.dataset.tid ? `[data-tid="${CSS.escape(a.dataset.tid)}"][data-tk="${CSS.escape(a.dataset.tk || '')}"]` : (inTbl && a.dataset.tpick ? `[data-tpick="${CSS.escape(a.dataset.tpick)}"]` : '');
   const caret = inTbl && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
-  const side = TBL.side, list = side === 'L' ? D.threats : D.consequences;
+  const side = TBL.side, nT = D.threats.length, nC = D.consequences.length;
+  el.innerHTML = `<div class="ttop">
+      <div class="tcenter"><label class="f">Hazard</label><textarea rows="1" data-tid="hazard" data-tk="label">${esc(D.hazard.label)}</textarea></div>
+      <div class="tcenter"><label class="f">Top event</label><textarea rows="1" data-tid="top" data-tk="label">${esc(D.topEvent.label)}</textarea></div>
+    </div>
+    <div class="ttabs"><div class="seg"><button data-tside="L" class="${side === 'L' ? 'on' : ''}">Threats & preventive barriers <span class="cnt">${nT}</span></button><button data-tside="R" class="${side === 'R' ? 'on' : ''}">Consequences & mitigating barriers <span class="cnt">${nC}</span></button></div>
+      <label class="check"><input type="checkbox" id="tEsc"${TBL.esc ? ' checked' : ''}> Escalation factors</label>
+      <button id="tXlsx" class="xlbtn" title="Download both sides of the table as an Excel workbook (.xlsx)">⤓ Export to Excel</button>
+      <span class="hint">Columns follow the <b>Show</b> settings in the panel. Click a row to edit its details there.</span></div>
+    <div class="twrap">${tableHTML(side)}</div>
+    <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
+  el.querySelectorAll('textarea').forEach(autoGrow);
+  const wrap = el.querySelector('.twrap'); if (wrap) { wrap.scrollLeft = sx; wrap.scrollTop = sy; } el.scrollTop = oy;
+  if (fkey) { const n = el.querySelector(fkey); if (n) { n.focus({preventScroll:true}); if (caret && n.setSelectionRange) try { n.setSelectionRange(caret[0], caret[1]); } catch(e) {} } }
+  else if (sel) { const n = el.querySelector(`td.tsel[data-row="${CSS.escape(sel)}"].c-apps .tapps`); if (n && tblFocus === 'apps') n.focus({preventScroll:true}); }
+}
+// The register table for one side ('L' threats, 'R' consequences), as HTML.
+function tableHTML(side){
+  const side0 = TBL.side; TBL.side = side;   // tblCell reads the side for its category options
+  try {
+  const list = side === 'L' ? D.threats : D.consequences;
   const rk = side === 'L' ? 'threat' : 'cons', esc2 = TBL.esc;
   const codes = computeCodes(D);
   const groups = [[rk, side === 'L' ? 'Threat' : 'Consequence'], ['barrier', side === 'L' ? 'Preventive barrier' : 'Mitigating barrier']];
@@ -3622,21 +3748,22 @@ function renderTable(){
   });
   const head1 = groups.map(([k, t]) => `<th class="g-${k} gh" colspan="${cols[k].length}">${t}</th>`).join('');
   const head2 = groups.map(([k, t]) => cols[k].map(c => `<th class="g-${k} c-${c}">${c === 'label' ? t : TBL_HEAD[c]}</th>`).join('')).join('');
-  const nT = D.threats.length, nC = D.consequences.length;
-  el.innerHTML = `<div class="ttop">
-      <div class="tcenter"><label class="f">Hazard</label><textarea rows="1" data-tid="hazard" data-tk="label">${esc(D.hazard.label)}</textarea></div>
-      <div class="tcenter"><label class="f">Top event</label><textarea rows="1" data-tid="top" data-tk="label">${esc(D.topEvent.label)}</textarea></div>
-    </div>
-    <div class="ttabs"><div class="seg"><button data-tside="L" class="${side === 'L' ? 'on' : ''}">Threats & preventive barriers <span class="cnt">${nT}</span></button><button data-tside="R" class="${side === 'R' ? 'on' : ''}">Consequences & mitigating barriers <span class="cnt">${nC}</span></button></div>
-      <label class="check"><input type="checkbox" id="tEsc"${esc2 ? ' checked' : ''}> Escalation factors</label>
-      <span class="hint">Columns follow the <b>Show</b> settings in the panel. Click a row to edit its details there.</span></div>
-    <div class="twrap"><table class="btable"><thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${rows.map(r => `<tr>${r}</tr>`).join('') ||
-      `<tr><td class="tblank" colspan="99"><span class="hint">Nothing here yet.</span></td></tr>`}</tbody></table></div>
-    <div class="tfoot"><button class="${side === 'L' ? 'add-t' : 'add-c'}" data-tact="add-row">+ ${side === 'L' ? 'Threat' : 'Consequence'}</button></div>`;
-  el.querySelectorAll('textarea').forEach(autoGrow);
-  const wrap = el.querySelector('.twrap'); if (wrap) { wrap.scrollLeft = sx; wrap.scrollTop = sy; } el.scrollTop = oy;
-  if (fkey) { const n = el.querySelector(fkey); if (n) { n.focus({preventScroll:true}); if (caret && n.setSelectionRange) try { n.setSelectionRange(caret[0], caret[1]); } catch(e) {} } }
-  else if (sel) { const n = el.querySelector(`td.tsel[data-row="${CSS.escape(sel)}"].c-apps .tapps`); if (n && tblFocus === 'apps') n.focus({preventScroll:true}); }
+  return `<table class="btable"><thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${rows.map(r => `<tr>${r}</tr>`).join('') ||
+      `<tr><td class="tblank" colspan="99"><span class="hint">Nothing here yet.</span></td></tr>`}</tbody></table>`;
+  } finally { TBL.side = side0; }
+}
+// Both sides of the register as an Excel workbook. Columns follow the Show settings, like the table on screen.
+const XL_FILL = {threat:['#EAF1FF', '#F7FAFF'], cons:['#FFEEEE', '#FFF8F8'], barrier:['#E8F7EF', ''], ef:['#FFF6DC', '#FFFBEF'], efb:['#FBF6E6', '']};
+const xlGroup = td => (td.className.match(/\bg-(threat|cons|barrier|ef|efb)\b/) || [])[1];
+function exportTableXlsx(){
+  const tpl = document.createElement('template'), title = D.title || 'Bowtie';
+  const sheets = [['L', 'Threats & preventive'], ['R', 'Consequences & mitigating']].map(([side, name]) => {
+    tpl.innerHTML = tableHTML(side);
+    const g = XLSX.fromTable(tpl.content.querySelector('table'), {headFill:td => (XL_FILL[xlGroup(td)] || [])[0], cellFill:td => (XL_FILL[xlGroup(td)] || [])[1]});
+    return Object.assign(g, {name, top:[[{v:'Diagram', b:true}, title], [{v:'Hazard', b:true}, D.hazard.label], [{v:'Top event', b:true}, D.topEvent.label]]});
+  });
+  download(XLSX.build(sheets), fileBase() + '-table.xlsx');
+  toast('Exported the table to Excel');
 }
 function autoGrow(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 let tblFocus = 'desc';   // which panel section Table mode shows for the focused cell: 'desc', 'apps' or '' (all fields)
@@ -3676,6 +3803,7 @@ function initTable(){
   });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA' && e.target.dataset.tk === 'label') { e.preventDefault(); e.target.blur(); } });
   el.addEventListener('click', e => {
+    if (e.target.closest('#tXlsx')) { exportTableXlsx(); return; }
     const s = e.target.closest('[data-tside]'); if (s) { TBL.side = s.dataset.tside; saveTbl(); renderTable(); return; }
     const p = e.target.closest('[data-tpick]'); if (p) { tblFocusRow(p.dataset.tpick, 'apps'); togglePanel(false); return; }
     const b = e.target.closest('[data-tact]');
@@ -3742,6 +3870,7 @@ const HELP = {
 <h4>Tips</h4>
 <ul><li>Columns follow the <b>Show</b> settings in the panel. Turn on reference codes, framework references or description summaries to see those columns; turn off barrier type or owner to hide them.</li>
 <li>Untick <b>Escalation factors</b> for a narrower table when you only need threats and barriers.</li>
+<li><b>⤓ Export to Excel</b> downloads an .xlsx workbook with one sheet per side (threats and consequences), the same columns as the table, merged cells for threats, consequences and escalation factors, and the hazard and top event at the top.</li>
 <li>Click a cell to open just what you need in the side panel: the apps cell opens the application picker, any other cell opens the description. Buttons at the top of the panel switch between <b>Description</b>, <b>Applications</b> and <b>All fields</b>.</li>
 <li>Press <kbd>Enter</kbd> to finish editing a name; <kbd>Tab</kbd> moves to the next cell.</li></ul>`},
   present:{title:'Present mode', body:`

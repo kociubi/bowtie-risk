@@ -4,7 +4,7 @@ Browser tests that drive `index.html` in headless Chromium with Playwright. Each
 checked; `run_all.py` turns that into pass or fail.
 
 ```bash
-pip install playwright
+pip install playwright openpyxl
 python -m playwright install chromium      # or set CHROME_PATH to an existing Chrome / Chromium
 python tests/run_all.py                    # everything
 python tests/run_all.py table_mode security_xss   # just these
@@ -26,6 +26,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | scenario_categories | Category filter in the builder and library |
 | presentation_pdf | Presentation pages and PDF output (landscape cover, portrait detail pages) |
 | pptx_export | PowerPoint export: a valid .pptx package (every part parses, every link resolves), 16:9 slides with pictures and tables, hostile text kept as plain text |
+| table_excel | Table mode Export to Excel on both pages: valid .xlsx that opens in openpyxl and LibreOffice, both bowtie sides with merged cells, the action library, hostile text kept as text (never a formula) |
 | page_numbers | Page numbers on every PDF page and PowerPoint slide; a long barrier register splits into numbered pages with no overflow sheets |
 | template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
 | app_tags / applications_list / app_hosting / hosting_options_consistent | App tags, the Applications list, per-app hosting, the hosting filter, and one consistent hosting list for every app |

@@ -15,6 +15,8 @@ These are not shipped with the app and are only needed to run the tests or the s
 | Python | 3.10+ (tested on 3.13) | PSF-2.0 | Runs the test suite | https://www.python.org |
 | Playwright for Python | 1.66 (tested) | Apache-2.0 | Drives a headless browser in `tests/` | https://github.com/microsoft/playwright-python |
 | Chromium | bundled with Playwright | BSD-3-Clause and others | Headless browser for tests | https://www.chromium.org |
+| openpyxl | 3.1 (tested) | MIT | Reads the exported Excel files in `tests/test_table_excel.py` | https://foss.heptapod.net/openpyxl/openpyxl |
+| LibreOffice (optional) | any | MPL-2.0 | If installed, the Excel test also checks that LibreOffice opens the file | https://www.libreoffice.org |
 | Node.js | 18+ (tested on 22) | MIT | Runs the security scan | https://nodejs.org |
 | ESLint | 9.39.5 | MIT | Static analysis in `security/` | https://eslint.org |
 | eslint-plugin-no-unsanitized | 4.1.5 | MPL-2.0 | Flags unsafe HTML insertion | https://github.com/mozilla/eslint-plugin-no-unsanitized |

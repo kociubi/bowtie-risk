@@ -17,7 +17,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - One primary type per threat (people, software, hardware, environment, third party, process) and consequence (financial, legal/regulatory, reputational, operational, customer, safety, privacy, environmental), shown as small icons with a key
 - View-mode filters: likelihood, severity, application, owner, barrier status, effectiveness, text search
 - Edit, View, Table and Present modes, each with a Help popup (`?`), including how to read a bowtie in View mode; collapsible side panel (`\`)
-- Table mode: enter the bowtie as a grouped register (one row per barrier, threat or consequence cells spanning their barriers) with column groups for threat / consequence, barrier, escalation factor and escalation barrier. Columns follow the Show settings; edits update the diagram live
+- Table mode: enter the bowtie as a grouped register (one row per barrier, threat or consequence cells spanning their barriers) with column groups for threat / consequence, barrier, escalation factor and escalation barrier. Columns follow the Show settings; edits update the diagram live. Export to Excel downloads both sides as an .xlsx workbook.
 - Presentation export to paginated PDF (via the browser's print dialog), or to a PowerPoint deck of 16:9 landscape slides with editable text
 - Save/open JSON; export SVG and PNG; autosave in browser local storage
 
@@ -32,7 +32,7 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 - Fourteen starter trees built from published guidance where it exists:
   - Cybersecurity: ransomware (CISA #StopRansomware, CISA federal playbooks), business email compromise or account takeover, customer data breach (FTC Data Breach Response guide), privileged or cloud admin account takeover, DDoS (CISA, FBI and MS-ISAC DDoS guide), compromised software update (CISA and NIST supply chain guidance), insider data theft (CISA Insider Threat Mitigation Guide), cloud storage exposed to the public (AWS GuardDuty guidance), OT or control system compromise (CISA OT primary mitigations, NERC CIP-008-7)
   - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects and a defective meter firmware rollout
-- Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log)
+- Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log) The action library table exports to Excel (.xlsx).
 - Save/open JSON (several trees per file), SVG and PNG export, autosave, undo/redo, light, dark and print themes
 
 ## Use
