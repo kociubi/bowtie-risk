@@ -10,7 +10,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
-        await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
+        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
         await pg.click('#wGo'); await pg.wait_for_timeout(300)
         # make the barrier register long enough to need several pages
         await pg.evaluate("""() => { const d = __bowtie.data, t = d.threats[0]; for (let i = 0; i < 60; i++) t.barriers.push(Object.assign(JSON.parse(JSON.stringify(t.barriers[0])), {id:'xb' + i, label:'Extra barrier ' + i, escalations:[]})); __bowtie.render && __bowtie.render(); }""")

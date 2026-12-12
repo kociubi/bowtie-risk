@@ -6,7 +6,7 @@ async def main():
         b = await p.chromium.launch(**CHROME)
         pg = await b.new_page(viewport={'width':1600,'height':1000})
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
-        await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_hes]'); await pg.wait_for_timeout(200)
+        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_hes]'); await pg.wait_for_timeout(200)
         await pg.select_option('[data-host=hes]','vendor_aws'); await pg.select_option('#wAddSys','edp'); await pg.click('#wGo'); await pg.wait_for_timeout(300)
         r = await pg.evaluate("() => { const s = exportSVGString().split(\"\\n\")[1]; return s.slice(0,0) + s.split(\"\\n\").length; }")
         print(r)

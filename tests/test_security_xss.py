@@ -49,7 +49,7 @@ async def main():
         # templates & builder modals
         for sel in ['#bTemplates','#bBuilder']:
             el = await pg.query_selector(sel)
-            if el: await el.click(); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape')
+            if el: await pg.click('#bFile'); await el.click(); await pg.wait_for_timeout(300); await pg.keyboard.press('Escape')
         # SVG export string
         svg = await pg.evaluate("() => typeof exportSVGString==='function' ? exportSVGString() : ''")
         hits = await pg.evaluate("() => window.__hits")

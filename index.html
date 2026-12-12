@@ -108,6 +108,15 @@ button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color
 .seg button{padding:5px 12px;border-radius:7px}
 .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600;border-color:var(--line)}
 body.view-mode .edit-only{display:none}
+.fmenu{display:inline-block}
+.fpop{position:fixed;z-index:35;min-width:210px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:5px;display:flex;flex-direction:column}
+.fpop[hidden]{display:none}
+.fpop button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;white-space:nowrap}
+.fpop button:hover,.fpop button:focus-visible{background:var(--soft)}
+.fpop .fsep{height:1px;background:var(--line);margin:4px 2px}.fpop .fkey{font-size:11px;color:var(--muted)}
+#bFile[aria-expanded=true]{background:var(--soft)}
+body.view-mode .fpop .edit-only{display:none}
+
 body.collapsed{grid-template-columns:1fr 0}
 body.collapsed aside{display:none}
 .md{font-size:13px;line-height:1.55;color:var(--ink)}
@@ -260,7 +269,7 @@ kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;b
 header>*{flex-shrink:0}
 @media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
-@media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+@media (max-width:1320px){#zoomLabel,.brand{display:none}header{gap:2px}}
 a.btn{text-decoration:none}
 .dtrow{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}.dtrow small{display:block;color:var(--muted);font-size:11.5px}
 .actions a.dtopen{border:1px solid var(--line);background:#fff;color:var(--accent);font-weight:600}
@@ -280,11 +289,15 @@ a.btn{text-decoration:none}
   <div class="seg" id="modeSeg"><button data-mode="diagram" title="The bowtie diagram">Diagram</button><button data-mode="table" title="The bowtie as a table (register)">Table</button><button data-mode="present" title="Paginated presentation, PDF and PowerPoint">Present</button></div>
   <div class="seg" id="editSeg" title="View is read-only: click an item to read its details. Edit lets you change it."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
   <div class="sep"></div>
-  <button id="bNew" class="edit-only" title="New blank diagram">New</button>
-  <button id="bTemplates" class="edit-only" title="Start from a standard bowtie">Templates</button>
-  <button id="bBuilder" class="edit-only" title="Build a bowtie by picking a scenario, its systems and hosting"><span class="w-lg">Guided builder</span><span class="w-sm">Builder</span></button>
-  <button id="bOpen" title="Open a .json bowtie file">Open…</button>
-  <button id="bSave" title="Save as .json (Ctrl+S)">Save</button>
+  <div class="fmenu" id="fileMenu"><button id="bFile" aria-haspopup="menu" aria-expanded="false" title="New, templates, guided builder, open and save">File ▾</button>
+    <div class="fpop" role="menu" hidden>
+      <button id="bNew" class="edit-only" role="menuitem" title="New blank diagram">New blank diagram</button>
+      <button id="bTemplates" class="edit-only" role="menuitem" title="Start from a standard bowtie">New from template…</button>
+      <button id="bBuilder" class="edit-only" role="menuitem" title="Build a bowtie by picking a scenario, its systems and hosting">Guided builder…</button>
+      <div class="fsep edit-only"></div>
+      <button id="bOpen" role="menuitem" title="Open a .json bowtie file">Open…</button>
+      <button id="bSave" role="menuitem" title="Save as .json">Save<span class="fkey">Ctrl+S</span></button>
+    </div></div>
   <div class="sep edit-only"></div>
   <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶<span class="w-md"> Undo</span></button>
   <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷<span class="w-md"> Redo</span></button>
@@ -2779,7 +2792,7 @@ function diagramPanel(){
     Select a threat or consequence and press <kbd>Tab</kbd> to add a barrier; select a barrier and press <kbd>Tab</kbd> to add an escalation factor.<br>
     <kbd>Enter</kbd> edit · <kbd>Del</kbd> delete · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>F</kbd> fit<br>
     Scroll to zoom, drag the background to pan.<br><br>
-    Your work is autosaved in this browser. Use <b>Save</b> to keep a .json file you can reopen or share.</div>`;
+    Your work is autosaved in this browser. Use <b>File ▸ Save</b> to keep a .json file you can reopen or share.</div>`;
   return h;
 }
 
@@ -3877,7 +3890,7 @@ const HELP = {
 <h4>Diagram, Table, Present</h4>
 <ul><li>The toolbar has three areas: <b>Diagram</b> (the bowtie), <b>Table</b> (the same bowtie as a register) and <b>Present</b> (pages for PDF and PowerPoint). Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
 <h4>Build the diagram</h4>
-<ul><li><b>Start fast:</b> <b>Templates</b> opens a ready-made bowtie. <b>Guided builder</b> (<b>Builder</b> on narrower screens) walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
+<ul><li><b>Start fast:</b> open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
 <li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box and the colored buttons at the top of the panel add a barrier (green), an escalation factor (amber), or another threat (blue) or consequence (red), and move, duplicate or delete it. The panel scrolls back to the top each time you pick a different box.</li>
 <li><b>Edit text:</b> double-click a box, or select it and press <kbd>Enter</kbd>. Every other field (description, likelihood, severity, type, owner, effectiveness, status, apps) is in the side panel.</li>
 <li><b>Library:</b> with a box selected, the panel suggests matching threats, barriers and consequences. Pick a category to narrow the list, or search it.</li></ul>
@@ -3886,7 +3899,7 @@ const HELP = {
 <li><kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit to screen · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
+<ul><li>Your work saves automatically in this browser. Use <b>File ▸ Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep a .json file you can share, and <b>File ▸ Open…</b> to load one.</li>
 <li>The <b>Show</b> section controls what appears on the boxes (and which columns appear in Table mode).</li>
 <li>Set where each application is hosted with its dropdown under <b>Applications</b> (shown when no box is selected). Options include the utility data center, the on-premise OT network, corporate or vendor cloud on Azure, AWS or Google Cloud, and SaaS. Vendor-operated apps get a dashed tag, cloud-hosted apps a cloud mark.</li>
 <li>On narrower screens the toolbar shortens its labels; hover a button for its full name.</li>
@@ -4232,6 +4245,25 @@ $('#bZoomOut').onclick = () => zoomAt(1/1.2);
 $('#bFit').onclick = fit;
 $('#bSvg').onclick = exportSVG;
 $('#bPng').onclick = exportPNG;
+
+/* File menu: a dropdown under the File button. Fixed position so the header's scrolling doesn't clip it. */
+(() => {
+  const btn = document.getElementById('bFile'), pop = document.querySelector('#fileMenu .fpop');
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const open = () => { const r = btn.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(r.left, innerWidth - 230)) + 'px'; pop.style.top = (r.bottom + 4) + 'px';
+    pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); const f = [...pop.querySelectorAll('button')].find(b => b.offsetParent); if (f) f.focus(); };
+  btn.addEventListener('click', e => { e.stopPropagation(); pop.hidden ? open() : close(); });
+  pop.addEventListener('click', e => { if (e.target.closest('button')) close(); });   // the item's own handler still runs
+  document.addEventListener('mousedown', e => { if (!pop.hidden && !e.target.closest('#fileMenu')) close(); });
+  document.addEventListener('keydown', e => {
+    if (pop.hidden) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); btn.focus(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation();
+      const items = [...pop.querySelectorAll('button')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
+      const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; if (n) n.focus(); }
+  }, true);
+  window.addEventListener('resize', close); window.addEventListener('blur', close);
+})();
 
 /* ============================== boot ============================== */
 D = loadInitial();

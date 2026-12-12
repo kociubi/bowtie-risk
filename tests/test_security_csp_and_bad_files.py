@@ -8,6 +8,7 @@ async def main():
         msgs=[]; pg.on('console', lambda m: msgs.append(m.text)); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL)
         for bid in ['#bPng','#bSvg','#bSave']:
+            if bid == '#bSave': await pg.click('#bFile')
             async with pg.expect_download() as d: await pg.click(bid)
             dl = await d.value; print(bid, dl.suggested_filename)
         # open a file with __proto__ and bad theme

@@ -108,6 +108,15 @@ button.add-e,.actions button.add-e{background:#fff6dc;border-color:#ebc65a;color
 .seg button{padding:5px 12px;border-radius:7px}
 .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600;border-color:var(--line)}
 body.view-mode .edit-only{display:none}
+.fmenu{display:inline-block}
+.fpop{position:fixed;z-index:35;min-width:210px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:5px;display:flex;flex-direction:column}
+.fpop[hidden]{display:none}
+.fpop button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;white-space:nowrap}
+.fpop button:hover,.fpop button:focus-visible{background:var(--soft)}
+.fpop .fsep{height:1px;background:var(--line);margin:4px 2px}.fpop .fkey{font-size:11px;color:var(--muted)}
+#bFile[aria-expanded=true]{background:var(--soft)}
+body.view-mode .fpop .edit-only{display:none}
+
 body.collapsed{grid-template-columns:1fr 0}
 body.collapsed aside{display:none}
 .md{font-size:13px;line-height:1.55;color:var(--ink)}
@@ -255,7 +264,9 @@ kbd{font:11px/1 ui-monospace,Menlo,Consolas,monospace;border:1px solid #cfd5e0;b
 header>*{flex-shrink:0}
 @media (max-width:1960px){.brandname{display:none}.brand{margin-right:6px}header .w-lg{display:none}header .w-sm{display:inline}}
 @media (max-width:1600px){header button{padding:6px 7px}.sep{margin:0 3px}header .w-md{display:none}#zoomLabel{width:36px}}
-@media (max-width:1260px){#zoomLabel,.brand{display:none}header{gap:2px}}
+@media (max-width:1320px){#zoomLabel,.brand{display:none}header{gap:2px}}
+@media (max-width:1500px){#treeSel{max-width:170px}#toolSeg a,.seg button{padding-left:9px;padding-right:9px}}
+@media (max-width:1400px){#treeSel{max-width:130px}#zoomLabel,.brand{display:none}header{gap:2px}.sep{margin:0 2px}}
 /* ============================== decision trees ============================== */
 a.btn{text-decoration:none}
 .chip.lk{cursor:default;gap:4px}.chip.lk b{cursor:pointer;margin-left:4px;color:var(--muted)}.chip.lk b:hover{color:#c4262e}.chip.lk-in{border-color:#2fb170}.chip.lk-lib{border-color:#e0a100}.chip.lk-none{border-color:#c4262e;text-decoration:line-through}
@@ -305,11 +316,15 @@ body.table-mode #treeSel,body.table-mode #bAddTree{display:none}
   <div class="sep"></div>
   <select id="treeSel" title="Tree shown"></select>
   <button id="bAddTree" class="edit-only" title="Add a blank tree to this file">+ Tree</button>
-  <div class="sep edit-only"></div>
-  <button id="bNew" class="edit-only" title="New blank file">New</button>
-  <button id="bTemplates" class="edit-only" title="Add a starter tree">Templates</button>
-  <button id="bOpen" title="Open a .json decision tree file">Open…</button>
-  <button id="bSave" title="Save as .json (Ctrl+S)">Save</button>
+  <div class="sep"></div>
+  <div class="fmenu" id="fileMenu"><button id="bFile" aria-haspopup="menu" aria-expanded="false" title="New, starter trees, open and save">File ▾</button>
+    <div class="fpop" role="menu" hidden>
+      <button id="bNew" class="edit-only" role="menuitem" title="New blank file">New blank file</button>
+      <button id="bTemplates" class="edit-only" role="menuitem" title="Add a starter tree">Add a starter tree…</button>
+      <div class="fsep edit-only"></div>
+      <button id="bOpen" role="menuitem" title="Open a .json decision tree file">Open…</button>
+      <button id="bSave" role="menuitem" title="Save as .json">Save<span class="fkey">Ctrl+S</span></button>
+    </div></div>
   <div class="sep edit-only"></div>
   <button id="bUndo" class="edit-only" title="Undo (Ctrl+Z)">↶<span class="w-md"> Undo</span></button>
   <button id="bRedo" class="edit-only" title="Redo (Ctrl+Shift+Z)">↷<span class="w-md"> Redo</span></button>
@@ -1259,7 +1274,7 @@ function treePanel(){
     fCheck('Attribute badges on actions (time, reversibility, approval)', 'settings', 'showBadges', S.showBadges !== false) +
     fCheck('Description summaries', 'settings', 'showDesc', !!S.showDesc) + fCheck('Key at the bottom', 'settings', 'legend', S.legend !== false));
   h += sec('key', 'How to read the boxes', keyHTML());
-  h += `<h3>Tips</h3><div class="hint">Click a box to edit it. <b>Templates</b> adds a starter tree from published guidance. Switch to <b>Table</b> to rate every library action on the same scales, and <b>Walk through</b> to step through a tree and record each decision.</div>`;
+  h += `<h3>Tips</h3><div class="hint">Click a box to edit it. <b>File ▸ Add a starter tree…</b> adds a starter tree from published guidance. Switch to <b>Table</b> to rate every library action on the same scales, and <b>Walk through</b> to step through a tree and record each decision.</div>`;
   return h;
 }
 function keyHTML(){
@@ -1625,14 +1640,14 @@ const HELP = {
 <li><b>Outcome</b> (green): an end state or a hand-off to the next phase or another tree.</li>
 <li>A dashed amber arrow is <b>if not possible</b>: a fallback that replaces the step before it, then the tree carries on from that step's next step.</li></ul>
 <h4>Build a tree</h4>
-<ul><li><b>Templates</b> adds a starter tree built from CISA, NIST and NERC guidance. <b>+ Tree</b> adds a blank one. A file can hold many trees that share one action library; switch between them with the drop-down in the toolbar.</li>
+<ul><li><b>File ▸ Add a starter tree…</b> adds a starter tree built from CISA, NIST and NERC guidance. <b>+ Tree</b> adds a blank one. A file can hold many trees that share one action library; switch between them with the drop-down in the toolbar.</li>
 <li>Select a box and use the buttons at the top of the panel to add the next action, a decision, an outcome, an answer, or an <b>if not possible</b> fallback.</li>
 <li>Action steps point to the <b>action library</b>. Rate each action once; every tree that uses it shows the same ratings. <b>Make a copy</b> splits a step off when it needs different ratings.</li></ul>
 <h4>Keyboard</h4>
 <ul><li><kbd>Tab</kbd> adds a next step (an answer on a decision) · <kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use <b>Save</b> to keep a .json file you can share or open later.</li>
+<ul><li>Your work saves automatically in this browser. Use <b>File ▸ Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep a .json file you can share, and <b>File ▸ Open…</b> to load one.</li>
 <li>The <b>Bowtie / Decision trees</b> switch at the top left moves between the two tools.</li></ul>
 <h4>Link to the bowtie</h4>
 <ul><li>Each tree starts from a bowtie <b>threat</b> (prevention) or <b>consequence</b> (mitigation). Pick it in the tree panel.</li>
@@ -1933,6 +1948,25 @@ $('#bZoomOut').onclick = () => zoomAt(1/1.2);
 $('#bFit').onclick = fit;
 $('#bSvg').onclick = exportSVG;
 $('#bPng').onclick = exportPNG;
+
+/* File menu: a dropdown under the File button. Fixed position so the header's scrolling doesn't clip it. */
+(() => {
+  const btn = document.getElementById('bFile'), pop = document.querySelector('#fileMenu .fpop');
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const open = () => { const r = btn.getBoundingClientRect(); pop.style.left = Math.max(4, Math.min(r.left, innerWidth - 230)) + 'px'; pop.style.top = (r.bottom + 4) + 'px';
+    pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); const f = [...pop.querySelectorAll('button')].find(b => b.offsetParent); if (f) f.focus(); };
+  btn.addEventListener('click', e => { e.stopPropagation(); pop.hidden ? open() : close(); });
+  pop.addEventListener('click', e => { if (e.target.closest('button')) close(); });   // the item's own handler still runs
+  document.addEventListener('mousedown', e => { if (!pop.hidden && !e.target.closest('#fileMenu')) close(); });
+  document.addEventListener('keydown', e => {
+    if (pop.hidden) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); btn.focus(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation();
+      const items = [...pop.querySelectorAll('button')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
+      const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; if (n) n.focus(); }
+  }, true);
+  window.addEventListener('resize', close); window.addEventListener('blur', close);
+})();
 
 /* ============================== boot ============================== */
 D = loadInitial();

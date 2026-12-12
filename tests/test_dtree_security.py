@@ -51,6 +51,7 @@ async def main():
         print('links kept', await pg.evaluate("() => [!!D.btLink, D.btLink.threats[0].barriers.length, D.actions.every(a => a.links.every(l => !l.key || /^[a-z][a-z0-9_]*$/.test(l.key)))]"))
         await pg.evaluate("() => { location.hash = ''; __dtree.setMode('edit'); }")
         for sel in ['#bTemplates', '#bHelp']:
+            if sel != '#bHelp': await pg.click('#bFile')
             await pg.click(sel); await pg.wait_for_timeout(150); await pg.keyboard.press('Escape')
         svg = await pg.evaluate("() => exportSVGString()")
         hits = await pg.evaluate("() => window.__hits")
@@ -72,6 +73,7 @@ async def main():
         await pg.set_input_files('#file', f2.name); await pg.wait_for_timeout(200)
         print('bad json', await pg.evaluate("() => document.querySelector('#toast').textContent.startsWith('Could not open')"))
         for bid in ['#bPng', '#bSvg', '#bSave']:
+            if bid == '#bSave': await pg.click('#bFile')
             async with pg.expect_download() as d: await pg.click(bid)
             print(bid, (await d.value).suggested_filename)
         print('csp', await pg.evaluate("() => document.querySelector('meta[http-equiv=Content-Security-Policy]').content.includes(\"connect-src 'none'\")"))

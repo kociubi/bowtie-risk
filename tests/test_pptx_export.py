@@ -12,7 +12,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
-        await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
+        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
         await pg.click('#wGo'); await pg.wait_for_timeout(300)
         await pg.evaluate("""(h) => { const d = __bowtie.data; d.threats[0].label = h; d.threats[0].barriers[0].desc = '- ' + h + '\\n\\n**bold** ' + h; d.threats[0].barriers[0].owner = h;
             d.title = 'Backhaul ' + h.slice(0, 20); }""", HOSTILE)

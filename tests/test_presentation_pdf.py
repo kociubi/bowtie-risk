@@ -11,7 +11,7 @@ async def main():
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
         # build backhaul scenario via builder
-        await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
+        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.click('[data-tpl=ami_backhaul]'); await pg.wait_for_timeout(200)
         await pg.click('#wGo'); await pg.wait_for_timeout(300)
         # set some statuses
         await pg.evaluate("""() => { const d=__bowtie.data; const st=['implemented','in_progress','planned','not_implemented']; let i=0; for (const r of [...d.threats,...d.consequences]) for (const b of r.barriers) b.status = st[(i++)%5] || ''; }""")
