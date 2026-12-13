@@ -11,7 +11,7 @@ flowchart LR
   subgraph Repo["Repository"]
     IDX["index.html<br/>Bowtie page"]
     DT["decision-tree.html<br/>Decision trees page"]
-    TT["tabletop.html<br/>Tabletop planner<br/>(experimental, not on main yet)"]
+    TT["tabletop.html<br/>Tabletop planner<br/>(experimental)"]
     AIE["ai-edition/<br/>build.py + src/"]
     TESTS["tests/<br/>Playwright suite"]
     SEC["security/<br/>ESLint security scan"]
@@ -29,7 +29,9 @@ flowchart LR
   IDX <--> FS
   DT <--> FS
   IDX <-. "page switch +<br/>#barrier= / #root= links" .-> DT
-  TT -. "links bowtie + trees" .-> IDX
+  TT <--> LS
+  TT <--> FS
+  TT -. "links bowtie + trees,<br/>Open in Bowtie" .-> IDX
   TT -.-> DT
   AIE -- "reads pages, writes<br/>ai-edition/dist/" --> IDX
   AIE --> DT
@@ -41,7 +43,7 @@ flowchart LR
 |---|---|---|---|
 | Bowtie | `index.html` | about 4,800 lines | Bowtie diagrams: templates, guided builder, hosting tailoring, table register, presentation |
 | Decision trees | `decision-tree.html` | about 2,600 lines | Incident response trees built from a shared, rated action library |
-| Tabletop (experimental) | `tabletop.html` | on its own branch | Plans a tabletop exercise from a bowtie and decision trees |
+| Tabletop (experimental) | `tabletop.html` | about 2,000 lines | Plans a tabletop exercise from a bowtie and decision trees: setup, scenario, inject timeline, decision points, return to operations, evaluation, outputs |
 
 Why single files: a page can be emailed, downloaded or opened on a locked-down work laptop with nothing to install, and a security reviewer can read the whole app in one place.
 
@@ -51,7 +53,7 @@ Every page follows the same structure, top to bottom:
 
 1. `<meta http-equiv="Content-Security-Policy">` (see section 7)
 2. `<style>`: the whole stylesheet, with light, dark and print themes as CSS variables
-3. `<header>`: brand, the page switch (Bowtie / Decision trees), mode switch, View / Edit switch, File menu, toolbar
+3. `<header>`: brand, the page switch (Bowtie / Decision trees / Tabletop), mode switch, View / Edit switch, File menu, toolbar
 4. Main area (SVG canvas or table), side panel, dialogs
 5. One `<script>`: constants and libraries, then state, then rendering, then panel, then file handling, then startup
 
@@ -102,7 +104,7 @@ flowchart LR
 
 ## 3. Data and file formats
 
-Both pages save **JSON**. The `format` field tells the pages apart, so opening a file on the wrong page gives a clear message.
+All pages save **JSON**. The `format` field tells the pages apart, so opening a file on the wrong page gives a clear message.
 
 ```mermaid
 erDiagram
@@ -149,8 +151,8 @@ erDiagram
   }
 ```
 
-- File names: `*.bowtie.json` and `*.dtree.json`. Templates use `*.bowtie-template.json` and `*.dtree-template.json` (see `custom-templates/`).
-- The bowtie format is still called `bowtie-studio`, and the storage keys still start with `bowtie-studio.` and `decision-trees.`. They were kept through the rename to Risk Studio so that existing files, autosaves and links keep working. **Do not rename them** without a migration.
+- File names: `*.bowtie.json`, `*.dtree.json` and `*.tabletop.json` (format `tabletop`; it keeps trimmed copies of its linked bowtie and trees, so it opens and prints on its own). Templates use `*.bowtie-template.json` and `*.dtree-template.json` (see `custom-templates/`).
+- The bowtie format is still called `bowtie-studio`, and the storage keys still start with `bowtie-studio.`, `decision-trees.` and `tabletop.`. They were kept through the rename to Risk Studio so that existing files, autosaves and links keep working. **Do not rename them** without a migration.
 - Every file, autosave, template and AI answer goes through the page's `normalize()` before it is used (section 7).
 
 ## 4. How the pages link
@@ -173,12 +175,14 @@ sequenceDiagram
 
 A link shows one of three states: found in the linked bowtie, in the Bowtie library only, or not found.
 
+The tabletop planner links the same way. **Use the bowtie / trees open in…** reads `bowtie-studio.v1` or `decision-trees.v1` and keeps a trimmed copy in the exercise; decision points keep their tree by the tree's stable `key`. **Open in Bowtie** writes the exercise's bowtie to `tabletop.handoff` and opens `index.html#open=tabletop`; the Bowtie page removes the handoff once read, runs it through `normalize()` and asks before it replaces a different bowtie. The planner never writes to the other pages' storage or files.
+
 ## 5. Storage and save behavior
 
 ```mermaid
 flowchart TB
   subgraph Auto["Always on"]
-    D["D changes"] --> P["persist()"] --> LS[("localStorage<br/>bowtie-studio.v1 /<br/>decision-trees.v1")]
+    D["D changes"] --> P["persist()"] --> LS[("localStorage<br/>bowtie-studio.v1 /<br/>decision-trees.v1 /<br/>tabletop.v1")]
   end
   subgraph FileLink["File menu (makeFileLink)"]
     Q{"File System Access API?<br/>(Chrome, Edge)"}
@@ -207,8 +211,10 @@ All exports are written in the page with no libraries.
 | PNG | both | The SVG drawn onto a canvas at 2x |
 | PDF | Bowtie | Present mode lays out US Letter pages; the browser's print dialog saves the PDF |
 | PowerPoint (.pptx) | Bowtie | Office Open XML parts written as strings, then packed by a small in-page ZIP writer (with CRC-32) |
-| Excel (.xlsx) | both | Same in-page ZIP writer: the bowtie register, or the action library |
+| Excel (.xlsx) | Bowtie, Decision trees | The same kind of in-page ZIP writer: the bowtie register, or the action library |
 | Decision log | Decision trees | Walk through mode exports a timestamped log |
+| Word (.docx) | Tabletop | Facilitator guide, participant handout, evaluator sheet, after-action report and improvement plan; WordprocessingML packed by the page's own ZIP writer |
+| PowerPoint and Excel | Tabletop | Briefing deck with one slide per inject; the MSEL (Master Scenario Events List). Facilitator-only text never goes into the handout or deck |
 | AI prompt | both | Draft with AI writes a prompt to paste into any chat AI; the pasted answer goes through `normalize()` |
 
 ## 7. Security
@@ -261,11 +267,11 @@ flowchart LR
   RA["tests/run_all.py"] --> T1["test_*.py<br/>(one file per feature)"]
   T1 --> C["_common.py<br/>Chromium launch options,<br/>page URLs"]
   C --> PW["Playwright (Python)<br/>headless Chromium"]
-  PW --> PG["index.html,<br/>decision-tree.html,<br/>ai-edition/dist"]
+  PW --> PG["index.html,<br/>decision-tree.html,<br/>tabletop.html,<br/>ai-edition/dist"]
   T1 --> OUT["tests/out/<br/>screenshots, exports<br/>(git-ignored)"]
 ```
 
-- About forty tests cover layout, templates, the guided builder, hosting, filters, table mode, exports (SVG well-formedness, PNG, PDF, PowerPoint, Excel), save and autosave, the File menu, the decision tree page and its links, and the AI edition with a fake Claude runtime.
+- About forty-five tests cover layout, templates, the guided builder, hosting, filters, table mode, exports (SVG well-formedness, PNG, PDF, PowerPoint, Excel), save and autosave, the File menu, the decision tree page and its links, the tabletop planner (starter exercise, links, handoff, outputs), and the AI edition with a fake Claude runtime.
 - Security tests put hostile strings in every field, open malicious files, tamper with localStorage and confirm that no script runs and the CSP blocks network requests.
 - Run everything with `python tests/run_all.py`, or name tests: `python tests/run_all.py dtree_link security_xss`. Set `CHROME_PATH` to use a specific Chromium. See [tests/README.md](../tests/README.md).
 

@@ -8,13 +8,13 @@ The tools share one look, one File menu and a switch at the top left of every pa
 |---|---|---|
 | **Bowtie** | `index.html` | Map how a risk event happens and how it is prevented and mitigated |
 | **Decision trees** | `decision-tree.html` | Decide which response measures to take during an incident, and in what order |
-| **Tabletop** (experimental) | in progress | Plan a tabletop exercise for a cyber incident or a business continuity event from a bowtie and decision trees |
+| **Tabletop** (experimental) | `tabletop.html` | Plan a tabletop exercise for a cyber incident or a business continuity event from a bowtie and decision trees |
 
 ## Quick start
 
 1. Download or clone this repository.
 2. Open `index.html` in Chrome, Edge or Firefox.
-3. Pick a template from **File ▸ New from template…** or use the guided builder, then switch to **Decision trees** at the top left.
+3. Pick a template from **File ▸ New from template…** or use the guided builder, then use the **Bowtie / Decision trees / Tabletop** switch at the top left to move between the pages.
 
 Work autosaves in the browser. Use **File ▸ Save** to keep a JSON copy. `examples/` has sample screenshots and a sample presentation PDF.
 
@@ -47,15 +47,22 @@ For deciding which response measures to take during an incident and in what orde
 - **If not possible** fallbacks: a dashed branch to a more drastic or slower option that replaces a step only when it cannot be done
 - A shared action library: every action is rated once for disruption (1 to 5), time to implement, reversibility, evidence impact, adversary tip-off risk, approval level, effort, effectiveness and cost, and every tree that uses it shows the same ratings. Actions also record their framework reference
 - **Linked to the bowtie**: each tree starts from a bowtie threat or consequence, and each action lists the bowtie barriers it supports. Starter actions come linked to Bowtie library barriers; link your own diagram (the one open on the Bowtie page, or a saved file) to pick from its threats, consequences and barriers too. On the Bowtie page, a selected barrier lists the response actions linked to it, a threat or consequence lists the trees that start from it, and **Open in Decision trees** jumps to them
-- Fourteen starter trees built from published guidance where it exists:
+- Trees have stable keys, so the tabletop planner can link a decision point to a tree and keep the link when the file is saved again
+- Sixteen starter trees built from published guidance where it exists:
   - Cybersecurity: ransomware (CISA #StopRansomware, CISA federal playbooks), business email compromise or account takeover, customer data breach (FTC Data Breach Response guide), privileged or cloud admin account takeover, DDoS (CISA, FBI and MS-ISAC DDoS guide), compromised software update (CISA and NIST supply chain guidance), insider data theft (CISA Insider Threat Mitigation Guide), cloud storage exposed to the public (AWS GuardDuty guidance), OT or control system compromise (CISA OT primary mitigations, NERC CIP-008-7)
-  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects and a defective meter firmware rollout
+  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects, containing a compromised MDMS, reconnecting wrongly disconnected customers and a defective meter firmware rollout
 - Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register, with Excel export) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log)
 - Save and open JSON (several trees per file), SVG and PNG export, light, dark and print themes
 
 ## Tabletop exercise planner (experimental)
 
-A third page, still being built, for facilitators planning a tabletop exercise for a cyber incident or a business continuity event. It builds the exercise from a bowtie (the scenario and which barriers hold or fail) and decision trees (the decision points), and adds an inject timeline, recovery targets (RTO, RPO, MTD), evaluation and outputs such as a facilitator guide, participant handout and briefing deck. It is not on the main branch yet, and it will change.
+`tabletop.html` is for a facilitator who plans a tabletop exercise, for a cyber incident or business continuity, from a bowtie and its decision trees. It plans the exercise; running it live comes later, and the page may still change. The spec is in [docs/tabletop-planner-spec.md](docs/tabletop-planner-spec.md).
+
+- Seven steps: **Setup** (objectives tagged with NIST CSF functions, roles, ground rules, agenda, recovery targets: RTO, RPO, MTD), **Scenario** (link a bowtie, pick the threat path, set each barrier to holds, degraded, fails or let players decide, narrative and facilitator-only ground truth), **Timeline** (modules of timed injects, discussion questions, decision points and branches; a branch forks on a decision or when a recovery target passes), **Decision points** (link decision trees by stable key, options from tree actions, time left against each target), **Return to operations** (stages with steps, gates with entry criteria and approvers, a re-enable ladder for functions switched off during containment), **Evaluation** (criteria per objective, timing milestones) and **Outputs**
+- **Table** shows the Master Scenario Events List (MSEL); **Present** previews and exports the package: facilitator guide, participant handout, evaluator sheet and HSEEP-style after-action report and improvement plan (Word), briefing deck with one slide per inject (PowerPoint, 16:9) and the MSEL (Excel). Facilitator-only text never goes into the handout or deck
+- Linked bowties and trees are copied into the exercise, so it prints without them; the planner never changes their files
+- Starter exercise (the baseline case): an attacker takes over the MDMS and sends remote disconnects through the head-end, first by hand, then scripted in bulk. It comes with a matching bowtie template ("MDMS compromise: bulk remote disconnects") and decision trees. Recovery target values in it are placeholders
+- Save and open `.tabletop.json`, View / Edit
 
 ## Shared features
 
@@ -65,7 +72,7 @@ A third page, still being built, for facilitators planning a tabletop exercise f
 
 ## AI edition (Claude app)
 
-[`ai-edition/`](ai-edition/README.md) builds a version of the Bowtie and Decision trees pages that runs as a Claude artifact, where **Ask Claude** builds or changes a bowtie or decision tree from a description. It adds to the pages at build time; the pages in this repository stay offline and unchanged.
+[`ai-edition/`](ai-edition/README.md) builds a version of the Bowtie and Decision trees pages (not the Tabletop page yet) that runs as a Claude artifact, where **Ask Claude** builds or changes a bowtie or decision tree from a description. It adds to the pages at build time; the pages in this repository stay offline and unchanged.
 
 ## Tests
 
