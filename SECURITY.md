@@ -4,7 +4,7 @@ Bowtie Studio is a single HTML file that runs entirely in your browser. It has n
 
 - **Latest scan and test results:** [security/SCAN-RESULTS.md](security/SCAN-RESULTS.md)
 - **Run the static scan:** `cd security && npm ci && sh run-scan.sh`
-- **Run the security tests:** `python tests/run_all.py security_xss security_csp_and_bad_files security_tampered_storage custom_apps_and_malicious_file`
+- **Run the security tests:** `python tests/run_all.py security_xss security_csp_and_bad_files security_tampered_storage custom_apps_and_malicious_file dtree_security tabletop_security`
 - **Dependencies:** [DEPENDENCIES.md](DEPENDENCIES.md)
 
 ## Reporting a vulnerability

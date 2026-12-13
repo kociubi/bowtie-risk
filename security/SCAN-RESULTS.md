@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-12 · **App version:** after commit `edd2bbe`, with custom templates (index.html and decision-tree.html) · **Result:** no exploitable issues found
+**Date:** 2026-12-13 · **App version:** experimental branch with the tabletop planner (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, and section 5 covers the new page · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -51,3 +51,24 @@ Same design as `index.html`: one file, the same Content Security Policy (no netw
 - The CSP allows inline script and style, which a single-file app needs. The strict escaping above is what prevents injection; the network block limits the impact if anything were missed.
 - Diagrams in local storage are not encrypted, so anyone using the same browser profile can read them. Don't store secrets in a diagram.
 - The two pages read each other's local storage to show links (Bowtie Studio lists the response actions linked to a barrier; the decision tree page can link the bowtie open in Bowtie Studio). Both treat that data as untrusted and check and escape it like an opened file.
+
+## 5. Tabletop planner (`tabletop.html`, experimental)
+
+Same design as the other two pages: one file, the same Content Security Policy (no network access), no third-party code, data kept in local storage and saved `.tabletop.json` files. Scan of 2026-12-13 (ESLint as above, `build/tabletop.js`); the full browser suite (43 tests) passes.
+
+| Rule | Findings | Triage |
+|---|---|---|
+| no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution. |
+| no-unsanitized/property (innerHTML) | 7 | The work area, side panel, timeline drawing and modal. Every value from an exercise, a linked bowtie or tree file, or the user goes through `esc()`; the rest is fixed markup. Confirmed by test_tabletop_security. **No issue.** |
+| security/detect-unsafe-regex | 2 | The exercise clock (`T+1:20`) and duration (`4h`) parsers. Both patterns are anchored, have no nested repetition, and their input is cut to 40 characters first. **No issue.** |
+| security/detect-object-injection | 61 | Lookups into the page's constant tables (steps, delivery types, play states, rating labels). Enum values, ids and keys from opened or linked files are checked with `own()`, `pick()` and id or key patterns. Form fields name a path into the exercise (`data-p="modules.0.items.2.title"`); each segment must match a short name or index pattern, `__proto__`, `constructor` and `prototype` are refused, every step must be an own property, and only existing string fields can be written. **No issue.** |
+
+| Test | Result |
+|---|---|
+| test_tabletop_security | 643 hostile strings in every field of the baseline exercise and its linked bowtie and tree copies, plus hostile ids, tree keys, node ids, play-state keys and values, enum values and a `__proto__` key; tampered saved settings and storage; junk files; hostile linked bowtie and tree files. Every step, Table, Present, View mode and every output preview are opened. **0 scripts executed**; crafted field paths cannot reach outside the exercise; the participant handout and briefing deck contain no facilitator-only text (ground truth, expected actions, notes); Word, PowerPoint and Excel exports keep hostile text as text (Excel cells are inline strings, never formulas); the CSP refuses network requests. **Pass.** |
+| test_tabletop_link | Linked files of the wrong type are refused; a newer trees file with new node ids keeps decision points linked by key, label and action key. **Pass.** |
+
+- The planner reads Bowtie Studio's and Decision trees' local storage only when the user clicks **Use the bowtie / trees open in…**, and treats that data as untrusted like an opened file. It never writes to the other pages' storage or files.
+- **Open in Bowtie Studio** hands the exercise's bowtie over through local storage (`tabletop.handoff`, removed once read). Bowtie Studio accepts only a built-in template id or a bowtie file, runs the file through the same `normalize()` as an opened file, and asks before replacing a different bowtie. test_tabletop_handoff checks a hostile handed-over file: 0 scripts executed.
+- The participant handout and deck are built from player-facing fields only. Ground truth, expected actions and facilitator notes go only into the facilitator guide, evaluator sheet and MSEL.
+
