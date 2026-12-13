@@ -465,6 +465,8 @@ body.view-mode .work-edit{display:none}
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .tabletop.json file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
+      <div class="fsep edit-only"></div>
+      <button id="bAI" class="edit-only" role="menuitem" title="Write a prompt for Copilot, ChatGPT, Gemini or Claude, then paste its answer back">Draft an exercise with AI…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
     </div></div>
@@ -1873,6 +1875,7 @@ const HELP = {
 <h4>Files</h4>
 <ul><li><b>File ▸ Starter exercises</b> starts from a complete example: an attacker takes over the MDMS and sends remote disconnects, first by hand and then in bulk. It matches the bowtie template "MDMS compromise: bulk remote disconnects" and the decision trees "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".</li>
 <li>Your work autosaves in this browser. <b>Save</b> (the disk icon, Ctrl+S) writes a <code>.tabletop.json</code> file. In Chrome and Edge it saves back to the same file; other browsers download a copy.</li>
+<li><b>File ▸ Draft an exercise with AI…</b> (experimental) writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI, with the linked bowtie's threat path and the linked trees' actions. This page never contacts the AI itself. Paste the AI's whole answer back and click <b>Build exercise</b>: it is checked like an opened file and replaces the plan, keeping the linked bowtie and trees. Tick <i>Change the exercise open now</i> to ask for changes instead. Undo brings back what you had. Only paste what your organization allows in that AI tool.</li>
 <li>Linked bowties and trees are copied into the exercise, so it still prints when they are not open. Links use stable keys, so re-linking an updated file keeps decision points connected. The planner never changes bowtie or tree files.</li></ul>`},
   table:{title:'The MSEL table', body:`<ul><li>One row per inject, decision point and branch, sorted by module and time. Injects inside a branch track show the track name.</li><li>In Edit, change times, titles, delivery, player text and expected actions here; options, audience and links are edited in the Plan steps.</li><li><b>Export to Excel</b> downloads the same rows as an .xlsx workbook.</li></ul>`},
   present:{title:'The exercise package', body:`<ul><li><b>Facilitator guide</b> (Word): everything, including the ground truth, expected actions, tree excerpts and the return-to-operations runbook.</li>
@@ -1883,7 +1886,7 @@ const HELP = {
 };
 function openHelp(which){
   let cur = which || mode; if (!own(HELP, cur)) cur = 'plan';
-  const tabs = Object.keys(HELP).map(k => `<button data-help="${k}" class="${k === cur ? 'on' : ''}">${k === 'plan' ? 'Plan' : k === 'table' ? 'Table' : 'Present'}</button>`).join('');
+  const tabs = Object.keys(HELP).map(k => `<button data-help="${esc(k)}" class="${k === cur ? 'on' : ''}">${esc(({plan:'Plan', table:'Table', present:'Present', claude:'Claude'})[k] || k)}</button>`).join('');
   openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
@@ -2033,7 +2036,192 @@ try { if (localStorage.getItem('tabletop.panel') === 'collapsed') togglePanel(tr
 renderAll(); updateButtons(); FILELINK.show();
 applyHash(); window.addEventListener('hashchange', applyHash);
 // for the tests
-window.__tabletop = {get X(){ return X; }, normalize, snapBowtie, snapTrees, deckSlides, DOCS, mselRows, checks, OOXML, setArea, setStep, setEditing, doAct, linkBowtie, linkTrees, STARTERS, starterExercise};
+window.__tabletop = {get X(){ return X; }, normalize, aiSimple, aiToExercise, aiExercisePrompt, aiApplyExercise, snapBowtie, snapTrees, deckSlides, DOCS, mselRows, checks, OOXML, setArea, setStep, setEditing, doAct, linkBowtie, linkTrees, STARTERS, starterExercise};
+/* ============================== draft with any AI (copy and paste) ============================== */
+// Works with any chat AI (Copilot, ChatGPT, Gemini, Claude) and keeps this page offline: the page writes a prompt,
+// the user pastes it into their AI and pastes the JSON reply back. The reply is untrusted and goes through normalize(), like an opened file.
+function aiExtractJSON(txt){
+  txt = String(txt || '').slice(0, 2000000);
+  const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1].includes('{')) txt = fence[1];
+  const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error("there's no JSON object in the reply. Paste the AI's whole answer.");
+  try { return JSON.parse(txt.slice(a, b + 1)); }
+  catch (e) { throw new Error('the reply is not valid JSON (' + e.message + '). Ask the AI: "Return only the JSON object, nothing else."'); }
+}
+function aiCopy(ta){
+  const done = () => toast('Prompt copied. Paste it into your AI chat.');
+  const fallback = () => { ta.focus(); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Select the prompt and press Ctrl+C'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, fallback); else fallback();
+}
+// cfg: title, storeKey, intro, fieldsHTML(st), readFields(st), prompt(st), apply(obj, st) -> toast text, buildLabel
+function openAIDraft(cfg){
+  let st = {}; try { st = JSON.parse(localStorage.getItem(cfg.storeKey) || '{}') || {}; } catch (e) {}
+  if (typeof st.desc !== 'string') st.desc = '';
+  const body = `<div class="aidraft"><p class="hint">${cfg.intro}</p>
+    <div class="aistep"><div class="aih"><span>1</span> Describe what you need</div>
+      <textarea id="aiDesc" rows="4" maxlength="4000" placeholder="${esc(cfg.placeholder)}">${esc(st.desc)}</textarea>${cfg.fieldsHTML(st)}
+      <button class="primary" id="aiMake">Create prompt</button></div>
+    <div class="aistep" id="aiStep2" hidden><div class="aih"><span>2</span> Copy the prompt into Copilot, ChatGPT, Gemini or Claude</div>
+      <textarea id="aiPrompt" rows="7" readonly></textarea><div class="airow"><button class="primary" id="aiCopyBtn">Copy prompt</button><span class="hint">Don't include anything confidential your organization doesn't allow in that AI tool.</span></div></div>
+    <div class="aistep"><div class="aih"><span>3</span> Paste the AI's reply</div>
+      <textarea id="aiReply" rows="6" placeholder="Paste the whole reply here. Text around the JSON is ignored."></textarea>
+      <div id="aiErr" class="aierr" hidden></div></div></div>`;
+  openModal(cfg.title, body, `<button class="primary" id="aiBuild">${esc(cfg.buildLabel)}</button>`);
+  const save = () => { st.desc = $('#aiDesc').value.slice(0, 4000); cfg.readFields(st); try { localStorage.setItem(cfg.storeKey, JSON.stringify(st)); } catch (e) {} };
+  $('#aiMake').onclick = () => { save(); if (!st.desc.trim()) { toast('Describe the scenario first'); $('#aiDesc').focus(); return; } $('#aiPrompt').value = cfg.prompt(st); $('#aiStep2').hidden = false; $('#aiPrompt').scrollIntoView({block:'nearest'}); };
+  $('#aiCopyBtn').onclick = () => aiCopy($('#aiPrompt'));
+  $('#aiBuild').onclick = () => {
+    const err = $('#aiErr'); err.hidden = true; save();
+    try { const msg = cfg.apply(aiExtractJSON($('#aiReply').value), st); closeModal(); toast(msg); }
+    catch (e) { err.textContent = 'Could not build it: ' + e.message; err.hidden = false; }
+  };
+}
+
+/* ----- the exercise in a simple form for an AI: names instead of ids, objectives by number ----- */
+// Used by "Draft an exercise with AI" (copy and paste, any chat AI) and by Ask Claude in the AI edition.
+// The answer is untrusted: aiToExercise() maps it onto the page's own shape and normalize() checks it like an opened file.
+function aiSimple(x){
+  const rn = id => roleName(id) || '', tn = id => { const t = targetById(id); return t ? t.name : ''; };
+  const on = ids => ids.map(id => x.objectives.findIndex(o => o.id === id) + 1).filter(n => n > 0);
+  const inj = it => ({kind:'inject', at:it.at, title:it.title, text:it.text, delivery:it.delivery, audience:it.audience.map(rn).filter(Boolean), expected:it.expected, note:it.note, objectives:on(it.objectives)});
+  const decs = allItems().filter(e => e.it.kind === 'decision').map(e => e.it);
+  const track = id => { for (const e of allItems()) if (e.it.kind === 'branch') { const t = e.it.tracks.find(t => t.id === id); if (t) return t.name; } return ''; };
+  const item = it => it.kind === 'inject' ? inj(it)
+    : it.kind === 'decision' ? {kind:'decision', at:it.at, question:it.question, authority:rn(it.authority), tree:it.tree.key, factors:it.factors.map(f => ({target:tn(f.target), which:f.which})),
+        options:it.options.map(o => ({text:o.text, actionKey:o.actionKey, leadsTo:track(o.goTo)})), note:it.note, objectives:on(it.objectives)}
+    : {kind:'branch', at:it.at, title:it.title, when:{type:it.when.type, decision:(decs.find(d => d.id === it.when.decision) || {}).question || '', target:tn(it.when.target), which:it.when.which, cond:it.when.cond},
+        tracks:it.tracks.map(t => ({name:t.name, then:t.then, items:t.items.map(inj)})), note:it.note};
+  return {title:x.title, type:x.type, length:x.length, purpose:x.purpose, narrative:x.narrative, groundTruth:x.groundTruth,
+    objectives:x.objectives.map(o => ({text:o.text, csf:o.csf, criteria:o.criteria, track:o.track})),
+    roles:x.roles.map(r => ({group:r.group, name:r.name, kind:r.kind})), targets:x.targets.map(t => ({name:t.name, rto:t.rto, rpo:t.rpo, mtd:t.mtd, owner:t.owner})),
+    modules:x.modules.map(m => ({name:m.name, start:m.start, questions:m.questions.map(q => q.text), items:m.items.map(item)})),
+    rto:{stages:x.rto.stages.map(s => ({name:s.name, steps:s.steps.map(t => ({text:t.text, owner:rn(t.owner), prereq:t.prereq, verify:t.verify, rollback:t.rollback})),
+      gate:{name:s.gate.name, criteria:s.gate.criteria, approver:rn(s.gate.approver), target:tn(s.gate.target), which:s.gate.which, onFail:s.gate.onFail}})),
+      ladders:x.rto.ladders.map(l => ({fn:l.fn, rungs:l.rungs.map(r => ({text:r.text, evidence:r.evidence, wait:r.wait}))})), monitoring:x.rto.monitoring, customer:x.rto.customer, exit:x.rto.exit}};
+}
+// Map an AI answer in the simple form onto a new exercise. Keeps the linked bowtie, trees, play states and settings of
+// the exercise open now; everything else comes from the answer and then goes through normalize().
+function aiToExercise(a){
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('the reply is not an exercise object');
+  if (a.exercise && typeof a.exercise === 'object') a = a.exercise;
+  const L = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+  const S = (v, n) => str(v, n);
+  const o = blankExercise();
+  Object.assign(o, {title:S(a.title, 200) || 'AI draft exercise', type:pick(TYPES, a.type, X.type), length:pick(LENGTHS, a.length, X.length), purpose:S(a.purpose, 3000),
+    narrative:S(a.narrative), groundTruth:S(a.groundTruth), date:X.date, location:X.location, sponsor:X.sponsor, classification:X.classification, groundRules:X.groundRules,
+    bowtie:X.bowtie ? JSON.parse(JSON.stringify(X.bowtie)) : null, path:JSON.parse(JSON.stringify(X.path)), play:Object.assign({}, X.play), trees:X.trees ? JSON.parse(JSON.stringify(X.trees)) : null, scope:Object.assign({}, X.scope)});
+  o.objectives = L(a.objectives, 20).map(b => b && typeof b === 'object' ? Object.assign(mkObjective(S(b.text, 600)), {csf:pick(CSF, b.csf, ''), criteria:S(b.criteria, 1000), track:pick(TRACKS, b.track, 'both')}) : null).filter(Boolean);
+  const roles = L(a.roles, 40).map(r => r && typeof r === 'object' && S(r.name, 120) ? mkRole(S(r.group, 80), S(r.name, 120), pick(KINDS, r.kind, 'player')) : null).filter(Boolean);
+  if (roles.length) { o.roles = roles; for (const k of ['facilitator', 'evaluator']) if (!roles.some(r => r.kind === k)) o.roles.unshift(mkRole('Exercise staff', KINDS[k], k)); }
+  o.targets = L(a.targets, 20).map(t => t && typeof t === 'object' && S(t.name, 200) ? Object.assign(mkTarget(S(t.name, 200)), {rto:S(t.rto, 20), rpo:S(t.rpo, 20), mtd:S(t.mtd, 20), owner:S(t.owner, 120), source:'AI draft: check against your business impact analysis'}) : null).filter(Boolean);
+  const lc = s => String(s || '').trim().toLowerCase();
+  const role = n => (o.roles.find(r => lc(r.name) === lc(n)) || {}).id || '';
+  const target = n => (o.targets.find(t => lc(t.name) === lc(n)) || {}).id || '';
+  const objs = v => L(v, 20).map(n => (o.objectives[(+n || 0) - 1] || {}).id).filter(Boolean);
+  const tree = k => o.trees && o.trees.list.find(t => t.key && t.key === k);
+  const inj = it => Object.assign(mkInject(S(it.at, 20), S(it.title, 200)), {text:S(it.text), delivery:pick(DELIVERY, it.delivery, 'verbal'), audience:L(it.audience, 30).map(role).filter(Boolean),
+    expected:S(it.expected), note:S(it.note), objectives:objs(it.objectives)});
+  const decs = [], links = [];
+  const item = it => {
+    if (!it || typeof it !== 'object') return null;
+    if (it.kind === 'decision') {
+      const d = Object.assign(mkDecision(S(it.at, 20), S(it.question, 600)), {authority:role(it.authority), note:S(it.note), objectives:objs(it.objectives), freeFactors:S(it.freeFactors, 1000)});
+      const t = tree(it.tree); if (t) d.tree = {key:t.key, nodeId:(t.nodes.find(n => n.type === 'decision') || {}).id || ''};
+      d.factors = L(it.factors, 10).map(f => f && typeof f === 'object' && target(f.target) ? {target:target(f.target), which:pick(WHICH, f.which, 'rto')} : null).filter(Boolean);
+      d.options = L(it.options, 12).map(p => { if (!p || typeof p !== 'object') return null; const op = mkOption(S(p.text, 400)); const n = t && okKey(p.actionKey) ? t.nodes.find(n => n.actionKey === p.actionKey) : null;
+        if (n) { op.nodeId = n.id; op.actionKey = n.actionKey; } if (p.leadsTo) links.push([op, lc(p.leadsTo)]); return op; }).filter(Boolean);
+      decs.push(d); return d;
+    }
+    if (it.kind === 'branch') {
+      const w = it.when && typeof it.when === 'object' ? it.when : {}, b = mkBranch(S(it.at, 20));
+      b.title = S(it.title, 200); b.note = S(it.note);
+      b.when = {type:w.type === 'time' ? 'time' : 'decision', decision:'', target:target(w.target), which:pick(WHICH, w.which, 'rto'), cond:S(w.cond, 400), _q:lc(w.decision)};
+      const tr = L(it.tracks, 4).map(t => t && typeof t === 'object' ? Object.assign(mkTrack(S(t.name, 120) || 'Track'), {then:pick(BTHEN, t.then, 'rejoin'), items:L(t.items, 40).filter(x => x && typeof x === 'object').map(inj)}) : null).filter(Boolean);
+      if (tr.length) b.tracks = tr;
+      return b;
+    }
+    return inj(it);
+  };
+  const mods = L(a.modules, 8).map(m => m && typeof m === 'object' ? Object.assign(mkModule(S(m.name, 200) || 'Module', S(m.start, 20)), {questions:L(m.questions, 20).map(q => mkQuestion(S(typeof q === 'object' && q ? q.text : q, 600))), items:L(m.items, 60).map(item).filter(Boolean)}) : null).filter(Boolean);
+  if (!mods.length || !mods.some(m => m.items.length)) throw new Error('the reply has no modules with injects');
+  o.modules = mods;
+  // branches: find their decision by question text; options that lead to a track, by track name
+  const tracks = [];
+  for (const m of mods) for (const it of m.items) if (it.kind === 'branch') { const d = decs.find(d => lc(d.question) === it.when._q) || null; it.when.decision = d ? d.id : ''; delete it.when._q; tracks.push(...it.tracks); }
+  for (const [op, name] of links) { const t = tracks.find(t => lc(t.name) === name); if (t) op.goTo = t.id; }
+  const r = a.rto && typeof a.rto === 'object' ? a.rto : {};
+  o.rto.stages = L(r.stages, 10).map(s => { if (!s || typeof s !== 'object') return null; const st = mkStage(S(s.name, 200) || 'Stage');
+    st.steps = L(s.steps, 30).map(t => t && typeof t === 'object' ? Object.assign(mkStep(S(t.text, 600)), {owner:role(t.owner), prereq:S(t.prereq, 600), verify:S(t.verify, 600), rollback:S(t.rollback, 600)}) : null).filter(Boolean);
+    const g = s.gate && typeof s.gate === 'object' ? s.gate : {};
+    st.gate = {name:S(g.name, 200), criteria:S(g.criteria, 3000), approver:role(g.approver), target:target(g.target), which:pick(WHICH, g.which, 'rto'), onFail:S(g.onFail, 600)}; return st; }).filter(Boolean);
+  o.rto.ladders = L(r.ladders, 10).map(l => l && typeof l === 'object' ? Object.assign(mkLadder(S(l.fn, 200)), {rungs:L(l.rungs, 12).map(g => g && typeof g === 'object' ? Object.assign(mkRung(S(g.text, 400)), {evidence:S(g.evidence, 400), wait:S(g.wait, 40)}) : null).filter(Boolean)}) : null).filter(Boolean);
+  const mon = r.monitoring && typeof r.monitoring === 'object' ? r.monitoring : {};
+  o.rto.monitoring = {length:S(mon.length, 40), watch:S(mon.watch, 1000), backTo:S(mon.backTo, 600)}; o.rto.customer = S(r.customer, 3000); o.rto.exit = S(r.exit, 3000);
+  const keep = X; X = o; try { genAgenda(); } finally { X = keep; }
+  return normalize(JSON.parse(JSON.stringify(o)));
+}
+// What the AI needs to know: the linked bowtie path with play states, the linked trees and their actions, the value lists.
+function aiContext(){
+  const lines = [];
+  const b = X.bowtie;
+  if (b) {
+    lines.push(`LINKED BOWTIE "${b.label}". Hazard: ${b.hazard || '-'}. Top event: ${b.topEvent || '-'}.`);
+    const g = (rows, sel) => rows.filter(r => sel.includes(refOf(r))).map(r => `- ${r.label}` + (r.barriers.length ? '\n' + r.barriers.map(br => `    barrier: ${br.label} (in this exercise it ${({holds:'holds', degraded:'is degraded', fails:'fails', open:'is left for players to judge'})[playOf(br)]})`).join('\n') : '')).join('\n');
+    const th = g(b.threats, X.path.threats), co = g(b.consequences, X.path.consequences);
+    lines.push('Threats played:\n' + (th || '- (none picked: use the bowtie as a whole)'), 'Consequences played:\n' + (co || '- (none picked)'));
+  } else lines.push('No bowtie is linked: build the scenario from the description alone.');
+  if (X.trees) {
+    lines.push('LINKED DECISION TREES (a decision point names one by "tree" key; an option can name an action by "actionKey"):');
+    for (const t of X.trees.list.filter(t => t.key)) lines.push(`- tree "${t.key}": ${t.name}. Actions: ` + t.nodes.filter(n => n.type === 'action' && n.actionKey).map(n => `${n.actionKey} (${n.label}${n.time ? ', ' + TIME_LABEL[n.time] : ''})`).join('; '));
+  } else lines.push('No decision trees are linked: leave "tree" and "actionKey" empty.');
+  return lines.join('\n');
+}
+const AI_SHAPE = () => JSON.stringify({title:'', type:Object.keys(TYPES).join(' | '), length:Object.keys(LENGTHS).join(' | '), purpose:'', narrative:'what players are told at the start', groundTruth:'facilitator only: what really happened',
+  objectives:[{text:'', csf:Object.keys(CSF).filter(Boolean).join(' | '), criteria:'what "performed" looks like', track:Object.keys(TRACKS).join(' | ')}],
+  roles:[{group:'', name:'a role, never a person', kind:Object.keys(KINDS).join(' | ')}], targets:[{name:'process or system', rto:'4h', rpo:'', mtd:'24h', owner:''}],
+  modules:[{name:'', start:'T+0:00', questions:['discussion question'], items:[
+    {kind:'inject', at:'T+0:20', title:'', text:'what players are told or shown', delivery:Object.keys(DELIVERY).join(' | '), audience:['role name'], expected:'facilitator only', note:'facilitator only', objectives:[1]},
+    {kind:'decision', at:'T+0:45', question:'', authority:'role name', tree:'tree key or ""', factors:[{target:'target name', which:'rto | rpo | mtd'}], options:[{text:'', actionKey:'', leadsTo:'track name or ""'}], note:'', objectives:[2]},
+    {kind:'branch', at:'T+1:00', title:'', when:{type:'decision | time', decision:'the decision question it forks on', target:'target name (time branches)', which:'rto | mtd', cond:''}, tracks:[{name:'', then:'rejoin | end', items:[{kind:'inject', at:'', title:'', text:''}]}]}]}],
+  rto:{stages:[{name:'', steps:[{text:'', owner:'role name', prereq:'', verify:'how we know it worked', rollback:''}], gate:{name:'', criteria:'one per line', approver:'role name', target:'target name', which:'rto', onFail:''}}],
+    ladders:[{fn:'function switched off during containment', rungs:[{text:'', evidence:'', wait:'7d'}]}], monitoring:{length:'24h', watch:'', backTo:''}, customer:'', exit:''}});
+const AI_RULES = [
+  'Rules:',
+  '- Exercise clock times are offsets from the start of the incident: "T+0:20", "T+1:45", or "D2 T+3:00" for day 2. Durations: "30m", "4h", "3d".',
+  '- About 3 modules of 3 to 5 injects each, a decision point in most modules, and 2 or 3 discussion questions per module. A half day is about 4 hours of play, a full day about 7.',
+  '- Injects say only what players would really see or hear. Put what really happened in groundTruth, and what you expect players to do in "expected".',
+  '- Barriers marked "fails" or "degraded" should show up in the injects; barriers left to players become discussion questions.',
+  '- Use a branch where a decision changes what happens next (two tracks), or where a recovery target passes (type "time"). Name a decision option\'s "leadsTo" track exactly.',
+  '- Return to operations: stages in order with a gate before each next stage (entry criteria, who approves, what happens if it fails), and a re-enable ladder for anything switched off during containment.',
+  '- Recovery target values you invent are placeholders: say so in the target owner or leave them empty.',
+  '- "audience", "authority", "owner" and "approver" use role names from "roles" exactly. "objectives" are objective numbers starting at 1.',
+  '- American English. No real company or person names unless the description gives them.'
+];
+function aiExercisePrompt(desc, current){
+  return ['You are an experienced exercise planner (HSEEP-style tabletop exercises) for cyber incidents and business continuity.',
+    current ? 'Change the tabletop exercise below as I ask, and return the whole exercise.' : 'Plan a discussion-based tabletop exercise for a facilitator.',
+    '', current ? 'What to change:' : 'What I need:', String(desc || '').trim(), '', aiContext(), '',
+    current ? 'CURRENT EXERCISE:\n' + JSON.stringify(aiSimple(X)) + '\n' : '',
+    'Reply with ONLY one JSON object (no commentary before or after it), in exactly this shape (strings with " | " list the allowed values):', AI_SHAPE(), '', ...AI_RULES].join('\n');
+}
+function aiApplyExercise(obj, how){
+  const d = aiToExercise(obj);
+  mutate(() => { X = d; selItem = null; });
+  if (typeof FILELINK !== 'undefined' && how !== 'change') FILELINK.detach();
+  const n = allItems().length;
+  return `${how === 'change' ? 'Updated' : 'Drafted'} “${X.title}”: ${X.modules.length} modules, ${n} items. Undo brings back what you had.`;
+}
+function openAIExercise(){
+  openAIDraft({title:'Draft an exercise with AI', storeKey:'tabletop.aiDraft', buildLabel:'Build exercise',
+    intro:'Use any AI chat you already have, such as Copilot, ChatGPT, Gemini or Claude. This page stays offline: it writes a prompt for you to paste into the AI, and you paste the answer back. The prompt includes the threat path of the linked bowtie and the actions of the linked decision trees. The answer is checked like an opened file and replaces the plan (the linked bowtie and trees stay); Undo brings back what you had.',
+    placeholder:'For example: Half-day exercise for the call center, metering and IT security. A cellular carrier outage stops AMI collectors reporting for a whole region, during a heat wave.',
+    fieldsHTML: s => `<div class="aiopts"><label><input type="checkbox" id="aiChange"${s.change ? ' checked' : ''}> Change the exercise open now instead of drafting a new one (sends the current plan in the prompt)</label></div>`,
+    readFields: s => { s.change = !!$('#aiChange').checked; },
+    prompt: s => aiExercisePrompt(s.desc, s.change),
+    apply: (obj, s) => aiApplyExercise(obj, s.change ? 'change' : 'new')});
+}
+$('#bAI').onclick = openAIExercise;
 </script>
 </body>
 </html>
