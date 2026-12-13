@@ -44,6 +44,8 @@ with sync_playwright() as p:
     pg = b.new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.goto(BT); pg.wait_for_timeout(500)
     print('no runtime: Ask Claude hidden', pg.is_hidden('#bAsk'))
+    pg.click('#editSeg button[data-edit="1"]'); pg.click('#bFile'); pg.click('#bAskMenu'); print('no runtime menu item:', pg.inner_text('#toast'))
+    assert 'not available' in pg.inner_text('#toast')
     assert pg.is_hidden('#bAsk'); pg.close()
 
     # --- bowtie page with the fake runtime
@@ -51,6 +53,8 @@ with sync_playwright() as p:
     pg.add_init_script(FAKE); pg.goto(BT); pg.wait_for_timeout(400)
     pg.click('#editSeg button[data-edit="1"]')
     assert pg.is_visible('#bAsk'), 'Ask Claude button visible in Edit'
+    pg.click('#bFile'); assert pg.is_visible('#bAskMenu'); pg.click('#bAskMenu'); pg.wait_for_selector('#aiText')
+    assert pg.is_hidden('#fileMenu .fpop'), 'menu closed'; pg.click('#aiCancel')
     pg.click('#bFile'); print('desktop install item:', pg.inner_text('#bInstall')); pg.click('#bInstall'); pg.wait_for_timeout(100)
     assert pg.evaluate('window.__installs') == 1 and pg.inner_text('#bInstall') == 'Open desktop app'
     before = pg.evaluate('JSON.stringify(D)')

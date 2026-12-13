@@ -121,7 +121,13 @@ function aiBoot(){
   ask.title = PAGE.buttonTitle; ask.innerHTML = AI_ICON + '<span class="w-md"> Ask Claude</span>';
   ask.onclick = aiOpen;
   const anchor = $('#bSearch'); anchor.parentNode.insertBefore(ask, anchor);
-  aiUse('sample').then(s => { AIC.sample = s; if (s) ask.hidden = false; });
+  // File menu item too (always listed in Edit, so it is easy to find; explains itself when Claude is not available)
+  const pop0 = document.querySelector('#fileMenu .fpop');
+  const fi = document.createElement('button'); fi.id = 'bAskMenu'; fi.className = 'edit-only'; fi.setAttribute('role', 'menuitem');
+  fi.title = PAGE.buttonTitle; fi.textContent = 'Ask Claude to build or change…';
+  fi.onclick = () => { if (AIC.sample) aiOpen(); else toast(AIC.ready ? 'Ask Claude is not available in this window. Open the artifact in Claude, or check that Claude is allowed for it.' : 'Ask Claude is still starting. Try again in a moment.'); };
+  if (pop0) { const sep0 = document.createElement('div'); sep0.className = 'fsep edit-only'; pop0.prepend(fi, sep0); }
+  aiUse('sample').then(s => { AIC.sample = s; AIC.ready = true; if (s) ask.hidden = false; });
   aiUse('downloads').then(d => { AIC.downloads = d; });
   aiUse('desktop').then(async d => {
     AIC.desktop = d;
