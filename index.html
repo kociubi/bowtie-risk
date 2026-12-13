@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Bowtie Studio</title>
+<title>Bowtie · Risk Studio</title>
 <style>
 :root{--bg:#eef0f4;--panel:#ffffff;--ink:#1d2433;--muted:#6b7385;--line:#e3e6ec;--accent:#3b6cf6;--soft:#f5f7fb}
 *{box-sizing:border-box}
@@ -332,7 +332,7 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 <header>
   <div class="brand">
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
-    <span class="brandname">Bowtie Studio</span>
+    <span class="brandname">Risk Studio</span>
   </div>
   <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a></div>
   <div class="sep"></div>
@@ -3597,8 +3597,8 @@ const PPTX = (() => {
         `<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>` +
         `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${ct.join('')}</Types>`],
       ['_rels/.rels', rels([['rId1', 'officeDocument', 'ppt/presentation.xml'], ['rId2', 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties', 'docProps/core.xml'], ['rId3', 'extended-properties', 'docProps/app.xml']])],
-      ['docProps/core.xml', XH + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(title)}</dc:title><dc:creator>Bowtie Studio</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`],
-      ['docProps/app.xml', XH + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Bowtie Studio</Application><Slides>${slides.length}</Slides></Properties>`],
+      ['docProps/core.xml', XH + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(title)}</dc:title><dc:creator>Risk Studio</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`],
+      ['docProps/app.xml', XH + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Risk Studio</Application><Slides>${slides.length}</Slides></Properties>`],
       ['ppt/presentation.xml', XH + `<p:presentation ${NS} saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((s, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 3}"/>`).join('')}</p:sldIdLst><p:sldSz cx="${e(SW)}" cy="${e(SH)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
       ['ppt/_rels/presentation.xml.rels', rels([['rId1', 'slideMaster', 'slideMasters/slideMaster1.xml'], ['rId2', 'theme', 'theme/theme1.xml'], ...slides.map((s, i) => [`rId${i + 3}`, 'slide', `slides/slide${i + 1}.xml`])])],
       ['ppt/slideMasters/slideMaster1.xml', MASTER],
@@ -4766,7 +4766,7 @@ function aiBowtiePrompt(st){
     consequences:[{label:'', desc:'', severity:'', cat:'', barriers:[{label:'', desc:'', type:'', owner:'', ref:'', eff:'unknown', status:''}]}]};
   const cur = improve ? JSON.stringify({title:D.title, hazard:{label:D.hazard.label}, topEvent:{label:D.topEvent.label}, threats:D.threats.map(aiTrimRow), consequences:D.consequences.map(aiTrimRow)}) : '';
   return [
-    'You are a risk analyst. Help me ' + (improve ? 'improve an existing bowtie risk diagram' : 'build a bowtie risk diagram') + ' for the Bowtie Studio tool.',
+    'You are a risk analyst. Help me ' + (improve ? 'improve an existing bowtie risk diagram' : 'build a bowtie risk diagram') + ' for the Risk Studio tool.',
     '', 'What I need:', st.desc.trim(),
     st.cat && st.cat !== 'all' ? '\nIndustry or category: ' + DOMAINS[st.cat] : null,
     improve ? '\nHere is the current diagram as JSON. Keep what is good, fix what is wrong, and add what is missing. Keep eff and status values that are already set, because they are my organization\'s ratings.\n' + cur : null,
