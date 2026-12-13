@@ -281,7 +281,8 @@ a.btn{text-decoration:none}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
 .seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
-@media (max-width:1320px){header #toolSeg a{padding-left:5px;padding-right:5px}}  /* three page links fit at 1280px */
+@media (max-width:1440px){header #toolSeg a{padding-left:5px;padding-right:5px}}  /* three page links fit at 1280px */
+.tl-short{display:none}@media (max-width:2100px){.tl-long{display:none}.tl-short{display:inline}}@media (min-width:1441px) and (max-width:2100px){header #toolSeg a{padding-left:8px;padding-right:8px}}
 /* where you are: indigo for Diagram / Table / Present; View is teal, Edit is amber */
 #modeSeg button.on{background:#4f46e5;color:#fff;border-color:#4f46e5;font-weight:600}
 #modeSeg button:not(.on):hover{background:#eef0ff}
@@ -335,7 +336,7 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
     <span class="brandname">Bowtie Studio</span>
   </div>
-  <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a><a href="tabletop.html" title="Switch to the tabletop exercise planner">Tabletop</a></div>
+  <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees"><span class="tl-long">Decision trees</span><span class="tl-short">Trees</span></a><a href="tabletop.html" title="Switch to the tabletop exercise planner">Tabletop</a></div>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="diagram" title="The bowtie diagram">Diagram</button><button data-mode="table" title="The bowtie as a table (register)">Table</button><button data-mode="present" title="Paginated presentation, PDF and PowerPoint">Present</button></div>
   <div class="seg" id="editSeg" title="View is read-only: click an item to read its details. Edit lets you change it."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
@@ -4099,7 +4100,7 @@ function tblFocusAfter(id){ renderTable(); const t = document.querySelector(`#tb
 const HELP = {
   edit:{title:'Editing the diagram', body:`
 <h4>Diagram, Table, Present</h4>
-<ul><li>The toolbar has three areas: <b>Diagram</b> (the bowtie), <b>Table</b> (the same bowtie as a register) and <b>Present</b> (pages for PDF and PowerPoint). Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
+<ul><li>The toolbar has three areas: <b>Diagram</b> (the bowtie), <b>Table</b> (the same bowtie as a register) and <b>Present</b> (pages for PDF and PowerPoint). Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li><li>The <b>Bowtie / Decision trees / Tabletop</b> switch at the top left moves between the three tools. <b>Open in Bowtie Studio</b> in the tabletop planner opens the exercise's bowtie here; if a different bowtie is open, you are asked first: Cancel, Save first or Replace.</li></ul>
 <h4>Build the diagram</h4>
 <ul><li><b>Start fast:</b> open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
 <li><b>Your own templates:</b> <b>File ▸ Save as template…</b> saves the diagram as a reusable template. In the Templates list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose, such as the <code>custom-templates</code> folder in the repo or a shared team folder; <b>Import template files…</b> works in any browser. Built-in templates stay as they are.</li>
@@ -4564,6 +4565,31 @@ try { if (localStorage.getItem('bowtie-studio.panel') === 'collapsed') togglePan
 render(); renderPanel(); updateButtons();
 requestAnimationFrame(fit);
 window.__bowtie = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openPresentation };
+/* ============================== from the tabletop planner ============================== */
+// The planner's "Open in Bowtie Studio" leaves the exercise's bowtie in local storage and opens index.html#open=tabletop.
+// It is a template id or a whole bowtie file; a file goes through normalize() like any opened file. Before it replaces
+// a different bowtie, ask: Cancel, Save first, or Replace (Undo also brings the old one back).
+function takeHandoff(){
+  if (location.hash !== '#open=tabletop') return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+  let h = null; try { h = JSON.parse(localStorage.getItem('tabletop.handoff')); localStorage.removeItem('tabletop.handoff'); } catch(e) {}
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return;
+  let d = null;
+  try {
+    if (typeof h.template === 'string') { const t = TEMPLATES.find(t => t.id === h.template); if (t) d = buildFromSpec(Object.assign({}, t)); }
+    else if (h.file && typeof h.file === 'object') { d = normalize(h.file); fillDescriptions(d); tagApps(d); mergeDiagramOwners(d); }
+  } catch(e) { d = null; }
+  if (!d) { toast('The bowtie from the tabletop planner could not be opened'); return; }
+  const top = x => String((x.topEvent && x.topEvent.label) || '').trim().toLowerCase();
+  if (top(D) === top(d)) { toast('This bowtie is already open: ' + (D.title || d.title)); return; }
+  const fs = FILELINK.state, name = fs.name ? ' (' + fs.name + ')' : '';
+  openModal('Replace the open bowtie?', `<p>The tabletop planner wants to open <b>${esc(d.title || 'a bowtie')}</b>.</p><p>Bowtie Studio has <b>${esc(D.title || 'Untitled bowtie')}</b>${esc(name)} open, which is a different scenario${fs.dirty || !fs.name ? ' and is not saved to a file' : ''}.</p><p class="hint">Replace keeps your current bowtie in Undo, but it is not kept anywhere else unless you save it first.</p>`,
+    `<button id="hoCancel">Cancel</button><button id="hoSave">Save first</button><button class="primary" id="hoGo">Replace</button>`);
+  $('#hoCancel').onclick = () => { closeModal(); toast('Kept the bowtie that was open'); };
+  $('#hoGo').onclick = () => { loadDiagram(d); toast('Opened ' + (d.title || 'the bowtie') + ' from the tabletop planner (Undo to get the old one back)'); };
+  $('#hoSave').onclick = async () => { closeModal(); await FILELINK.save(); const st = FILELINK.state; if (!st.name || st.dirty) { toast('Not saved, so the open bowtie was kept'); return; } loadDiagram(d); toast('Saved, then opened ' + (d.title || 'the bowtie') + ' from the tabletop planner'); };
+}
+takeHandoff();
 /* ============================== global search (experimental) ============================== */
 // A search popup (🔍 button, Ctrl+K or /). The page supplies the items; results are grouped by section, then by type.
 // cfg: collect() -> [{sec, kind, color, label, crumb, fields:[[name, text], ...], go, pick()}], kinds: {kind: plural title}, secs: [section order],

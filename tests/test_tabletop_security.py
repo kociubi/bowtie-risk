@@ -96,7 +96,7 @@ async def main():
               'threats':[{'id':P('tid')[0], 'key':'x y', 'label':P('tl')[0], 'barriers':[{'id':'b1', 'key':P('bk')[1], 'label':P('bl')[2], 'status':P('st')[0]}]}], 'consequences':'nope'}
         ht = {'format':'decision-trees', 'title':P('dt')[0], 'actions':[{'id':'a1', 'key':P('ak')[0], 'name':P('an')[0], 'time':P('tm')[0], 'reversible':'no', 'disruption':P('ds')[0]}],
               'trees':[{'id':'t1', 'key':P('tk')[0], 'name':P('tn')[3], 'node':{'id':P('nid')[0], 'type':P('nt')[0], 'label':P('nl')[0], 'children':[{'id':'n2', 'type':'action', 'actionId':'a1', 'children':[]}]}}]}
-        await pg.evaluate("([a, b]) => { __tabletop.linkBowtie(a, 'file'); __tabletop.linkTrees(b, 'file'); }", [hb, ht])
+        await pg.evaluate("([a, b]) => { __tabletop.linkBowtie(a, 'file', true); __tabletop.linkTrees(b, 'file'); }", [hb, ht])
         for s in ['scenario', 'decisions']: await pg.evaluate(f"__tabletop.setStep('{s}')"); await pg.wait_for_timeout(60)
         await pg.evaluate("__tabletop.setArea('present')"); await pg.wait_for_timeout(60)
         # Content Security Policy: no network

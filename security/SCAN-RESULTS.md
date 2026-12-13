@@ -69,5 +69,6 @@ Same design as the other two pages: one file, the same Content Security Policy (
 | test_tabletop_link | Linked files of the wrong type are refused; a newer trees file with new node ids keeps decision points linked by key, label and action key. **Pass.** |
 
 - The planner reads Bowtie Studio's and Decision trees' local storage only when the user clicks **Use the bowtie / trees open in…**, and treats that data as untrusted like an opened file. It never writes to the other pages' storage or files.
+- **Open in Bowtie Studio** hands the exercise's bowtie over through local storage (`tabletop.handoff`, removed once read). Bowtie Studio accepts only a built-in template id or a bowtie file, runs the file through the same `normalize()` as an opened file, and asks before replacing a different bowtie. test_tabletop_handoff checks a hostile handed-over file: 0 scripts executed.
 - The participant handout and deck are built from player-facing fields only. Ground truth, expected actions and facilitator notes go only into the facilitator guide, evaluator sheet and MSEL.
 
