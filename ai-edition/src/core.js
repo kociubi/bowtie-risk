@@ -120,7 +120,7 @@ function aiBoot(){
   ask.id = 'bAsk'; ask.hidden = true; ask.className = 'edit-only';
   ask.title = PAGE.buttonTitle; ask.innerHTML = AI_ICON + '<span class="w-md"> Ask Claude</span>';
   ask.onclick = aiOpen;
-  const anchor = $('#bSearch'); anchor.parentNode.insertBefore(ask, anchor);
+  const anchor = $('#bSearch') || $('#bHelp'); anchor.parentNode.insertBefore(ask, anchor);
   // File menu item too (always listed in Edit, so it is easy to find; explains itself when Claude is not available)
   const pop0 = document.querySelector('#fileMenu .fpop');
   const fi = document.createElement('button'); fi.id = 'bAskMenu'; fi.className = 'edit-only'; fi.setAttribute('role', 'menuitem');

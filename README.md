@@ -66,13 +66,13 @@ For deciding which response measures to take during an incident and in what orde
 
 ## Shared features
 
-- **Draft with AI** (experimental): the page writes a prompt for any chat AI (Copilot, ChatGPT, Gemini, Claude) and builds a bowtie or decision tree from the pasted answer. The page itself stays offline.
+- **Draft with AI** (experimental): the page writes a prompt for any chat AI (Copilot, ChatGPT, Gemini, Claude) and builds a bowtie, a decision tree or a whole tabletop exercise plan (from the linked bowtie's threat path and the linked trees' actions) from the pasted answer. The page itself stays offline.
 - **Custom templates**: File ▸ Save as template, and a connected templates folder (see [custom-templates/README.md](custom-templates/README.md)) whose templates appear next to the built-in ones
 - Autosave in the browser, undo and redo, and in-app Help (`?`) on every page
 
 ## AI edition (Claude app)
 
-[`ai-edition/`](ai-edition/README.md) builds a version of the Bowtie and Decision trees pages (not the Tabletop page yet) that runs as a Claude artifact, where **Ask Claude** builds or changes a bowtie or decision tree from a description. It adds to the pages at build time; the pages in this repository stay offline and unchanged.
+[`ai-edition/`](ai-edition/README.md) builds a version of all three pages that runs as a Claude artifact, where **Ask Claude** builds or changes a bowtie, a decision tree or a tabletop exercise plan from a description. It adds to the pages at build time; the pages in this repository stay offline and unchanged.
 
 ## Tests
 

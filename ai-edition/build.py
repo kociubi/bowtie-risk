@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the AI edition of Risk Studio (Bowtie and Decision trees) for publishing as a Claude artifact.
 
-Reads the offline pages at the repo root (index.html, decision-tree.html), which stay unchanged, and writes
-ai-edition/dist/index.html and ai-edition/dist/decision-tree.html with the AI panel added:
+Reads the offline pages at the repo root (index.html, decision-tree.html, tabletop.html), which stay unchanged, and writes
+ai-edition/dist/index.html, decision-tree.html and tabletop.html with the AI panel added:
 
   * src/prelude.js  runs before the app (hides the File System Access pickers, which fail in Claude's frame)
   * src/ai.css      styles for the Ask Claude button and dialog
-  * src/bowtie.js or src/dtree.js  page adapter (prompt, how Claude's answer is applied)
+  * src/bowtie.js, src/dtree.js or src/tabletop.js  page adapter (prompt, how Claude's answer is applied)
   * src/core.js     shared: Ask Claude dialog (sample), exports (downloads), desktop app install (desktop)
 
 The offline pages' Content-Security-Policy meta tag is removed: inside Claude the artifact host applies its own
@@ -31,6 +31,10 @@ PAGES = [
      'An incident response decision tree editor with an Ask Claude panel. Describe an incident and Claude drafts a '
      'tree of decisions, actions and fallbacks with rated response actions, linked to a bowtie diagram. Also known '
      'as an incident playbook or runbook builder.'),
+    ('tabletop.html', 'tabletop.js', 'Tabletop · Risk Studio (AI edition)',
+     'A tabletop exercise planner with an Ask Claude panel. Describe an exercise and Claude drafts objectives, '
+     'injects, decision points, branches and return-to-operations gates from a linked bowtie and decision trees; '
+     'export the facilitator guide, handout and AAR (Word), a deck with one slide per inject and the MSEL (Excel).'),
 ]
 
 
