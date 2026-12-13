@@ -84,7 +84,7 @@ Build one new decision tree for it. ${schema()}`};
     },
     doneMsg:mode => mode === 'new' ? 'Claude added a new tree. Undo (Ctrl+Z) to go back.' : 'Claude updated the tree. Undo (Ctrl+Z) to go back.',
     help:`<h4>What it does</h4>
-<ul><li>This is the AI edition of Decision Trees, running inside Claude. <b>Ask Claude</b> in the toolbar (Edit mode) adds a new tree from a description of an incident, or changes the tree shown: add decisions, fallbacks or steps, re-order by disruption, or tidy wording.</li>
+<ul><li>This is the AI edition of Decision Trees, running inside Claude. <b>Ask Claude</b> (the ✦ button in the toolbar, or the first item in the <b>File</b> menu, in Edit mode) adds a new tree from a description of an incident, or changes the tree shown: add decisions, fallbacks or steps, re-order by disruption, or tidy wording.</li>
 <li>Claude reuses actions already in your action library where it can, rates new actions (disruption, time, reversibility and so on) and links them to the barriers of a linked bowtie. Check its ratings: they are a first draft.</li>
 <li>The answer is checked the same way as opening a JSON file, then applied in one step. <b>Undo</b> (Ctrl+Z) brings back what you had.</li></ul>
 <h4>Your data</h4>

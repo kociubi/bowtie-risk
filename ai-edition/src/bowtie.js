@@ -88,7 +88,7 @@ ${library()}`};
     },
     doneMsg:mode => mode === 'new' ? 'Claude built a new bowtie. Undo (Ctrl+Z) to go back.' : 'Claude updated the bowtie. Undo (Ctrl+Z) to go back.',
     help:`<h4>What it does</h4>
-<ul><li>This is the AI edition of Bowtie Studio, running inside Claude. <b>Ask Claude</b> in the toolbar (Edit mode) builds a new bowtie from a description of your scenario, or changes the bowtie you have open: add threats, escalation factors or barriers, set status, owners or likelihood, or tidy wording.</li>
+<ul><li>This is the AI edition of Bowtie Studio, running inside Claude. <b>Ask Claude</b> (the ✦ button in the toolbar, or the first item in the <b>File</b> menu, in Edit mode) builds a new bowtie from a description of your scenario, or changes the bowtie you have open: add threats, escalation factors or barriers, set status, owners or likelihood, or tidy wording.</li>
 <li>Claude reuses the built-in threat and barrier library where it fits, so those boxes get the standard descriptions and framework references. Check everything it writes: it is a first draft, not an assessment.</li>
 <li>The answer is checked the same way as opening a JSON file, then replaces the diagram in one step. <b>Undo</b> (Ctrl+Z) brings back what you had.</li></ul>
 <h4>Your data</h4>
