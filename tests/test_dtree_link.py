@@ -1,7 +1,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, APP_URL, CHROME, out
 import asyncio, json, tempfile
 from playwright.async_api import async_playwright
-# Bowtie Studio <-> decision trees: stable bowtie keys, linking a bowtie, barrier links on actions, tree roots,
+# Bowtie page <-> decision trees: stable bowtie keys, linking a bowtie, barrier links on actions, tree roots,
 # and the "Open in Decision trees" round trip (both pages share this browser's storage).
 async def main():
     async with async_playwright() as p:
@@ -25,7 +25,7 @@ async def main():
             return [D.trees.length, D.trees.every(t => t.rootKey), D.actions.filter(a => a.links.length).length, D.actions.length,
                     D.actions.every(a => a.links.every(l => BT.barriers[l.key]))]; }""")
         print('templates linked', s); assert s[0] >= 14 and s[1] and s[2] >= 60 and s[4], s
-        # link the bowtie open in Bowtie Studio
+        # link the bowtie open on the Bowtie page
         await pg.evaluate("() => __dtree.setMode('edit')"); await pg.evaluate("() => __dtree.select(null)")
         await pg.click('[data-act="bt-store"]'); await pg.wait_for_timeout(150)
         ln = await pg.evaluate("() => [D.btLink.title, D.btLink.threats.length, D.btLink.consequences.length, D.btLink.consequences.some(c => c.key === 'systems_encrypted')]")
@@ -76,7 +76,7 @@ async def main():
         await pg.set_input_files('#btFile', f.name); await pg.wait_for_timeout(200)
         print('refuse non-bowtie', await pg.evaluate("() => document.querySelector('#toast').textContent"))
 
-        # Bowtie Studio shows the response actions linked to a barrier and the trees that start from a consequence
+        # The Bowtie page shows the response actions linked to a barrier and the trees that start from a consequence
         await bt.reload(); await bt.wait_for_timeout(500)
         bid = await bt.evaluate("() => { for (const r of [...D.threats, ...D.consequences]) for (const x of r.barriers) if (x.key === 'edr_contain') return x.id; }")
         await bt.evaluate(f"() => __bowtie.select('{bid}')"); await bt.wait_for_timeout(150)

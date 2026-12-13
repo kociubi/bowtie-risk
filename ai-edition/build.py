@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the AI edition of Bowtie Studio and Decision Trees for publishing as a Claude artifact.
+"""Build the AI edition of Risk Studio (Bowtie and Decision trees) for publishing as a Claude artifact.
 
 Reads the offline pages at the repo root (index.html, decision-tree.html, tabletop.html), which stay unchanged, and writes
 ai-edition/dist/index.html, decision-tree.html and tabletop.html with the AI panel added:
@@ -23,15 +23,15 @@ SRC = HERE / 'src'
 DIST = HERE / 'dist'
 
 PAGES = [
-    ('index.html', 'bowtie.js', 'Bowtie Studio (AI edition)',
+    ('index.html', 'bowtie.js', 'Bowtie · Risk Studio (AI edition)',
      'A bowtie risk diagram editor with an Ask Claude panel. Describe a risk scenario, such as ransomware or an '
      'AMI head-end outage, and Claude drafts the threats, barriers and consequences, which you then edit, filter, '
      'present and export. Also known as a bow-tie analysis or barrier diagram tool.'),
-    ('decision-tree.html', 'dtree.js', 'Decision Trees (AI edition)',
+    ('decision-tree.html', 'dtree.js', 'Decision trees · Risk Studio (AI edition)',
      'An incident response decision tree editor with an Ask Claude panel. Describe an incident and Claude drafts a '
      'tree of decisions, actions and fallbacks with rated response actions, linked to a bowtie diagram. Also known '
      'as an incident playbook or runbook builder.'),
-    ('tabletop.html', 'tabletop.js', 'Tabletop Planner (AI edition)',
+    ('tabletop.html', 'tabletop.js', 'Tabletop · Risk Studio (AI edition)',
      'A tabletop exercise planner with an Ask Claude panel. Describe an exercise and Claude drafts objectives, '
      'injects, decision points, branches and return-to-operations gates from a linked bowtie and decision trees; '
      'export the facilitator guide, handout and AAR (Word), a deck with one slide per inject and the MSEL (Excel).'),

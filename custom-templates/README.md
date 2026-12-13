@@ -2,7 +2,7 @@
 
 This folder holds your own templates. The simplest way to add one: save a diagram or tree as usual (**Save As…**) into this folder, or copy any saved `.json` file here. They show up next to the built-in ones in the Templates list:
 
-- In Bowtie Studio: **File ▸ New from template…**
+- On the Bowtie page: **File ▸ New from template…**
 - On the decision tree page: **File ▸ Add a starter tree…**
 
 The built-in templates stay as they are. Templates in this folder are extra.

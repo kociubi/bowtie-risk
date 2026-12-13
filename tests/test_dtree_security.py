@@ -49,7 +49,7 @@ async def main():
             try: await pg.evaluate(s)
             except Exception as e: print('step err', s[:50], str(e)[:80])
             await pg.wait_for_timeout(60)
-        # hostile hash links from Bowtie Studio
+        # hostile hash links from the Bowtie page
         for h in ['#barrier=%3Cimg%20src%3Dx%20onerror%3D__pwn(%22h1%22)%3E', '#root=%22%3E%3Csvg%20onload%3D__pwn(%22h2%22)%3E', '#tree=__proto__&barrier=constructor']:
             await pg.evaluate("(h) => { location.hash = h; }", h); await pg.wait_for_timeout(150)
         print('links kept', await pg.evaluate("() => [!!D.btLink, D.btLink.threats[0].barriers.length, D.actions.every(a => a.links.every(l => !l.key || /^[a-z][a-z0-9_]*$/.test(l.key)))]"))

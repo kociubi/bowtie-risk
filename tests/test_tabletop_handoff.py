@@ -1,9 +1,9 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, CHROME, out
 import asyncio, json
 from playwright.async_api import async_playwright
-# Tabletop planner <-> Bowtie Studio: "Open in Bowtie Studio" asks before replacing a different bowtie (Cancel, Save first,
+# Tabletop planner <-> Bowtie page: "Open in Bowtie" asks before replacing a different bowtie (Cancel, Save first,
 # Replace), does nothing when the same scenario is already open; the planner asks before linking a bowtie about a
-# different top event; a hostile handed-over file is cleaned by Bowtie Studio.
+# different top event; a hostile handed-over file is cleaned by the Bowtie page.
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
@@ -12,7 +12,7 @@ async def main():
         pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
-        first = await pg.evaluate("__bowtie.data.topEvent.label"); print('Bowtie Studio opens on', first)
+        first = await pg.evaluate("__bowtie.data.topEvent.label"); print('Bowtie page opens on', first)
         top = lambda: pg.evaluate("__bowtie.data.topEvent.label")
         async def open_from_planner():
             await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(250)
@@ -53,7 +53,7 @@ async def main():
         await pg.click('[data-act="bt-store"]'); await pg.click('#rbGo'); await pg.wait_for_timeout(100)
         lk = await pg.evaluate("() => [__tabletop.X.bowtie.label, __tabletop.X.bowtie.template, !!__tabletop.X.bowtie.file]"); print('relinked', lk)
         assert lk[1] == '' and lk[2]
-        # the linked file round-trips into Bowtie Studio (same scenario as what is open there now: no question)
+        # the linked file round-trips into the Bowtie page (same scenario as what is open there now: no question)
         await pg.click('[data-act="bt-open"]'); await pg.wait_for_url('**/index.html*'); await pg.wait_for_timeout(300)
         assert await pg.evaluate("document.getElementById('modal').hidden")
         # a hostile handed-over file is cleaned like any opened file

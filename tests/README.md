@@ -1,4 +1,4 @@
-# Bowtie Studio tests
+# Risk Studio tests
 
 Browser tests that drive `index.html` in headless Chromium with Playwright. Each test prints what it
 checked; `run_all.py` turns that into pass or fail.
@@ -44,10 +44,10 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | collapsible_sections / editor_button_rows | Panel sections and editor button layout |
 | table_mode | Table mode: editing, add, delete, undo, column toggles |
 | dtree_basics | Decision tree page: every starter tree builds, editing, undo, inline rename, View filters, Table mode, walk-through with an "if not possible" fallback, decision log export, save and reopen, SVG/PNG export, Help, links between the two pages |
-| dtree_security | Decision tree page: hostile strings in every field and id, a hostile linked bowtie and hostile links from Bowtie Studio, across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
-| dtree_link | Bowtie Studio and decision trees together: stable bowtie keys (and keys restored for older files), linking the bowtie open in Bowtie Studio, picking a tree's threat or consequence, adding and removing barrier links on actions, the barrier filter, the response actions shown in Bowtie Studio, and Open in Decision trees |
+| dtree_security | Decision tree page: hostile strings in every field and id, a hostile linked bowtie and hostile links from the Bowtie page, across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
+| dtree_link | Bowtie and decision tree pages together: stable bowtie keys (and keys restored for older files), linking the bowtie open on the Bowtie page, picking a tree's threat or consequence, adding and removing barrier links on actions, the barrier filter, the response actions shown on the Bowtie page, and Open in Decision trees |
 | tabletop_basics | Tabletop planner: the MDMS baseline starter (modules, decision and time branches, linked trees, return-to-operations gates), every step and area, editing and undo, View mode is read-only, save and reopen, every output opens (python-docx, python-pptx, openpyxl), one slide per inject, the page switch on all three pages |
 | tabletop_link | Tabletop planner links: bowtie and trees taken from the other pages, a fresh tree file with new node ids keeps decision points and options linked, options from a tree, wrong file types refused, time left against recovery targets |
-| tabletop_handoff | Open in Bowtie Studio: asks before replacing a different bowtie (Cancel keeps it, Save first downloads it, Replace with Undo), no question when the same scenario is open, the planner asks before linking a bowtie about a different top event, hostile handed-over files are cleaned |
+| tabletop_handoff | Open in Bowtie: asks before replacing a different bowtie (Cancel keeps it, Save first downloads it, Replace with Undo), no question when the same scenario is open, the planner asks before linking a bowtie about a different top event, hostile handed-over files are cleaned |
 | tabletop_ai | Tabletop planner AI: offline Draft an exercise with AI (prompt carries the bowtie path and tree actions; answers mapped by role, target, tree and track names; bad and hostile replies; change mode round-trips the plan; Undo) and the AI edition's Ask Claude with a fake Claude runtime |
 | tabletop_security | Tabletop planner: 600+ hostile strings, hostile ids, keys and paths, tampered storage, junk and hostile files, hostile linked bowtie and trees; no script runs, the handout and deck carry no facilitator-only text, exports keep hostile text as text, CSP blocks network access |

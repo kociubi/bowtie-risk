@@ -1,6 +1,6 @@
 # AI edition (Claude app)
 
-An edition of Bowtie Studio, Decision Trees and the Tabletop Planner that runs as a Claude artifact and can ask Claude to build or
+An edition of Risk Studio (the Bowtie, Decision trees and Tabletop pages) that runs as a Claude artifact and can ask Claude to build or
 change a bowtie, a decision tree or a tabletop exercise plan. The offline pages at the repo root (`index.html`, `decision-tree.html`, `tabletop.html`) stay
 the main, network-free build; this folder adds the AI parts to them at build time, so every fix to the offline
 pages reaches the AI edition the next time it is built.
