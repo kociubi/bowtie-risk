@@ -28,20 +28,31 @@ A single-file, browser-based tool for building bowtie risk diagrams. No install,
 
 ## Decision trees (incident response)
 
-`decision-tree.html` is a companion page, opened with the **Bowtie / Decision trees** switch at the top left of either page, for deciding which response measures to take during an incident and in what order. Some measures are more drastic, slower or harder to undo than others, and the trees make that visible.
+`decision-tree.html` is a companion page, opened with the **Bowtie / Decision trees / Tabletop** switch at the top left of any page, for deciding which response measures to take during an incident and in what order. Some measures are more drastic, slower or harder to undo than others, and the trees make that visible.
 
 - One tree per bowtie threat (prevention side) or consequence (mitigation side), built from triggers, decisions (questions with answers), actions and outcomes, with automatic left-to-right layout
 - **If not possible** fallbacks: a dashed branch to a more drastic or slower option that replaces a step only when it cannot be done
 - A shared action library: every action is rated once for disruption (1 to 5), time to implement, reversibility, evidence impact, adversary tip-off risk, approval level, effort, effectiveness and cost, and every tree that uses it shows the same ratings. Actions also record their framework reference
 - **Linked to the bowtie**: each tree starts from a bowtie threat or consequence, and each action lists the bowtie barriers it supports. Starter actions come linked to Bowtie Studio library barriers; link your own diagram (the one open in Bowtie Studio, or a saved file) to pick from its threats, consequences and barriers too. In Bowtie Studio, a selected barrier lists the response actions linked to it, a threat or consequence lists the trees that start from it, and **Open in Decision trees** jumps to them
-- Fourteen starter trees built from published guidance where it exists:
+- Trees have stable keys, so the tabletop planner can link a decision point to a tree and keep the link when the file is saved again
+- Sixteen starter trees built from published guidance where it exists:
   - Cybersecurity: ransomware (CISA #StopRansomware, CISA federal playbooks), business email compromise or account takeover, customer data breach (FTC Data Breach Response guide), privileged or cloud admin account takeover, DDoS (CISA, FBI and MS-ISAC DDoS guide), compromised software update (CISA and NIST supply chain guidance), insider data theft (CISA Insider Threat Mitigation Guide), cloud storage exposed to the public (AWS GuardDuty guidance), OT or control system compromise (CISA OT primary mitigations, NERC CIP-008-7)
-  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects and a defective meter firmware rollout
+  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects, containing a compromised MDMS, reconnecting wrongly disconnected customers and a defective meter firmware rollout
 - Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log) The action library table exports to Excel (.xlsx).
 - Save/open JSON (several trees per file), SVG and PNG export, autosave, undo/redo, light, dark and print themes
 
+## Tabletop exercises (experimental)
+
+`tabletop.html` is a third page for a facilitator who plans a tabletop exercise, for a cyber incident or business continuity, from a bowtie and its decision trees. It plans the exercise; running it live comes later. The spec is in [docs/tabletop-planner-spec.md](docs/tabletop-planner-spec.md).
+
+- Seven steps: **Setup** (objectives tagged with NIST CSF functions, roles, ground rules, agenda, recovery targets: RTO, RPO, MTD), **Scenario** (link a bowtie, pick the threat path, set each barrier to holds, degraded, fails or let players decide, narrative and facilitator-only ground truth), **Timeline** (modules of timed injects, discussion questions, decision points and branches; a branch forks on a decision or when a recovery target passes), **Decision points** (link decision trees by stable key, options from tree actions, time left against each target), **Return to operations** (stages with steps, gates with entry criteria and approvers, a re-enable ladder for functions switched off during containment), **Evaluation** (criteria per objective, timing milestones) and **Outputs**
+- **Table** shows the Master Scenario Events List (MSEL); **Present** previews and exports the package: facilitator guide, participant handout, evaluator sheet and HSEEP-style after-action report and improvement plan (Word), briefing deck with one slide per inject (PowerPoint, 16:9) and the MSEL (Excel). Facilitator-only text never goes into the handout or deck
+- Linked bowties and trees are copied into the exercise, so it prints without them; the planner never changes their files
+- Starter exercise (the baseline case): an attacker takes over the MDMS and sends remote disconnects through the head-end, first by hand, then scripted in bulk. It comes with a matching bowtie template ("MDMS compromise: bulk remote disconnects") and decision trees. Recovery target values in it are placeholders
+- Save/open `.tabletop.json`, autosave, undo/redo, View / Edit
+
 ## Use
-Open `index.html` in Chrome, Edge or Firefox. Use the **Bowtie / Decision trees** switch at the top left to move between the two tools. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
+Open `index.html` in Chrome, Edge or Firefox. Use the **Bowtie / Decision trees / Tabletop** switch at the top left to move between the three tools. Diagrams autosave in the browser; use **Save** to keep a JSON copy.
 
 `examples/` has sample screenshots and a sample presentation PDF.
 

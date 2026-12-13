@@ -4,14 +4,14 @@ Browser tests that drive `index.html` in headless Chromium with Playwright. Each
 checked; `run_all.py` turns that into pass or fail.
 
 ```bash
-pip install playwright openpyxl
+pip install playwright openpyxl python-docx python-pptx
 python -m playwright install chromium      # or set CHROME_PATH to an existing Chrome / Chromium
 python tests/run_all.py                    # everything
 python tests/run_all.py table_mode security_xss   # just these
 ```
 
 A test fails if it raises, exits non-zero, reports page errors, or (XSS test) any injected script runs.
-Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` (or `DTREE_APP` for the decision tree page) to test another copy of the app.
+Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` (or `DTREE_APP` for the decision tree page, `TABLETOP_APP` for the tabletop planner) to test another copy of the app.
 
 | Test | What it covers |
 |---|---|
@@ -46,3 +46,6 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | dtree_basics | Decision tree page: every starter tree builds, editing, undo, inline rename, View filters, Table mode, walk-through with an "if not possible" fallback, decision log export, save and reopen, SVG/PNG export, Help, links between the two pages |
 | dtree_security | Decision tree page: hostile strings in every field and id, a hostile linked bowtie and hostile links from Bowtie Studio, across every mode (no script may run), tampered storage, a malicious file, invalid JSON, CSP |
 | dtree_link | Bowtie Studio and decision trees together: stable bowtie keys (and keys restored for older files), linking the bowtie open in Bowtie Studio, picking a tree's threat or consequence, adding and removing barrier links on actions, the barrier filter, the response actions shown in Bowtie Studio, and Open in Decision trees |
+| tabletop_basics | Tabletop planner: the MDMS baseline starter (modules, decision and time branches, linked trees, return-to-operations gates), every step and area, editing and undo, View mode is read-only, save and reopen, every output opens (python-docx, python-pptx, openpyxl), one slide per inject, the page switch on all three pages |
+| tabletop_link | Tabletop planner links: bowtie and trees taken from the other pages, a fresh tree file with new node ids keeps decision points and options linked, options from a tree, wrong file types refused, time left against recovery targets |
+| tabletop_security | Tabletop planner: 600+ hostile strings, hostile ids, keys and paths, tampered storage, junk and hostile files, hostile linked bowtie and trees; no script runs, the handout and deck carry no facilitator-only text, exports keep hostile text as text, CSP blocks network access |

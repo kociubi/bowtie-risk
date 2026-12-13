@@ -281,6 +281,7 @@ a.btn{text-decoration:none}
 .seg.tool a{font-size:13px;padding:5px 12px;border-radius:7px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid transparent}
 .seg.tool a:hover{background:#fff}
 .seg.tool a.on{background:var(--accent);color:#fff;font-weight:600}
+@media (max-width:1320px){header #toolSeg a{padding-left:5px;padding-right:5px}}  /* three page links fit at 1280px */
 /* where you are: indigo for Diagram / Table / Present; View is teal, Edit is amber */
 #modeSeg button.on{background:#4f46e5;color:#fff;border-color:#4f46e5;font-weight:600}
 #modeSeg button:not(.on):hover{background:#eef0ff}
@@ -334,7 +335,7 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
     <svg width="26" height="18" viewBox="0 0 26 18"><path d="M1 2 L11 9 L1 16 Z" fill="#3b6cf6"/><path d="M25 2 L15 9 L25 16 Z" fill="#e5484d"/><circle cx="13" cy="9" r="4.2" fill="#ff8a3c"/></svg>
     <span class="brandname">Bowtie Studio</span>
   </div>
-  <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a></div>
+  <div class="seg tool" id="toolSeg"><a class="on" href="index.html" title="Bowtie diagrams (this page)" aria-current="page">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees">Decision trees</a><a href="tabletop.html" title="Switch to the tabletop exercise planner">Tabletop</a></div>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="diagram" title="The bowtie diagram">Diagram</button><button data-mode="table" title="The bowtie as a table (register)">Table</button><button data-mode="present" title="Paginated presentation, PDF and PowerPoint">Present</button></div>
   <div class="seg" id="editSeg" title="View is read-only: click an item to read its details. Edit lets you change it."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
@@ -758,6 +759,8 @@ const UTIL = {
     u_clock:['Meter clock drift / time-sync error','Wrong time stamps on interval data, daylight-saving errors',['u_time_sync','u_vee']],
     u_config:['Wrong meter program or multiplier (CT/PT ratio)','Configuration error produces wrong billing determinants',['u_meter_test','u_config_audit','u_vee']],
     u_interface_loss:['Integration / interface data loss','Messages dropped between head-end, MDMS and CIS',['u_hes_mdms_recon','u_hes_monitor']],
+    u_mdms_account:['Compromised MDMS administrator or operator account','Phished or stolen credentials used to send commands through the MDMS',['mfa_phish','pam','u_so_match','u_cmd_approval']],
+    u_mdms_cloud_vuln:['Exploited MDMS or cloud tenant vulnerability','Unpatched MDMS, exposed cloud management plane or misconfigured tenant',['vuln_mgmt','patch','cspm']],
     u_hes_account:['Compromised head-end operator account','Phished or reused credentials on AMI operations tools',['mfa_phish','pam','u_cmd_approval']],
     u_hes_vuln:['Exploitable vulnerability in head-end or MDMS','Unpatched AMI application, database or OS',['u_ami_segmentation','vuln_mgmt','patch']],
     u_integration_abuse:['Abuse of CIS / MDMS integration to send commands','Integration account or API used to issue bulk commands',['api_gateway','u_cmd_limits','u_cmd_approval']],
@@ -817,6 +820,7 @@ const UTIL = {
     u_cmd_limits:['Command rate limits & bulk-disconnect thresholds','T','NISTIR 7628'],
     u_lifesupport_flag:['Life-support / critical-care accounts blocked from remote disconnect','P',''],
     u_disconnect_review:['Pre-disconnect exception review','P',''],
+    u_so_match:['Disconnect commands require a matching CIS service order','T',''],
     u_ami_segmentation:['AMI network segmented from corporate IT','H','CIS 12 · PR.IR'],
     u_c1222_security:['Authenticated & encrypted meter protocol (C12.22 / DLMS)','T','ANSI C12.22'],
     u_device_certs:['Device certificates for meters & collectors','T','IEC 62351-9'],
@@ -860,6 +864,8 @@ const UTIL = {
     u_backup_cc:['Backup control center','H','EOP-008'],
     u_mutual_aid:['Mutual assistance agreements','O',''],
     u_revenue_recovery:['Back-billing & revenue recovery process','P',''],
+    u_disc_suspend:['Suspend remote disconnect fleet-wide (capability kill switch)','T',''],
+    u_mvc_outreach:['Priority outreach to medically vulnerable customers','P',''],
     u_spare_transformer:['Spare transformer program','O','']
   },
   cons:{
@@ -1539,6 +1545,11 @@ const TEMPLATES = [
     threats:[['u_hes_account',['mfa_phish','pam','u_cmd_approval']],['insider_malicious',['least_priv','u_cmd_approval']],['u_hes_vuln',['u_ami_segmentation','vuln_mgmt','patch']],['u_integration_abuse',['api_gateway','u_cmd_limits']],['u_mesh_attack',['u_c1222_security','u_device_certs']],['u_billing_flag_error',['u_lifesupport_flag','u_disconnect_review']]],
     cons:[['u_customers_off',['u_cmd_anomaly','u_rapid_reconnect']],['u_safety',['u_rapid_reconnect','u_customer_comms']],['u_grid_instability',['u_grid_coord']],['regulatory',['u_reg_report','legal']],['reputation',['comms_plan']]],
     esc:{u_cmd_approval:['u_threshold_override'],u_lifesupport_flag:['u_stale_flags'],pam:['privilege_creep']}},
+  {id:'ami_mdms_disconnect', systems:{mdms:'I',hes:'IA',cis:'I'}, cat:'Electric Utility - AMI', name:'MDMS compromise: bulk remote disconnects', source:'Tabletop baseline case; common utility AMI practice',
+    title:'MDMS compromise leads to bulk remote disconnects', hazard:'Remote connect / disconnect capability in meters', top:'Unauthorized remote disconnect commands sent from the MDMS',
+    threats:[['u_mdms_account',['mfa_phish','pam','u_so_match','u_cmd_approval']],['u_mdms_cloud_vuln',['vuln_mgmt','patch','cspm']],['u_integration_abuse',['least_priv','u_cmd_limits','u_disconnect_review']],['insider_malicious',['least_priv','u_cmd_approval']]],
+    cons:[['u_customers_off',['u_cmd_anomaly','u_disc_suspend','u_rapid_reconnect']],['u_safety',['u_lifesupport_flag','u_mvc_outreach','u_rapid_reconnect']],['u_grid_instability',['u_grid_coord']],['regulatory',['u_reg_report','legal']],['reputation',['u_customer_comms','comms_plan']]],
+    esc:{u_cmd_limits:['u_threshold_override'],u_lifesupport_flag:['u_stale_flags'],pam:['privilege_creep']}},
   {id:'ami_firmware', systems:{hes:'I',apps:'I'}, cat:'Electric Utility - AMI', name:'Defective firmware rollout', source:'Common utility AMI practice', preset:12,
     threats:[['u_fw_defect',['u_fw_lab','u_staged_rollout']],['u_fw_wrong_image',['u_asset_registry','u_fw_compat']],['u_fw_interrupt',['u_fw_compat','u_dual_image']],['u_fw_supply',['u_fw_signing','vendor_risk']],['Meter program / configuration change error',['change_mgmt','u_config_audit']]],
     cons:[['u_meters_bricked',['u_fw_halt','u_fw_rollback','u_field_surge']],['u_billing_errors',['u_vee_est','u_billing_hold']],['u_relay_fault',['u_truck_roll','u_rapid_reconnect']],['u_outage_blind',['u_oms_fallback']],['u_field_cost',['u_vendor_support']]],
@@ -1735,6 +1746,11 @@ const DESC = {
   u_install_error:'Meters can be physically installed but never registered, mis-programmed or linked to the wrong premise in CIS. These show up as non-communicating or as misbilled accounts.',
   u_hes_account:'An attacker with head-end operator access can issue commands to large numbers of meters, including remote disconnects, configuration changes or firmware loads.',
   u_cmd_limits:'Rate limits and thresholds (for example, maximum disconnects per hour or per feeder) cap the blast radius of a malicious or mistaken bulk command.',
+  u_mdms_account:'The MDMS can send commands to the head-end through its integration. An attacker who takes over an MDMS administrator or operator account can issue remote disconnects that look like normal business transactions, first one at a time and then scripted in bulk.',
+  u_mdms_cloud_vuln:'An MDMS hosted in a cloud tenant adds the cloud management plane and tenant configuration to its attack surface. A known vulnerability or a misconfiguration can give an attacker control of the MDMS and its integration to the head-end.',
+  u_so_match:'The head-end or integration layer rejects a disconnect command unless a matching, approved CIS service order exists for that premise. Commands sent outside the normal order flow fail closed.',
+  u_disc_suspend:'A pre-approved way to turn off the remote disconnect function for the whole fleet within minutes, at the head-end, while leaving reads and reconnects working. It stops further harm while the source is found.',
+  u_mvc_outreach:'A current list of medically vulnerable and life-support customers, with a procedure to call or visit them first when service is cut, including customers who are not flagged in CIS.',
   u_lifesupport_flag:'Accounts registered for life-support or critical medical equipment are blocked from remote disconnect and routed to manual review.',
   u_customers_off:'Mass disconnection would cut power to homes and businesses, including vulnerable customers, and create a large and urgent reconnection workload.',
   u_fw_defect:'Firmware updates sent over the air to large meter populations can introduce bugs affecting communications, metrology or the service-disconnect relay.',
@@ -1761,6 +1777,7 @@ const TEMPLATE_NOTES = {
   ami_backhaul:'Collectors aggregate RF-mesh traffic from many meters and forward it to the head-end over a WAN backhaul, often commercial cellular. When backhaul fails, meters keep recording but the utility loses reads, outage messages and remote operations until it is restored.',
   ami_noncomm:'Individual non-communicating meters are a constant operational reality in large AMI deployments. Each has its own root cause (RF, hardware, provisioning, firmware, tamper or simply no power) and creates estimated bills and blind spots.',
   ami_disconnect:'Remote service switches let utilities connect and disconnect customers without a truck roll. The same capability, misused or misdirected at scale, could disconnect many customers and disturb the grid. NISTIR 7628 identifies remote connect/disconnect as a high-impact AMI function.\n\nSource: ' + SRC.nistir,
+  ami_mdms_disconnect:'An attacker takes over the MDMS and uses its integration with the head-end to send remote disconnect commands: first a few by hand, then a script that sends them in bulk. This is the baseline case for the tabletop exercise planner, and pairs with the decision trees "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".',
   ami_firmware:'Over-the-air firmware updates keep meters secure and add features, but a defective or tampered image deployed widely can disable communications, metrology or the disconnect relay across many meters.',
   ami_hes:'The head-end system is the single point through which the utility talks to its meters. Its loss stops reads, outage messages and remote commands; meters keep storing data for later backfill.',
   ami_data:'Errors anywhere between the meter and the bill (clock, program, multiplier, tamper, interfaces, provisioning) end up as inaccurate billing determinants.',
@@ -2047,7 +2064,7 @@ const TEMPLATE_APPS = {
   ransomware:['endpoint','iam','backup','net','siem','email','files'], pii:['custdb','web','cloud','iam','siem'],
   bec:['email','iam','erp'], priv:['iam','cloud','siem'], cloud:['cloud','custdb','iam'], ddos:['web','net','saas'],
   supply:['saas','dev','remote','endpoint'], insider:['files','custdb','iam','siem'], ot:['hist','net','remote','scada','endpoint'],
-  pipeline:[],
+  pipeline:[], ami_mdms_disconnect:['mdms','hes','cis'],
   gm_tlm:['mdms','gis','edp','oms'], gm_vvo:['oms','griddev','scada','mdms'], gm_ee:['eem','mdms','edp','cis'], gm_dr:['drms','aggregator','cis'],
   gm_derms:['derms','aggregator','oms','scada'], gm_revenue:['mdms','cis','edp','meter'], gm_settlement:['settlement','mdms','cis'], gm_load_research:['lr','mdms','edp']
 };
