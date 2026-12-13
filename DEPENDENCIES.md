@@ -26,4 +26,4 @@ The exact scan tool versions, including their own dependencies, are pinned in [s
 
 ## License
 
-Bowtie Studio itself is released under the [MIT License](LICENSE).
+Risk Studio itself is released under the [MIT License](LICENSE).

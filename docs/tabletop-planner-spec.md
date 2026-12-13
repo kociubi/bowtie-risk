@@ -11,14 +11,14 @@ The planner is a facilitator's build tool. It turns a bowtie (what can go wrong,
 - **Who uses it:** the exercise facilitator or planning team. Players never open it in v1; they get the exported handout and slides.
 - **Exercise types:** cybersecurity incident, or business continuity (an outage of a process or system, whatever the cause). Both use the same steps; business continuity leans harder on recovery targets.
 - **Format:** discussion-based tabletop, following the U.S. Homeland Security Exercise and Evaluation Program (HSEEP) structure: objectives, modules, injects, discussion questions, evaluation, after-action report (AAR) and improvement plan (IP).
-- **Same app, third page:** `tabletop.html` sits next to `index.html` (Bowtie Studio) and `decision-tree.html`. Single file, offline, no dependencies, same look.
+- **Same app, third page:** `tabletop.html` sits next to `index.html` (the Bowtie page) and `decision-tree.html`. Single file, offline, no dependencies, same look.
 - **Reference example:** Ben's nine-scenario AMI tabletop series. Its structure (three modules, about nine timed injects, objectives tagged to NIST CSF functions, P / PwC / N / N/O ratings, timing milestones, AAR in 2 weeks and IP in 4) is the template for this design. Its scenario content is TLP:AMBER, so it is not quoted here and does not ship in the public repo.
 
 ## Facilitator flow
 
 ```mermaid
 flowchart LR
-  BT[Bowtie Studio] --> S2[2 Scenario<br/>threat path, barrier play]
+  BT[Bowtie page] --> S2[2 Scenario<br/>threat path, barrier play]
   DT[Decision trees] --> S4
   S1[1 Setup<br/>objectives, roles, recovery targets] --> S2 --> S3[3 Timeline<br/>injects, branches] --> S4[4 Decision points<br/>tree links, RTO/RPO/MTD] --> S5[5 Return to operations<br/>stages, gates, re-enable ladder] --> S6[6 Evaluation<br/>criteria, milestones] --> S7[7 Outputs]
   S4 -. options pick branches .-> S3
@@ -42,7 +42,7 @@ The page shows the steps as tabs down the side panel, in order, with a tick when
 
 ### 2. Scenario
 
-- Link a bowtie: the one open in Bowtie Studio, a saved file, or a library template. The planner stores a trimmed snapshot, as the tree page does.
+- Link a bowtie: the one open on the Bowtie page, a saved file, or a library template. The planner stores a trimmed snapshot, as the tree page does.
 - **Threat path:** pick the threat (or threats) that starts it and the consequence(s) it reaches.
 - **Barrier outcomes:** every barrier on that path gets a play state: *holds*, *fails*, *degraded* or *unknown (let players decide)*. Failing barriers are what make the story move; holding barriers become good-news injects.
 - **Narrative:** a short player-facing summary, and a separate **facilitator-only ground truth** (what is really going on), which never appears in player outputs.
@@ -155,10 +155,10 @@ One exercise per file, saved as `*.tabletop.json` with `format: "tabletop"`, `ve
 
 **Keys and links.**
 
-- Bowtie items use the stable `key` that Bowtie Studio already keeps on library threats, consequences and barriers (keys are restored from labels for older files).
+- Bowtie items use the stable `key` that the Bowtie page already keeps on library threats, consequences and barriers (keys are restored from labels for older files).
 - Trees need one small addition on the tree page: a stable tree `key`, set to the starter template id (for example `ransomware`) for starter trees and generated once and saved for user trees. Library actions already have stable keys (for example `brief`).
 - A decision option's `actionKey` points at a library action, so the guide can print its disruption, time to implement and reversibility.
-- Hash links in the same style as today: `tabletop.html#inject=<id>`, and `decision-tree.html#root=<key>` from a decision point. Bowtie Studio and the tree page show nothing new in v1, but a later "used in exercises" list could read the planner's autosave.
+- Hash links in the same style as today: `tabletop.html#inject=<id>`, and `decision-tree.html#root=<key>` from a decision point. The Bowtie page and the tree page show nothing new in v1, but a later "used in exercises" list could read the planner's autosave.
 
 **Time.** Exercise clock times are stored as `T+h:mm` offsets (or `D2 T+3:00` for multi-day), with an optional start wall-clock time for printing. Targets accept `30m`, `4h`, `3d`.
 

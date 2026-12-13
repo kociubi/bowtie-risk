@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Tabletop Planner</title>
+<title>Tabletop · Risk Studio</title>
 <style>
 :root{--bg:#eef0f4;--panel:#ffffff;--ink:#1d2433;--muted:#6b7385;--line:#e3e6ec;--accent:#3b6cf6;--soft:#f5f7fb}
 *{box-sizing:border-box}
@@ -451,9 +451,9 @@ body.view-mode .work-edit{display:none}
 <header>
   <div class="brand">
     <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><rect x="1" y="2" width="24" height="14" rx="3" fill="none" stroke="#3b6cf6" stroke-width="1.6"/><path d="M5 12h4M5 8h7M14 6l3 3-3 3" fill="none" stroke="#e0a100" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="9" r="1.8" fill="#2fb170"/></svg>
-    <span class="brandname">Tabletop Planner</span>
+    <span class="brandname">Risk Studio</span>
   </div>
-  <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to Bowtie Studio">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees"><span class="tl-long">Decision trees</span><span class="tl-short">Trees</span></a><a class="on" href="tabletop.html" title="Tabletop exercise planner (this page)" aria-current="page">Tabletop</a></div>
+  <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to the bowtie diagrams">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees"><span class="tl-long">Decision trees</span><span class="tl-short">Trees</span></a><a class="on" href="tabletop.html" title="Tabletop exercise planner (this page)" aria-current="page">Tabletop</a></div>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="plan" title="Build the exercise step by step">Plan</button><button data-mode="table" title="The Master Scenario Events List (MSEL) as a table">Table</button><button data-mode="present" title="Preview and export the exercise package">Present</button></div>
   <div class="seg" id="editSeg" title="View is read-only. Edit lets you change things."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
@@ -492,7 +492,7 @@ body.view-mode .work-edit{display:none}
 "use strict";
 'use strict';
 /* ============================== Tabletop exercise planner ==============================
-   A facilitator's build tool. It turns a bowtie (Bowtie Studio) and decision trees (Decision trees page) into a
+   A facilitator's build tool. It turns a bowtie (the Bowtie page) and decision trees (Decision trees page) into a
    discussion-based tabletop exercise: setup, scenario, inject timeline, decision points, return to operations,
    evaluation, and the exercise package (Word, PowerPoint, Excel). Offline, no dependencies, no network.
    Everything that comes from a file, from storage or from the other pages is untrusted and goes through normalize(). */
@@ -592,7 +592,7 @@ function normRef(r){
   return o.key || o.id || o.label ? o : null;
 }
 const refOf = r => r ? (r.key ? 'k:' + r.key : r.id ? 'i:' + r.id : 'l:' + String(r.label || '').toLowerCase()) : '';
-// Trimmed copy of a Bowtie Studio diagram: hazard, top event, threats and consequences with their barriers.
+// Trimmed copy of a Risk Studio bowtie: hazard, top event, threats and consequences with their barriers.
 function snapBowtie(raw, label){
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const lbl = o => o && typeof o === 'object' ? str(o.label, 300) : '';
@@ -643,7 +643,7 @@ function normBowtieSnap(v){
   return {label:str(v.label, 200) || 'Linked bowtie', hazard:str(v.hazard, 300), topEvent:str(v.topEvent, 300), threats:rows(v.threats, 'prev'), consequences:rows(v.consequences, 'mit'),
     template:okKey(v.template), file:bowtieFile(v.file)};
 }
-// The whole bowtie file, kept only to open it again in Bowtie Studio, which checks it like any opened file. Never shown here.
+// The whole bowtie file, kept only to open it again on the Bowtie page, which checks it like any opened file. Never shown here.
 function bowtieFile(v){
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   try { return JSON.stringify(v).length < 3e6 ? JSON.parse(JSON.stringify(v)) : null; } catch(e) { return null; }
@@ -858,9 +858,9 @@ function setupHTML(){
 /* ----- 2. scenario ----- */
 function scenarioHTML(){
   const b = X.bowtie;
-  let h = `<div class="card2"><h2>Bowtie<span class="r">${b && (b.template || b.file) ? btn('bt-open', 'Open in Bowtie Studio', '', 'mini primary') : ''}${btn('bt-store', 'Use the bowtie open in Bowtie Studio')}${btn('bt-file', 'Link a bowtie file…')}${b ? btn('bt-unlink', 'Unlink') : ''}</span></h2>` +
+  let h = `<div class="card2"><h2>Bowtie<span class="r">${b && (b.template || b.file) ? btn('bt-open', 'Open in Bowtie', '', 'mini primary') : ''}${btn('bt-store', 'Use the bowtie open on the Bowtie page')}${btn('bt-file', 'Link a bowtie file…')}${b ? btn('bt-unlink', 'Unlink') : ''}</span></h2>` +
     (b ? `<div><b>${esc(b.label)}</b></div><div class="hint">Hazard: ${esc(b.hazard || '—')} · Top event: <b>${esc(b.topEvent || '—')}</b> · ${b.threats.length} threats, ${b.consequences.length} consequences. A copy is kept in this exercise; the bowtie file is never changed.</div>`
-      : `<p class="hint">No bowtie linked. Open one in Bowtie Studio (File ▸ Templates has "MDMS compromise: bulk remote disconnects") and press <b>Use the bowtie open in Bowtie Studio</b>, or link a saved bowtie file.</p>`) + `</div>`;
+      : `<p class="hint">No bowtie linked. Open one on the Bowtie page (File ▸ Templates has "MDMS compromise: bulk remote disconnects") and press <b>Use the bowtie open on the Bowtie page</b>, or link a saved bowtie file.</p>`) + `</div>`;
   if (b) {
     const row = (r, g) => `<label class="ck" style="display:flex"><input type="checkbox" data-pathsel="${g}" data-v="${esc(refOf(r))}"${X.path[g].includes(refOf(r)) ? ' checked' : ''}${dis()}> ${esc(r.label)}</label>`;
     h += `<div class="card2"><h2>Threat path</h2><div class="pathcol"><div><div class="hint" style="margin-bottom:4px">Threats that start it</div>${b.threats.map(r => row(r, 'threats')).join('') || '<span class="hint">None</span>'}</div>
@@ -1377,7 +1377,7 @@ const OOXML = (() => {
   const XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const RELS = list => XH + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` + list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${type.startsWith('http') ? type : 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + type}" Target="${target}"/>`).join('') + `</Relationships>`;
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const core = title => XH + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(title)}</dc:title><dc:creator>Tabletop Planner</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now()}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now()}</dcterms:modified></cp:coreProperties>`;
+  const core = title => XH + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(title)}</dc:title><dc:creator>Risk Studio</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now()}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now()}</dcterms:modified></cp:coreProperties>`;
 
   /* ----- Word ----- */
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -1765,7 +1765,7 @@ function doAct(act, a){
     });
     return;
   }
-  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('bowtie-studio.v1')); } catch(e) {} if (!raw) { toast('No bowtie is open in Bowtie Studio in this browser'); return; } linkBowtie(raw, 'from Bowtie Studio'); return; }
+  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('bowtie-studio.v1')); } catch(e) {} if (!raw) { toast('No bowtie is open on the Bowtie page in this browser'); return; } linkBowtie(raw, 'from the Bowtie page'); return; }
   if (act === 'bt-file') { $('#btFile').click(); return; }
   if (act === 'bt-open') { openInStudio(); return; }
   if (act === 'dt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('decision-trees.v1')); } catch(e) {} if (!raw) { toast('No decision trees are open in this browser'); return; } linkTrees(raw, 'from Decision trees'); return; }
@@ -1777,11 +1777,11 @@ function doAct(act, a){
 }
 function nextAt(m){ const ts = m.items.map(i => parseAt(i.at)).filter(v => v != null); return fmtAt(ts.length ? Math.max(...ts) + 15 : (parseAt(m.start) || 0)); }
 
-// Open the exercise's bowtie in Bowtie Studio. Bowtie Studio asks before it replaces the bowtie open there.
+// Open the exercise's bowtie on the Bowtie page. The Bowtie page asks before it replaces the bowtie open there.
 function openInStudio(){
   const b = X.bowtie; if (!b || !(b.template || b.file)) return;
   try { localStorage.setItem('tabletop.handoff', JSON.stringify(b.template ? {template:b.template, label:b.label} : {file:b.file, label:b.label})); }
-  catch (e) { toast('This bowtie is too large to hand over; open its file in Bowtie Studio instead'); return; }
+  catch (e) { toast('This bowtie is too large to hand over; open its file on the Bowtie page instead'); return; }
   location.href = 'index.html#open=tabletop';
 }
 
@@ -1864,7 +1864,7 @@ const HELP = {
 <li><b>View</b> is read-only; <b>Edit</b> lets you change things. The <b>Bowtie / Decision trees / Tabletop</b> switch at the top left moves between the three tools.</li></ul>
 <h4>The steps</h4>
 <ol><li><b>Setup</b>: objectives (tag each with a NIST CSF function), scope, roles, ground rules, agenda, and the <b>recovery targets</b>: RTO (time to restore), RPO (data you can afford to lose) and MTD (when the outage itself causes serious harm). Write durations as 30m, 4h or 3d, measured from the start of the incident (T+0).</li>
-<li><b>Scenario</b>: link a bowtie (the one open in Bowtie Studio, or a saved file), tick the threats and consequences to play, and set each barrier on the path to <i>holds</i>, <i>degraded</i>, <i>fails</i> or <i>let players decide</i>. <b>Draft injects from the path</b> writes a first set of injects you then reword. <b>Open in Bowtie Studio</b> shows the exercise's bowtie there; Bowtie Studio asks before it replaces a different bowtie (Cancel, Save first or Replace). Linking a bowtie about a different top event also asks first. The ground truth is for the facilitator only and never goes into player outputs.</li>
+<li><b>Scenario</b>: link a bowtie (the one open on the Bowtie page, or a saved file), tick the threats and consequences to play, and set each barrier on the path to <i>holds</i>, <i>degraded</i>, <i>fails</i> or <i>let players decide</i>. <b>Draft injects from the path</b> writes a first set of injects you then reword. <b>Open in Bowtie</b> shows the exercise's bowtie there; the Bowtie page asks before it replaces a different bowtie (Cancel, Save first or Replace). Linking a bowtie about a different top event also asks first. The ground truth is for the facilitator only and never goes into player outputs.</li>
 <li><b>Timeline</b>: modules of injects with an exercise time (T+0:20, or D2 T+3:00 for day 2), discussion questions, decision points and <b>branches</b>. A branch forks on a decision, or on a recovery target passing ("if HES is not restored by its MTD, play the escalation track"). The drawing shows every item on one clock with a dashed line at each RTO and MTD.</li>
 <li><b>Decision points</b>: link decision trees, then give each decision point its tree and starting node, the recovery targets that bear on it (with the time left at that moment) and its options. An option can name the tree action it stands for, and warns when that action's time to implement would pass a target. An option can lead to a branch track.</li>
 <li><b>Return to operations</b>: stages with steps (owner, prerequisite, how you know it worked, rollback) and a <b>gate</b> between stages: entry criteria, who approves, what happens if it fails. The <b>re-enable ladder</b> brings back functions switched off during containment one rung at a time.</li>

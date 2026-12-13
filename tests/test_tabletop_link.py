@@ -8,7 +8,7 @@ async def main():
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1400, 'height':900}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        # Bowtie Studio: open the baseline template so it sits in that page's browser storage
+        # The Bowtie page: open the baseline template so it sits in that page's browser storage
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         bt = await pg.evaluate("""() => { const d = buildFromSpec(TEMPLATES.find(t => t.id === 'ami_mdms_disconnect')); localStorage.setItem('bowtie-studio.v1', JSON.stringify(d)); return [d.title, d.threats.map(t => t.key)]; }""")
         print('bowtie', bt); assert 'u_mdms_account' in bt[1]
@@ -24,7 +24,7 @@ async def main():
         print('tree keys after normalize', keys); assert len(set(keys)) == len(keys) and all(keys), keys
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(300)
         before = await pg.evaluate("""() => { const X = __tabletop.X, r = []; for (const m of X.modules) for (const it of m.items) if (it.kind === 'decision') r.push([it.id, it.tree.key, it.tree.nodeId, it.options.map(o => o.nodeId)]); return r; }""")
-        # link the bowtie open in Bowtie Studio: the play states and threat path are kept by key
+        # link the bowtie open on the Bowtie page: the play states and threat path are kept by key
         await pg.evaluate("__tabletop.setStep('scenario')"); await pg.click('[data-act="bt-store"]'); await pg.wait_for_timeout(150)
         s = await pg.evaluate("() => [__tabletop.X.bowtie.label, __tabletop.X.path.threats, Object.keys(__tabletop.X.play).length, document.querySelectorAll('[data-play]').length]")
         print('bowtie linked', s); assert s[1] == ['k:u_mdms_account'] and s[2] == 6 and s[3] > 10, s

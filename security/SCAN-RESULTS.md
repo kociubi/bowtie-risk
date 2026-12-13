@@ -24,7 +24,7 @@ All 28 tests pass, including these security tests:
 | test_security_csp_and_bad_files | The Content Security Policy blocks all network requests; malformed JSON, wrong types and hostile ids or settings are rejected or cleaned. **Pass.** |
 | test_security_tampered_storage | Hostile values written to the browser's saved settings (mode, table view, sections) are ignored. **Pass.** |
 | test_custom_apps_and_malicious_file | Custom apps with hostile names, codes, colors and ids are cleaned before use. **Pass.** |
-| test_dtree_security | Decision tree page: 2,940 hostile strings in every field of all fourteen starter trees, a linked bowtie and its barrier links, plus hostile ids and hostile `#barrier=` / `#root=` links from Bowtie Studio, then every tree in every mode (Edit, View, Table, Walk through), Templates and Help. **0 scripts executed**; ids are replaced; SVG export contains no live markup. Tampered saved settings, a file with `__proto__` keys, bad ratings and 200-level nesting, and invalid JSON are all rejected or cleaned. **Pass.** |
+| test_dtree_security | Decision tree page: 2,940 hostile strings in every field of all fourteen starter trees, a linked bowtie and its barrier links, plus hostile ids and hostile `#barrier=` / `#root=` links from the Bowtie page, then every tree in every mode (Edit, View, Table, Walk through), Templates and Help. **0 scripts executed**; ids are replaced; SVG export contains no live markup. Tampered saved settings, a file with `__proto__` keys, bad ratings and 200-level nesting, and invalid JSON are all rejected or cleaned. **Pass.** |
 
 ## 3. Manual review
 
@@ -43,14 +43,14 @@ Same design as `index.html`: one file, the same Content Security Policy (no netw
 |---|---|---|
 | no-eval, no-implied-eval, no-new-func, no-script-url | 0 | No dynamic code execution. |
 | no-unsanitized/property (innerHTML) | 11 | Every value from a file or the user goes through `esc()` or `md()`; the rest is fixed markup. Confirmed by test_dtree_security. **No issue.** |
-| security/detect-object-injection | 49 | Lookups into the page's constant tables (rating scales, phases, node types, the Bowtie Studio key catalog). Ratings, ids and settings from opened files are checked with `own()` and an id pattern; bowtie keys must match `^[a-z][a-z0-9_]{0,59}$`; panel and table edits only write to an allow-list of field names. **No issue.** |
+| security/detect-object-injection | 49 | Lookups into the page's constant tables (rating scales, phases, node types, the Bowtie library key catalog). Ratings, ids and settings from opened files are checked with `own()` and an id pattern; bowtie keys must match `^[a-z][a-z0-9_]{0,59}$`; panel and table edits only write to an allow-list of field names. **No issue.** |
 
 ### Residual notes (accepted)
 
 - The PowerPoint export builds the .pptx in the page (no network, no library). Text goes into the slide XML escaped, with characters XML does not allow removed; test_pptx_export checks hostile labels stay plain text and every part parses.
 - The CSP allows inline script and style, which a single-file app needs. The strict escaping above is what prevents injection; the network block limits the impact if anything were missed.
 - Diagrams in local storage are not encrypted, so anyone using the same browser profile can read them. Don't store secrets in a diagram.
-- The two pages read each other's local storage to show links (Bowtie Studio lists the response actions linked to a barrier; the decision tree page can link the bowtie open in Bowtie Studio). Both treat that data as untrusted and check and escape it like an opened file.
+- The two pages read each other's local storage to show links (the Bowtie page lists the response actions linked to a barrier; the decision tree page can link the bowtie open on the Bowtie page). Both treat that data as untrusted and check and escape it like an opened file.
 
 ## 5. Tabletop planner (`tabletop.html`, experimental)
 
@@ -68,7 +68,7 @@ Same design as the other two pages: one file, the same Content Security Policy (
 | test_tabletop_security | 643 hostile strings in every field of the baseline exercise and its linked bowtie and tree copies, plus hostile ids, tree keys, node ids, play-state keys and values, enum values and a `__proto__` key; tampered saved settings and storage; junk files; hostile linked bowtie and tree files. Every step, Table, Present, View mode and every output preview are opened. **0 scripts executed**; crafted field paths cannot reach outside the exercise; the participant handout and briefing deck contain no facilitator-only text (ground truth, expected actions, notes); Word, PowerPoint and Excel exports keep hostile text as text (Excel cells are inline strings, never formulas); the CSP refuses network requests. **Pass.** |
 | test_tabletop_link | Linked files of the wrong type are refused; a newer trees file with new node ids keeps decision points linked by key, label and action key. **Pass.** |
 
-- The planner reads Bowtie Studio's and Decision trees' local storage only when the user clicks **Use the bowtie / trees open in…**, and treats that data as untrusted like an opened file. It never writes to the other pages' storage or files.
-- **Open in Bowtie Studio** hands the exercise's bowtie over through local storage (`tabletop.handoff`, removed once read). Bowtie Studio accepts only a built-in template id or a bowtie file, runs the file through the same `normalize()` as an opened file, and asks before replacing a different bowtie. test_tabletop_handoff checks a hostile handed-over file: 0 scripts executed.
+- The planner reads the Bowtie page's and Decision trees' local storage only when the user clicks **Use the bowtie / trees open in…**, and treats that data as untrusted like an opened file. It never writes to the other pages' storage or files.
+- **Open in Bowtie** hands the exercise's bowtie over through local storage (`tabletop.handoff`, removed once read). The Bowtie page accepts only a built-in template id or a bowtie file, runs the file through the same `normalize()` as an opened file, and asks before replacing a different bowtie. test_tabletop_handoff checks a hostile handed-over file: 0 scripts executed.
 - The participant handout and deck are built from player-facing fields only. Ground truth, expected actions and facilitator notes go only into the facilitator guide, evaluator sheet and MSEL.
 
