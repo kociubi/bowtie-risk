@@ -689,7 +689,7 @@ const RS = (() => {
 <ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
 <li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
 <h4>Working end to end</h4>
-<ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
+<ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, <b>File ▸ New blank scenario</b> (a blank bowtie with empty trees and tabletop), a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
 <li>The purple bar under the header names the scenario and links the three pages in order: <b>1 Bowtie → 2 Decision trees → 3 Tabletop</b>, each with a short summary. A filled number means that page has content.</li>
 <li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
 <li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
@@ -4778,7 +4778,9 @@ $('#file').addEventListener('change', e => {
 });
 
 /* toolbar */
-$('#bNew').onclick = () => { const d = blankDiagram(); e2eGate(d, '', () => { mutate(() => { D = d; sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); }); };
+// In end-to-end mode, File > New starts a new blank scenario (its trees and tabletop start empty too); the current
+// scenario is kept and stays in the scenario list.
+$('#bNew').onclick = () => { const d = blankDiagram(); if (RS.isOn()) { startScenario(d, ''); return; } e2eGate(d, '', () => { mutate(() => { D = d; sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); }); };
 $('#bTemplates').onclick = openTemplates;
 $('#bSaveTpl').onclick = openSaveTemplate;
 $('#bBuilder').onclick = openBuilder;
@@ -4905,7 +4907,10 @@ function setBadge(id){
   return `<div class="setb" title="Opens as a scenario with its decision trees and tabletop exercise ready">End-to-end set: bowtie, ${s.trees.length} decision tree${s.trees.length > 1 ? 's' : ''}, tabletop exercise${RS.isOn() ? '' : ' <button class="mini" data-e2e="1" title="Start this as a new end-to-end scenario">Start end-to-end →</button>'}</div>`;
 }
 function startScenario(d, tplId){
-  const id = RS.create(d.title || (d.topEvent && d.topEvent.label) || 'New scenario', {bowtie:d}, tplId || '');
+  // Two scenarios with the same name can't be told apart in the scenario list: number the later ones.
+  const base = d.title || (d.topEvent && d.topEvent.label) || 'New scenario', names = new Set(RS.list().map(w => w.name));
+  let name = base; for (let i = 2; names.has(name); i++) name = base + ' ' + i;
+  const id = RS.create(name, {bowtie:d}, tplId || '');
   if (!id) return false;
   if (GSHL) gsHighlight(null);
   undoStack.length = 0; redoStack.length = 0; D = d; sel = null;
@@ -4924,9 +4929,15 @@ function e2eGate(d, tplId, apply){
     `<p class="hint"><b>Start a new scenario</b> keeps ${esc(w.name)} as it is (switch back to it from the scenario list). <b>Replace</b> puts the new bowtie into this scenario; its trees and tabletop then follow the new bowtie, and Undo brings the old bowtie back.</p>`,
     `<button id="e2eCancel">Cancel</button><button id="e2eReplace">Replace this scenario's bowtie</button><button class="primary" id="e2eNew">Start a new scenario</button>`);
   $('#e2eCancel').onclick = closeModal;
-  $('#e2eReplace').onclick = () => { closeModal(); apply(); };
+  $('#e2eReplace').onclick = () => {
+    const oldTitle = String(D.title || '').trim().toLowerCase();
+    closeModal(); apply();
+    // A scenario still named after its old bowtie takes the new bowtie's name, so the bar doesn't name the old scenario.
+    if (String(w.name).trim().toLowerCase() === oldTitle && (d.title || (d.topEvent && d.topEvent.label))) { RS.rename(w.id, d.title || d.topEvent.label); RS.renderBar(); }
+  };
   $('#e2eNew').onclick = () => startScenario(d, tplId);
 }
+if (RS.isOn()) { const b = $('#bNew'); b.textContent = 'New blank scenario'; b.title = 'Start a new end-to-end scenario with a blank bowtie, empty decision trees and an empty tabletop'; }
 RS.init({page:'bowtie', openModal, closeModal, toast, current:() => { D.customApps = diagramCustomApps(D); return JSON.parse(JSON.stringify(D)); }, newScenario:() => { wantNewScenario = true; openTemplates(); },
   onExternal:k => { if (k === 'trees') renderPanel(); }});
 // #scenario=new opens the templates to start a scenario; #start=<template id> starts an end-to-end set straight away.
