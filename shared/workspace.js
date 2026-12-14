@@ -1,0 +1,261 @@
+/* ============================== Risk Studio scenario workspace (end-to-end mode) ============================== */
+// Shared by index.html, decision-tree.html and tabletop.html. The source is shared/workspace.js; tools/sync_shared.py
+// copies it into the three pages between the RS-SHARED markers. Edit the source, then run the tool.
+//
+// Standalone mode (the default): each page keeps its own document in its own browser storage key, as before.
+// End-to-end mode: the Bowtie page is the entry point. Each scenario is a workspace that holds one bowtie, its decision
+// trees and its tabletop exercise, stored under riskstudio.ws.<id>.<kind>. All three pages open the same scenario, the
+// trees and the tabletop always follow that scenario's bowtie, and a bar under the header shows which scenario is open.
+// Nothing here trusts what it reads: every page still runs its own normalize() on the documents it loads.
+const RS = (() => {
+  const MODE_KEY = 'riskstudio.mode', LIST_KEY = 'riskstudio.workspaces';
+  const LEGACY = {bowtie:'bowtie-studio.v1', trees:'decision-trees.v1', tabletop:'tabletop.v1'};
+  const KINDS = ['bowtie', 'trees', 'tabletop'];
+  const PAGES = {bowtie:'index.html', trees:'decision-tree.html', tabletop:'tabletop.html'};
+  const NAMES = {bowtie:'Bowtie', trees:'Decision trees', tabletop:'Tabletop'};
+  const WS_RE = /^w[a-z0-9]{4,30}$/, SEED_RE = /^[a-z][a-z0-9_]{0,59}$/;
+  const MAX_WS = 30, MAX_FILE = 8e6;
+  const get = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch(e) { return false; } };
+  const del = k => { try { localStorage.removeItem(k); } catch(e) {} };
+  const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const e = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const newId = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const wsKey = (id, kind) => 'riskstudio.ws.' + id + '.' + kind;
+  let cfg = {page:'', openModal:null, closeModal:null, toast:null, onExternal:null, beforeLeave:null};
+
+  function readList(){
+    let raw = null; try { raw = JSON.parse(get(LIST_KEY)); } catch(err) {}
+    const list = [], seen = new Set();
+    for (const w of (raw && Array.isArray(raw.list) ? raw.list.slice(0, MAX_WS) : [])) {
+      if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !WS_RE.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      list.push({id:w.id, name:txt(w.name, 120) || 'Untitled scenario', seed:typeof w.seed === 'string' && SEED_RE.test(w.seed) ? w.seed : '',
+        created:txt(w.created, 40), updated:txt(w.updated, 40)});
+    }
+    const active = raw && typeof raw.active === 'string' && seen.has(raw.active) ? raw.active : (list[0] ? list[0].id : '');
+    return {active, list};
+  }
+  const writeList = l => put(LIST_KEY, JSON.stringify(l));
+  const active = () => { const l = readList(); return l.list.find(w => w.id === l.active) || null; };
+  const isOn = () => get(MODE_KEY) === 'e2e' && !!active();
+  // The storage key a page reads and writes for a kind of document: the scenario's in end-to-end mode, else the old one.
+  const key = kind => { const w = isOn() ? active() : null; return w ? wsKey(w.id, kind) : LEGACY[kind]; };
+  const read = kind => { try { const v = JSON.parse(get(key(kind))); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch(err) { return null; } };
+  function touch(){
+    const l = readList(), w = l.list.find(x => x.id === l.active); if (!w) return;
+    w.updated = new Date().toISOString(); writeList(l);
+  }
+  // Save a page's document. In end-to-end mode, a full browser storage is reported once instead of failing silently.
+  function save(kind, json){
+    const ok = put(key(kind), json);
+    if (!ok && !save.warned && cfg.toast) { save.warned = true; cfg.toast('Browser storage is full: save this scenario to a file and delete old scenarios'); }
+    if (ok && isOn()) { clearTimeout(save.t); save.t = setTimeout(touch, 1500); }
+    return ok;
+  }
+  // Start a scenario from documents (raw JSON objects or null). Returns the new id, or '' when storage is full.
+  function create(name, docs, seed){
+    const l = readList();
+    if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
+    const id = newId(), now = new Date().toISOString();
+    for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
+    l.list.unshift({id, name:txt(name, 120) || 'Untitled scenario', seed:typeof seed === 'string' && SEED_RE.test(seed) ? seed : '', created:now, updated:now});
+    l.active = id; writeList(l); put(MODE_KEY, 'e2e');
+    return id;
+  }
+  function rename(id, name){ const l = readList(), w = l.list.find(x => x.id === id); if (!w) return; w.name = txt(name, 120).trim() || w.name; writeList(l); }
+  function remove(id){
+    const l = readList(); if (!l.list.some(x => x.id === id)) return;
+    for (const k of KINDS) del(wsKey(id, k));
+    l.list = l.list.filter(x => x.id !== id);
+    if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
+    writeList(l);
+    if (!l.list.length) put(MODE_KEY, 'standalone');
+  }
+  const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
+  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
+  // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
+  // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
+  function turnOn(){
+    leave();
+    if (!readList().list.length) {
+      let bt = null; try { bt = JSON.parse(get(LEGACY.bowtie)); } catch(err) {}
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      const top = s => String(s || '').trim().toLowerCase();
+      const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
+      const docs = {bowtie:bt};
+      try { const t = JSON.parse(get(LEGACY.trees)); if (t && t.btLink && top(t.btLink.title) && (top(t.btLink.title) === btTitle || top(t.btLink.title) === btTop)) docs.trees = t; } catch(err) {}
+      try { const x = JSON.parse(get(LEGACY.tabletop)); if (x && x.bowtie && btTop && top(x.bowtie.topEvent) === btTop) docs.tabletop = x; } catch(err) {}
+      if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '')) return;
+    }
+    put(MODE_KEY, 'e2e'); reload();
+  }
+  function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
+
+  /* ----- scenario files: one JSON file with all three documents ----- */
+  function bundle(){
+    const w = active(); if (!w) return null;
+    const out = {format:'risk-studio-scenario', version:1, name:w.name, seed:w.seed, saved:new Date().toISOString()};
+    for (const k of KINDS) { try { out[k] = JSON.parse(get(wsKey(w.id, k))); } catch(err) { out[k] = null; } }
+    return out;
+  }
+  const fileName = n => (String(n || 'scenario').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 70) || 'scenario') + '.scenario.json';
+  async function saveFile(){
+    const b = bundle(); if (!b) return;
+    const json = JSON.stringify(b, null, 1), name = fileName(b.name);
+    if (window.showSaveFilePicker) {
+      try { const h = await window.showSaveFilePicker({suggestedName:name, types:[{description:'Risk Studio scenario', accept:{'application/json':['.json']}}]}); const wr = await h.createWritable(); await wr.write(json); await wr.close(); if (cfg.toast) cfg.toast('Saved the scenario to ' + h.name); return; }
+      catch(err) { if (err && err.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], {type:'application/json'})); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    if (cfg.toast) cfg.toast('Downloaded ' + name);
+  }
+  const isBundle = v => !!v && typeof v === 'object' && v.format === 'risk-studio-scenario';
+  // Import a scenario file as a new scenario. Each document must look like its page's format; the pages normalize them on load.
+  function importBundle(v){
+    if (!isBundle(v)) return 'That is not a Risk Studio scenario file';
+    const docs = {}, ok = {bowtie:d => Array.isArray(d.threats) && Array.isArray(d.consequences), trees:d => Array.isArray(d.trees) && Array.isArray(d.actions), tabletop:d => d.format === 'tabletop' || Array.isArray(d.modules)};
+    for (const k of KINDS) { const d = v[k]; if (d == null) continue; if (typeof d !== 'object' || Array.isArray(d) || !ok[k](d)) return 'The scenario file has a damaged ' + NAMES[k].toLowerCase() + ' part'; docs[k] = d; }
+    if (!docs.bowtie) return 'The scenario file has no bowtie';
+    const name = txt(v.name, 120) || (typeof docs.bowtie.title === 'string' ? docs.bowtie.title : '') || 'Imported scenario';
+    return create(name, docs, typeof v.seed === 'string' ? v.seed : '') ? '' : 'Could not store the scenario';
+  }
+  function openFile(){
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > MAX_FILE) { cfg.toast && cfg.toast('That file is too large'); return; }
+      f.text().then(t => { let v = null; try { v = JSON.parse(t); } catch(err) {} const msg = importBundle(v); if (msg) { cfg.toast && cfg.toast(msg); return; } leave(); reload(); }); };
+    inp.click();
+  }
+
+  /* ----- the bar under the header ----- */
+  function summary(kind, id){
+    let d = null; try { d = JSON.parse(get(wsKey(id, kind))); } catch(err) {}
+    if (!d || typeof d !== 'object') return {ok:false, text:kind === 'bowtie' ? 'not started' : 'builds from the bowtie when you open it'};
+    if (kind === 'bowtie') { const n = Array.isArray(d.threats) ? d.threats.length : 0, c = Array.isArray(d.consequences) ? d.consequences.length : 0; return {ok:true, text:n + ' threats, ' + c + ' consequences'}; }
+    if (kind === 'trees') { const n = Array.isArray(d.trees) ? d.trees.length : 0; return {ok:n > 0, text:n + ' tree' + (n === 1 ? '' : 's')}; }
+    let n = 0; for (const m of Array.isArray(d.modules) ? d.modules : []) n += m && Array.isArray(m.items) ? m.items.length : 0;
+    return {ok:n > 0, text:n + ' timeline item' + (n === 1 ? '' : 's')};
+  }
+  function barHTML(){
+    const l = readList(), w = l.list.find(x => x.id === l.active);
+    if (!w) return '';
+    const steps = KINDS.map((k, i) => { const s = summary(k, w.id); return `<a class="wsstep${k === cfg.page ? ' on' : ''}${s.ok ? ' ok' : ''}" href="${PAGES[k]}" title="${e(NAMES[k] + ': ' + s.text)}"><b>${i + 1}</b> ${e(NAMES[k])}<small>${e(s.text)}</small></a>` + (i < 2 ? '<span class="wsarrow" aria-hidden="true">→</span>' : ''); }).join('');
+    return `<span class="wstag" title="End-to-end mode: the bowtie, its decision trees and the tabletop share one scenario">End-to-end</span>` +
+      `<label class="wsname">Scenario <select id="wsSel" title="Switch scenario (all three pages follow)">${l.list.map(x => `<option value="${e(x.id)}"${x.id === w.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></label>` +
+      `<nav class="wssteps" aria-label="Scenario pages">${steps}</nav>` +
+      `<span class="wsgrow"></span><div class="wsmenu"><button id="wsMore" aria-haspopup="menu" title="Scenario actions">Scenario ▾</button><div class="fpop wspop" role="menu" hidden>` +
+      `<button data-ws="new" role="menuitem">New scenario…</button><button data-ws="rename" role="menuitem">Rename…</button><div class="fsep"></div>` +
+      `<button data-ws="save" role="menuitem">Save scenario file…</button><button data-ws="open" role="menuitem">Open scenario file…</button><div class="fsep"></div>` +
+      `<button data-ws="delete" role="menuitem">Delete this scenario…</button><button data-ws="off" role="menuitem">Switch to standalone mode</button></div></div>`;
+  }
+  function modeBtnHTML(){
+    return isOn() ? `<span class="wsdot" aria-hidden="true"></span><span class="w-md">End-to-end</span>`
+      : `<span class="wsdot off" aria-hidden="true"></span><span class="w-md">Standalone</span>`;
+  }
+  function renderBar(){
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    const on = isOn();
+    document.body.classList.toggle('ws-on', on);
+    if (mb) { mb.innerHTML = modeBtnHTML(); mb.title = on ? 'End-to-end mode: all pages share one scenario. Click to choose a mode.' : 'Standalone mode: each page has its own document. Click to choose a mode.'; mb.classList.toggle('on', on); }
+    if (bar) { bar.hidden = !on; bar.innerHTML = on ? barHTML() : ''; }
+  }
+  function ask(title, body, buttons){
+    if (!cfg.openModal) return;
+    cfg.openModal(title, body, buttons.map((b, i) => `<button data-wsb="${i}"${b.primary ? ' class="primary"' : ''}>${e(b.label)}</button>`).join(''));
+    const foot = document.getElementById('mFoot');
+    if (foot) foot.querySelectorAll('[data-wsb]').forEach(el => { el.onclick = () => { const b = buttons[+el.dataset.wsb]; if (cfg.closeModal) cfg.closeModal(); if (b.go) b.go(); }; });
+  }
+  function chooseMode(){
+    const on = isOn(), w = active();
+    ask('End-to-end or standalone?',
+      `<p><b>End-to-end</b>: the Bowtie page is where a scenario starts. Its decision trees and its tabletop exercise belong to the same scenario, and every page shows that scenario${w ? ` (now <b>${e(w.name)}</b>)` : ''}. A bar under the header names the scenario and links the three pages in order.</p>` +
+      `<p><b>Standalone</b>: each page keeps its own document, as before. Pages link to each other only when you link them by hand.</p>` +
+      `<p class="hint">Switching never deletes anything: standalone documents and scenarios are kept separately.${!on && !readList().list.length ? ' The first time, the bowtie open now becomes your first scenario, with its trees and tabletop when they are about the same bowtie.' : ''}</p>`,
+      [{label:'Cancel'}, {label:on ? 'Keep end-to-end' : 'Keep standalone'}, {label:on ? 'Switch to standalone' : 'Turn on end-to-end', primary:true, go:on ? turnOff : turnOn}]);
+  }
+  function onMenu(act){
+    const w = active(); if (!w) return;
+    if (act === 'new') { if (cfg.page === 'bowtie' && cfg.newScenario) cfg.newScenario(); else { leave(); location.href = PAGES.bowtie + '#scenario=new'; } return; }
+    if (act === 'rename') { ask('Rename scenario', `<label class="wslbl">Name<input type="text" id="wsNewName" maxlength="120" value="${e(w.name)}"></label>`, [{label:'Cancel'}, {label:'Rename', primary:true, go:() => {}}]);
+      const inp = document.getElementById('wsNewName'), btn = document.querySelector('#mFoot [data-wsb="1"]');
+      if (inp && btn) { inp.focus(); inp.select(); const go = () => { rename(w.id, inp.value); if (cfg.closeModal) cfg.closeModal(); renderBar(); }; btn.onclick = go; inp.onkeydown = ev => { if (ev.key === 'Enter') go(); }; }
+      return; }
+    if (act === 'save') { saveFile(); return; }
+    if (act === 'open') { openFile(); return; }
+    if (act === 'off') { turnOff(); return; }
+    if (act === 'delete') ask('Delete this scenario?', `<p>This deletes <b>${e(w.name)}</b> from this browser: its bowtie, decision trees and tabletop exercise.</p><p class="hint">Files you saved are not touched. Save a scenario file first if you may want it back.</p>`,
+      [{label:'Cancel'}, {label:'Save scenario file first', go:saveFile}, {label:'Delete', primary:true, go:() => { remove(w.id); reload(); }}]);
+  }
+  function init(c){
+    cfg = Object.assign(cfg, c);
+    renderBar();
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    if (mb) mb.onclick = chooseMode;
+    if (bar) {
+      bar.addEventListener('change', ev => { if (ev.target.id === 'wsSel') switchTo(ev.target.value); });
+      bar.addEventListener('click', ev => {
+        const more = ev.target.closest('#wsMore'), item = ev.target.closest('[data-ws]'), pop = bar.querySelector('.wspop');
+        if (more && pop) { const r = more.getBoundingClientRect(); pop.hidden = !pop.hidden; pop.style.top = (r.bottom + 4) + 'px'; pop.style.left = Math.max(8, r.right - 230) + 'px'; return; }
+        if (item) { if (pop) pop.hidden = true; onMenu(item.dataset.ws); return; }
+        if (ev.target.closest('.wsstep')) leave();
+      });
+      document.addEventListener('click', ev => { const pop = bar.querySelector('.wspop'); if (pop && !pop.hidden && !ev.target.closest('.wsmenu')) pop.hidden = true; });
+    }
+    // Another tab changed the mode or the open scenario: follow it. Another page saved a document of this scenario: tell the page.
+    window.addEventListener('storage', ev => {
+      if (ev.key === MODE_KEY || (ev.key === LIST_KEY && (() => { try { return JSON.parse(ev.oldValue || '{}').active !== JSON.parse(ev.newValue || '{}').active; } catch(err) { return true; } })())) { location.reload(); return; }
+      if (ev.key === LIST_KEY) { renderBar(); return; }
+      const w = isOn() ? active() : null; if (!w || !ev.key) return;
+      for (const k of KINDS) if (k !== cfg.page && ev.key === wsKey(w.id, k)) { renderBar(); if (cfg.onExternal) cfg.onExternal(k); }
+    });
+    // Coming back with the browser's Back button can show a cached page: bring it up to date.
+    window.addEventListener('pageshow', ev => { if (ev.persisted) { renderBar(); if (isOn() && cfg.onExternal) KINDS.filter(k => k !== cfg.page).forEach(k => cfg.onExternal(k)); } });
+  }
+  // Built-in end-to-end sets: a bowtie template with its decision trees and a tabletop exercise.
+  // Keep in step with the bowtie TEMPLATES, the tree TEMPLATES and the tabletop EXERCISES (tests/test_e2e_sets.py checks).
+  const SETS = {
+    ransomware:{top:'Ransomware executes in the corporate network', area:'Cybersecurity', trees:['ransomware', 'priv']},
+    bec:{top:'Fraudulent payment instruction accepted', area:'Cybersecurity', trees:['bec']},
+    priv:{top:'Privileged account compromised', area:'Cybersecurity', trees:['priv', 'cloud']},
+    supply:{top:'Malicious code or access via a trusted supplier', area:'Cybersecurity', trees:['supply']},
+    ot:{top:'Compromise of ICS data historian server', area:'Cybersecurity', trees:['ot', 'scada_comms']},
+    ami_mdms_disconnect:{top:'Unauthorized remote disconnect commands sent from the MDMS', area:'AMI', trees:['ami_disconnect', 'mdms_contain', 'mdms_reconnect']},
+    ami_hes:{top:'Head-end system unavailable', area:'AMI', trees:['ami_hes', 'hes_ransom']},
+    ami_firmware:{top:'Defective firmware deployed to the meter population', area:'AMI', trees:['ami_firmware', 'fw_supply']},
+    ami_backhaul:{top:'Loss of backhaul between collectors and head-end', area:'AMI', trees:['ami_backhaul']},
+    ami_data:{top:'Inaccurate meter data reaches billing', area:'AMI', trees:['meter_data_integrity']},
+    di_app:{top:'Untrusted or faulty code executes on meters', area:'AMI 2.0', trees:['di_app']},
+    field_local:{top:'Unauthorized or erroneous local meter change', area:'AMI 2.0', trees:['field_tool']},
+    gm_derms:{top:'Unsafe or failed DER dispatch', area:'Grid modernization', trees:['derms_dispatch']},
+    grid_scada:{top:'Loss of SCADA communications', area:'Grid modernization', trees:['scada_comms', 'ot']},
+    grid_substation:{top:'Physical intrusion at a substation', area:'Grid modernization', trees:['grid_substation']},
+    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']}
+  };
+  // Help tab text, shown on all three pages.
+  const HELP = `
+<h4>Standalone or end-to-end</h4>
+<ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
+<h4>Working end to end</h4>
+<ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
+<li>The purple bar under the header names the scenario and links the three pages in order: <b>1 Bowtie → 2 Decision trees → 3 Tabletop</b>, each with a short summary. A filled number means that page has content.</li>
+<li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
+<li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
+<li>Where the bowtie says systems are hosted (from the guided builder) shapes the exercise: a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject.</li>
+<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0 and grid modernization scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
+<h4>Scenarios</h4>
+<ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
+<li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
+<li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
+  // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
+  function setOf(bowtie){
+    const top = String((bowtie && bowtie.topEvent && (bowtie.topEvent.label || bowtie.topEvent)) || '').trim().toLowerCase();
+    for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
+    const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
+  }
+  return {HELP, setOf, init, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+})();

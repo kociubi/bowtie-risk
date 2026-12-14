@@ -445,6 +445,37 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 .tlwarn{font-size:12px;color:#9b1c1c}
 .ro{white-space:pre-wrap}
 body.view-mode .work-edit{display:none}
+.sethead{margin:14px 0 2px;font-size:14px}a.card{text-decoration:none;color:inherit;display:block}
+/*RS-CSS-BEGIN*/
+/* Risk Studio scenario workspace bar (end-to-end mode). Source: shared/workspace.css, copied by tools/sync_shared.py */
+#bWsMode{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);font-size:12.5px;white-space:nowrap}
+#bWsMode.on{border-color:#7c3aed;color:#5b21b6;background:#f5f0ff;font-weight:600}
+.wsdot{width:9px;height:9px;border-radius:50%;background:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.18)}
+.wsdot.off{background:#a3a9b6;box-shadow:none}
+#wsbar{grid-column:1/3;display:flex;align-items:center;gap:10px;padding:0 12px;min-height:38px;background:#f5f0ff;border-bottom:1px solid #ddd0fb;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;font-size:12.5px;z-index:2}
+#wsbar[hidden]{display:none}
+body.ws-on{grid-template-rows:54px 38px 1fr}
+body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
+.wstag{background:#7c3aed;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;font-size:11.5px;letter-spacing:.02em;white-space:nowrap}
+.wsname{display:flex;align-items:center;gap:6px;color:#5b21b6;font-weight:600;white-space:nowrap}
+.wsname select{max-width:320px;font-weight:600;border:1px solid #c9b6f7;border-radius:7px;padding:3px 6px;background:#fff;color:var(--ink)}
+.wssteps{display:flex;align-items:center;gap:4px}
+.wsstep{display:flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:7px;border:1px solid transparent;color:var(--ink);text-decoration:none;white-space:nowrap}
+.wsstep b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#ddd0fb;color:#5b21b6;font-size:10.5px}
+.wsstep small{color:var(--muted);font-size:11px}
+.wsstep.ok b{background:#7c3aed;color:#fff}
+.wsstep:hover{border-color:#c9b6f7;background:#fff}
+.wsstep.on{background:#fff;border-color:#7c3aed;font-weight:600;box-shadow:0 1px 3px rgba(91,33,182,.15)}
+.wsarrow{color:#a78bfa;font-weight:700}
+.wsgrow{flex:1}
+.wsmenu button#wsMore{border:1px solid #c9b6f7;background:#fff;border-radius:7px;padding:4px 10px;white-space:nowrap}
+.wspop{min-width:230px}
+.wslbl{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.wsnote{background:#f5f0ff;border:1px solid #ddd0fb;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12.5px}
+.wsnote b{color:#5b21b6}
+@media (max-width:1500px){.wsstep small{display:none}}
+@media print{#wsbar{display:none}body.ws-on{grid-template-rows:auto}}
+/*RS-CSS-END*/
 </style>
 </head>
 <body>
@@ -454,6 +485,7 @@ body.view-mode .work-edit{display:none}
     <span class="brandname">Risk Studio</span>
   </div>
   <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to the bowtie diagrams">Bowtie</a><a href="decision-tree.html" title="Switch to the incident decision trees"><span class="tl-long">Decision trees</span><span class="tl-short">Trees</span></a><a class="on" href="tabletop.html" title="Tabletop exercise planner (this page)" aria-current="page">Tabletop</a></div>
+  <button id="bWsMode" title="Choose end-to-end or standalone mode"></button>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="plan" title="Build the exercise step by step">Plan</button><button data-mode="table" title="The Master Scenario Events List (MSEL) as a table">Table</button><button data-mode="present" title="Preview and export the exercise package">Present</button></div>
   <div class="seg" id="editSeg" title="View is read-only. Edit lets you change things."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
@@ -484,6 +516,7 @@ body.view-mode .work-edit{display:none}
   <input type="file" id="btFile" accept=".json,application/json" hidden>
   <input type="file" id="dtFile" accept=".json,application/json" hidden>
 </header>
+<div id="wsbar" hidden></div>
 <main id="main">
   <div id="work"></div>
   <div id="toast"></div>
@@ -491,6 +524,269 @@ body.view-mode .work-edit{display:none}
 <div id="modal" class="modal" hidden><div class="sheet"><div class="sheet-head"><h1 id="mTitle"></h1><button id="mClose" title="Close (Esc)">✕</button></div><div class="sheet-body" id="mBody"></div><div class="sheet-foot" id="mFoot"></div></div></div>
 <aside id="panel"></aside>
 <script>
+/*RS-SHARED-BEGIN*/
+/* ============================== Risk Studio scenario workspace (end-to-end mode) ============================== */
+// Shared by index.html, decision-tree.html and tabletop.html. The source is shared/workspace.js; tools/sync_shared.py
+// copies it into the three pages between the RS-SHARED markers. Edit the source, then run the tool.
+//
+// Standalone mode (the default): each page keeps its own document in its own browser storage key, as before.
+// End-to-end mode: the Bowtie page is the entry point. Each scenario is a workspace that holds one bowtie, its decision
+// trees and its tabletop exercise, stored under riskstudio.ws.<id>.<kind>. All three pages open the same scenario, the
+// trees and the tabletop always follow that scenario's bowtie, and a bar under the header shows which scenario is open.
+// Nothing here trusts what it reads: every page still runs its own normalize() on the documents it loads.
+const RS = (() => {
+  const MODE_KEY = 'riskstudio.mode', LIST_KEY = 'riskstudio.workspaces';
+  const LEGACY = {bowtie:'bowtie-studio.v1', trees:'decision-trees.v1', tabletop:'tabletop.v1'};
+  const KINDS = ['bowtie', 'trees', 'tabletop'];
+  const PAGES = {bowtie:'index.html', trees:'decision-tree.html', tabletop:'tabletop.html'};
+  const NAMES = {bowtie:'Bowtie', trees:'Decision trees', tabletop:'Tabletop'};
+  const WS_RE = /^w[a-z0-9]{4,30}$/, SEED_RE = /^[a-z][a-z0-9_]{0,59}$/;
+  const MAX_WS = 30, MAX_FILE = 8e6;
+  const get = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch(e) { return false; } };
+  const del = k => { try { localStorage.removeItem(k); } catch(e) {} };
+  const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const e = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const newId = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const wsKey = (id, kind) => 'riskstudio.ws.' + id + '.' + kind;
+  let cfg = {page:'', openModal:null, closeModal:null, toast:null, onExternal:null, beforeLeave:null};
+
+  function readList(){
+    let raw = null; try { raw = JSON.parse(get(LIST_KEY)); } catch(err) {}
+    const list = [], seen = new Set();
+    for (const w of (raw && Array.isArray(raw.list) ? raw.list.slice(0, MAX_WS) : [])) {
+      if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !WS_RE.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      list.push({id:w.id, name:txt(w.name, 120) || 'Untitled scenario', seed:typeof w.seed === 'string' && SEED_RE.test(w.seed) ? w.seed : '',
+        created:txt(w.created, 40), updated:txt(w.updated, 40)});
+    }
+    const active = raw && typeof raw.active === 'string' && seen.has(raw.active) ? raw.active : (list[0] ? list[0].id : '');
+    return {active, list};
+  }
+  const writeList = l => put(LIST_KEY, JSON.stringify(l));
+  const active = () => { const l = readList(); return l.list.find(w => w.id === l.active) || null; };
+  const isOn = () => get(MODE_KEY) === 'e2e' && !!active();
+  // The storage key a page reads and writes for a kind of document: the scenario's in end-to-end mode, else the old one.
+  const key = kind => { const w = isOn() ? active() : null; return w ? wsKey(w.id, kind) : LEGACY[kind]; };
+  const read = kind => { try { const v = JSON.parse(get(key(kind))); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch(err) { return null; } };
+  function touch(){
+    const l = readList(), w = l.list.find(x => x.id === l.active); if (!w) return;
+    w.updated = new Date().toISOString(); writeList(l);
+  }
+  // Save a page's document. In end-to-end mode, a full browser storage is reported once instead of failing silently.
+  function save(kind, json){
+    const ok = put(key(kind), json);
+    if (!ok && !save.warned && cfg.toast) { save.warned = true; cfg.toast('Browser storage is full: save this scenario to a file and delete old scenarios'); }
+    if (ok && isOn()) { clearTimeout(save.t); save.t = setTimeout(touch, 1500); }
+    return ok;
+  }
+  // Start a scenario from documents (raw JSON objects or null). Returns the new id, or '' when storage is full.
+  function create(name, docs, seed){
+    const l = readList();
+    if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
+    const id = newId(), now = new Date().toISOString();
+    for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
+    l.list.unshift({id, name:txt(name, 120) || 'Untitled scenario', seed:typeof seed === 'string' && SEED_RE.test(seed) ? seed : '', created:now, updated:now});
+    l.active = id; writeList(l); put(MODE_KEY, 'e2e');
+    return id;
+  }
+  function rename(id, name){ const l = readList(), w = l.list.find(x => x.id === id); if (!w) return; w.name = txt(name, 120).trim() || w.name; writeList(l); }
+  function remove(id){
+    const l = readList(); if (!l.list.some(x => x.id === id)) return;
+    for (const k of KINDS) del(wsKey(id, k));
+    l.list = l.list.filter(x => x.id !== id);
+    if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
+    writeList(l);
+    if (!l.list.length) put(MODE_KEY, 'standalone');
+  }
+  const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
+  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
+  // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
+  // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
+  function turnOn(){
+    leave();
+    if (!readList().list.length) {
+      let bt = null; try { bt = JSON.parse(get(LEGACY.bowtie)); } catch(err) {}
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      const top = s => String(s || '').trim().toLowerCase();
+      const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
+      const docs = {bowtie:bt};
+      try { const t = JSON.parse(get(LEGACY.trees)); if (t && t.btLink && top(t.btLink.title) && (top(t.btLink.title) === btTitle || top(t.btLink.title) === btTop)) docs.trees = t; } catch(err) {}
+      try { const x = JSON.parse(get(LEGACY.tabletop)); if (x && x.bowtie && btTop && top(x.bowtie.topEvent) === btTop) docs.tabletop = x; } catch(err) {}
+      if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '')) return;
+    }
+    put(MODE_KEY, 'e2e'); reload();
+  }
+  function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
+
+  /* ----- scenario files: one JSON file with all three documents ----- */
+  function bundle(){
+    const w = active(); if (!w) return null;
+    const out = {format:'risk-studio-scenario', version:1, name:w.name, seed:w.seed, saved:new Date().toISOString()};
+    for (const k of KINDS) { try { out[k] = JSON.parse(get(wsKey(w.id, k))); } catch(err) { out[k] = null; } }
+    return out;
+  }
+  const fileName = n => (String(n || 'scenario').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 70) || 'scenario') + '.scenario.json';
+  async function saveFile(){
+    const b = bundle(); if (!b) return;
+    const json = JSON.stringify(b, null, 1), name = fileName(b.name);
+    if (window.showSaveFilePicker) {
+      try { const h = await window.showSaveFilePicker({suggestedName:name, types:[{description:'Risk Studio scenario', accept:{'application/json':['.json']}}]}); const wr = await h.createWritable(); await wr.write(json); await wr.close(); if (cfg.toast) cfg.toast('Saved the scenario to ' + h.name); return; }
+      catch(err) { if (err && err.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], {type:'application/json'})); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    if (cfg.toast) cfg.toast('Downloaded ' + name);
+  }
+  const isBundle = v => !!v && typeof v === 'object' && v.format === 'risk-studio-scenario';
+  // Import a scenario file as a new scenario. Each document must look like its page's format; the pages normalize them on load.
+  function importBundle(v){
+    if (!isBundle(v)) return 'That is not a Risk Studio scenario file';
+    const docs = {}, ok = {bowtie:d => Array.isArray(d.threats) && Array.isArray(d.consequences), trees:d => Array.isArray(d.trees) && Array.isArray(d.actions), tabletop:d => d.format === 'tabletop' || Array.isArray(d.modules)};
+    for (const k of KINDS) { const d = v[k]; if (d == null) continue; if (typeof d !== 'object' || Array.isArray(d) || !ok[k](d)) return 'The scenario file has a damaged ' + NAMES[k].toLowerCase() + ' part'; docs[k] = d; }
+    if (!docs.bowtie) return 'The scenario file has no bowtie';
+    const name = txt(v.name, 120) || (typeof docs.bowtie.title === 'string' ? docs.bowtie.title : '') || 'Imported scenario';
+    return create(name, docs, typeof v.seed === 'string' ? v.seed : '') ? '' : 'Could not store the scenario';
+  }
+  function openFile(){
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > MAX_FILE) { cfg.toast && cfg.toast('That file is too large'); return; }
+      f.text().then(t => { let v = null; try { v = JSON.parse(t); } catch(err) {} const msg = importBundle(v); if (msg) { cfg.toast && cfg.toast(msg); return; } leave(); reload(); }); };
+    inp.click();
+  }
+
+  /* ----- the bar under the header ----- */
+  function summary(kind, id){
+    let d = null; try { d = JSON.parse(get(wsKey(id, kind))); } catch(err) {}
+    if (!d || typeof d !== 'object') return {ok:false, text:kind === 'bowtie' ? 'not started' : 'builds from the bowtie when you open it'};
+    if (kind === 'bowtie') { const n = Array.isArray(d.threats) ? d.threats.length : 0, c = Array.isArray(d.consequences) ? d.consequences.length : 0; return {ok:true, text:n + ' threats, ' + c + ' consequences'}; }
+    if (kind === 'trees') { const n = Array.isArray(d.trees) ? d.trees.length : 0; return {ok:n > 0, text:n + ' tree' + (n === 1 ? '' : 's')}; }
+    let n = 0; for (const m of Array.isArray(d.modules) ? d.modules : []) n += m && Array.isArray(m.items) ? m.items.length : 0;
+    return {ok:n > 0, text:n + ' timeline item' + (n === 1 ? '' : 's')};
+  }
+  function barHTML(){
+    const l = readList(), w = l.list.find(x => x.id === l.active);
+    if (!w) return '';
+    const steps = KINDS.map((k, i) => { const s = summary(k, w.id); return `<a class="wsstep${k === cfg.page ? ' on' : ''}${s.ok ? ' ok' : ''}" href="${PAGES[k]}" title="${e(NAMES[k] + ': ' + s.text)}"><b>${i + 1}</b> ${e(NAMES[k])}<small>${e(s.text)}</small></a>` + (i < 2 ? '<span class="wsarrow" aria-hidden="true">→</span>' : ''); }).join('');
+    return `<span class="wstag" title="End-to-end mode: the bowtie, its decision trees and the tabletop share one scenario">End-to-end</span>` +
+      `<label class="wsname">Scenario <select id="wsSel" title="Switch scenario (all three pages follow)">${l.list.map(x => `<option value="${e(x.id)}"${x.id === w.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></label>` +
+      `<nav class="wssteps" aria-label="Scenario pages">${steps}</nav>` +
+      `<span class="wsgrow"></span><div class="wsmenu"><button id="wsMore" aria-haspopup="menu" title="Scenario actions">Scenario ▾</button><div class="fpop wspop" role="menu" hidden>` +
+      `<button data-ws="new" role="menuitem">New scenario…</button><button data-ws="rename" role="menuitem">Rename…</button><div class="fsep"></div>` +
+      `<button data-ws="save" role="menuitem">Save scenario file…</button><button data-ws="open" role="menuitem">Open scenario file…</button><div class="fsep"></div>` +
+      `<button data-ws="delete" role="menuitem">Delete this scenario…</button><button data-ws="off" role="menuitem">Switch to standalone mode</button></div></div>`;
+  }
+  function modeBtnHTML(){
+    return isOn() ? `<span class="wsdot" aria-hidden="true"></span><span class="w-md">End-to-end</span>`
+      : `<span class="wsdot off" aria-hidden="true"></span><span class="w-md">Standalone</span>`;
+  }
+  function renderBar(){
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    const on = isOn();
+    document.body.classList.toggle('ws-on', on);
+    if (mb) { mb.innerHTML = modeBtnHTML(); mb.title = on ? 'End-to-end mode: all pages share one scenario. Click to choose a mode.' : 'Standalone mode: each page has its own document. Click to choose a mode.'; mb.classList.toggle('on', on); }
+    if (bar) { bar.hidden = !on; bar.innerHTML = on ? barHTML() : ''; }
+  }
+  function ask(title, body, buttons){
+    if (!cfg.openModal) return;
+    cfg.openModal(title, body, buttons.map((b, i) => `<button data-wsb="${i}"${b.primary ? ' class="primary"' : ''}>${e(b.label)}</button>`).join(''));
+    const foot = document.getElementById('mFoot');
+    if (foot) foot.querySelectorAll('[data-wsb]').forEach(el => { el.onclick = () => { const b = buttons[+el.dataset.wsb]; if (cfg.closeModal) cfg.closeModal(); if (b.go) b.go(); }; });
+  }
+  function chooseMode(){
+    const on = isOn(), w = active();
+    ask('End-to-end or standalone?',
+      `<p><b>End-to-end</b>: the Bowtie page is where a scenario starts. Its decision trees and its tabletop exercise belong to the same scenario, and every page shows that scenario${w ? ` (now <b>${e(w.name)}</b>)` : ''}. A bar under the header names the scenario and links the three pages in order.</p>` +
+      `<p><b>Standalone</b>: each page keeps its own document, as before. Pages link to each other only when you link them by hand.</p>` +
+      `<p class="hint">Switching never deletes anything: standalone documents and scenarios are kept separately.${!on && !readList().list.length ? ' The first time, the bowtie open now becomes your first scenario, with its trees and tabletop when they are about the same bowtie.' : ''}</p>`,
+      [{label:'Cancel'}, {label:on ? 'Keep end-to-end' : 'Keep standalone'}, {label:on ? 'Switch to standalone' : 'Turn on end-to-end', primary:true, go:on ? turnOff : turnOn}]);
+  }
+  function onMenu(act){
+    const w = active(); if (!w) return;
+    if (act === 'new') { if (cfg.page === 'bowtie' && cfg.newScenario) cfg.newScenario(); else { leave(); location.href = PAGES.bowtie + '#scenario=new'; } return; }
+    if (act === 'rename') { ask('Rename scenario', `<label class="wslbl">Name<input type="text" id="wsNewName" maxlength="120" value="${e(w.name)}"></label>`, [{label:'Cancel'}, {label:'Rename', primary:true, go:() => {}}]);
+      const inp = document.getElementById('wsNewName'), btn = document.querySelector('#mFoot [data-wsb="1"]');
+      if (inp && btn) { inp.focus(); inp.select(); const go = () => { rename(w.id, inp.value); if (cfg.closeModal) cfg.closeModal(); renderBar(); }; btn.onclick = go; inp.onkeydown = ev => { if (ev.key === 'Enter') go(); }; }
+      return; }
+    if (act === 'save') { saveFile(); return; }
+    if (act === 'open') { openFile(); return; }
+    if (act === 'off') { turnOff(); return; }
+    if (act === 'delete') ask('Delete this scenario?', `<p>This deletes <b>${e(w.name)}</b> from this browser: its bowtie, decision trees and tabletop exercise.</p><p class="hint">Files you saved are not touched. Save a scenario file first if you may want it back.</p>`,
+      [{label:'Cancel'}, {label:'Save scenario file first', go:saveFile}, {label:'Delete', primary:true, go:() => { remove(w.id); reload(); }}]);
+  }
+  function init(c){
+    cfg = Object.assign(cfg, c);
+    renderBar();
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    if (mb) mb.onclick = chooseMode;
+    if (bar) {
+      bar.addEventListener('change', ev => { if (ev.target.id === 'wsSel') switchTo(ev.target.value); });
+      bar.addEventListener('click', ev => {
+        const more = ev.target.closest('#wsMore'), item = ev.target.closest('[data-ws]'), pop = bar.querySelector('.wspop');
+        if (more && pop) { const r = more.getBoundingClientRect(); pop.hidden = !pop.hidden; pop.style.top = (r.bottom + 4) + 'px'; pop.style.left = Math.max(8, r.right - 230) + 'px'; return; }
+        if (item) { if (pop) pop.hidden = true; onMenu(item.dataset.ws); return; }
+        if (ev.target.closest('.wsstep')) leave();
+      });
+      document.addEventListener('click', ev => { const pop = bar.querySelector('.wspop'); if (pop && !pop.hidden && !ev.target.closest('.wsmenu')) pop.hidden = true; });
+    }
+    // Another tab changed the mode or the open scenario: follow it. Another page saved a document of this scenario: tell the page.
+    window.addEventListener('storage', ev => {
+      if (ev.key === MODE_KEY || (ev.key === LIST_KEY && (() => { try { return JSON.parse(ev.oldValue || '{}').active !== JSON.parse(ev.newValue || '{}').active; } catch(err) { return true; } })())) { location.reload(); return; }
+      if (ev.key === LIST_KEY) { renderBar(); return; }
+      const w = isOn() ? active() : null; if (!w || !ev.key) return;
+      for (const k of KINDS) if (k !== cfg.page && ev.key === wsKey(w.id, k)) { renderBar(); if (cfg.onExternal) cfg.onExternal(k); }
+    });
+    // Coming back with the browser's Back button can show a cached page: bring it up to date.
+    window.addEventListener('pageshow', ev => { if (ev.persisted) { renderBar(); if (isOn() && cfg.onExternal) KINDS.filter(k => k !== cfg.page).forEach(k => cfg.onExternal(k)); } });
+  }
+  // Built-in end-to-end sets: a bowtie template with its decision trees and a tabletop exercise.
+  // Keep in step with the bowtie TEMPLATES, the tree TEMPLATES and the tabletop EXERCISES (tests/test_e2e_sets.py checks).
+  const SETS = {
+    ransomware:{top:'Ransomware executes in the corporate network', area:'Cybersecurity', trees:['ransomware', 'priv']},
+    bec:{top:'Fraudulent payment instruction accepted', area:'Cybersecurity', trees:['bec']},
+    priv:{top:'Privileged account compromised', area:'Cybersecurity', trees:['priv', 'cloud']},
+    supply:{top:'Malicious code or access via a trusted supplier', area:'Cybersecurity', trees:['supply']},
+    ot:{top:'Compromise of ICS data historian server', area:'Cybersecurity', trees:['ot', 'scada_comms']},
+    ami_mdms_disconnect:{top:'Unauthorized remote disconnect commands sent from the MDMS', area:'AMI', trees:['ami_disconnect', 'mdms_contain', 'mdms_reconnect']},
+    ami_hes:{top:'Head-end system unavailable', area:'AMI', trees:['ami_hes', 'hes_ransom']},
+    ami_firmware:{top:'Defective firmware deployed to the meter population', area:'AMI', trees:['ami_firmware', 'fw_supply']},
+    ami_backhaul:{top:'Loss of backhaul between collectors and head-end', area:'AMI', trees:['ami_backhaul']},
+    ami_data:{top:'Inaccurate meter data reaches billing', area:'AMI', trees:['meter_data_integrity']},
+    di_app:{top:'Untrusted or faulty code executes on meters', area:'AMI 2.0', trees:['di_app']},
+    field_local:{top:'Unauthorized or erroneous local meter change', area:'AMI 2.0', trees:['field_tool']},
+    gm_derms:{top:'Unsafe or failed DER dispatch', area:'Grid modernization', trees:['derms_dispatch']},
+    grid_scada:{top:'Loss of SCADA communications', area:'Grid modernization', trees:['scada_comms', 'ot']},
+    grid_substation:{top:'Physical intrusion at a substation', area:'Grid modernization', trees:['grid_substation']},
+    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']}
+  };
+  // Help tab text, shown on all three pages.
+  const HELP = `
+<h4>Standalone or end-to-end</h4>
+<ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
+<h4>Working end to end</h4>
+<ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
+<li>The purple bar under the header names the scenario and links the three pages in order: <b>1 Bowtie → 2 Decision trees → 3 Tabletop</b>, each with a short summary. A filled number means that page has content.</li>
+<li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
+<li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
+<li>Where the bowtie says systems are hosted (from the guided builder) shapes the exercise: a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject.</li>
+<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0 and grid modernization scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
+<h4>Scenarios</h4>
+<ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
+<li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
+<li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
+  // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
+  function setOf(bowtie){
+    const top = String((bowtie && bowtie.topEvent && (bowtie.topEvent.label || bowtie.topEvent)) || '').trim().toLowerCase();
+    for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
+    const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
+  }
+  return {HELP, setOf, init, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+})();
+/*RS-SHARED-END*/
 "use strict";
 'use strict';
 /* ============================== Tabletop exercise planner ==============================
@@ -605,7 +901,7 @@ function snapBowtie(raw, label){
     return o;
   }).filter(Boolean);
   const out = {label:str(label || raw.label || raw.title, 200) || 'Linked bowtie', hazard:lbl(raw.hazard) || str(raw.hazard, 300), topEvent:lbl(raw.topEvent) || str(raw.topEvent, 300),
-    threats:rows(raw.threats, 'prev'), consequences:rows(raw.consequences, 'mit'), template:'', file:bowtieFile(raw)};
+    threats:rows(raw.threats, 'prev'), consequences:rows(raw.consequences, 'mit'), template:'', file:bowtieFile(raw), hosting:hostMap(raw.hosting)};
   return out.threats.length || out.consequences.length || out.topEvent ? out : null;
 }
 // Trimmed copy of a decision trees file: each tree's key, name, root and nodes in reading order, with action ratings.
@@ -643,7 +939,13 @@ function normBowtieSnap(v){
   if (!v || typeof v !== 'object') return null;
   const rows = (x, side) => arr(x, 100).map(r => { const o = normRef(r); if (!o) return null; o.barriers = arr(r.barriers, 60).map(b => { const y = normRef(b); if (y) { y.side = side; y.status = pick({implemented:1, in_progress:1, planned:1, not_implemented:1}, b.status); } return y; }).filter(Boolean); return o; }).filter(Boolean);
   return {label:str(v.label, 200) || 'Linked bowtie', hazard:str(v.hazard, 300), topEvent:str(v.topEvent, 300), threats:rows(v.threats, 'prev'), consequences:rows(v.consequences, 'mit'),
-    template:okKey(v.template), file:bowtieFile(v.file)};
+    template:okKey(v.template), file:bowtieFile(v.file), hosting:hostMap(v.hosting)};
+}
+// Where each system is hosted (system id -> hosting option), as the Bowtie page's builder set it. Known values only.
+function hostMap(v){
+  const o = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) return o;
+  for (const [k, h] of Object.entries(v).slice(0, 60)) if (okKey(k) && own(HOST_LABEL, h)) o[k] = h;
+  return o;
 }
 // The whole bowtie file, kept only to open it again on the Bowtie page, which checks it like any opened file. Never shown here.
 function bowtieFile(v){
@@ -764,14 +1066,15 @@ let step = 'setup';
 let selItem = null;
 const undoStack = [], redoStack = [];
 function loadInitial(){
-  try { const s = localStorage.getItem(STORE_KEY); if (s) return normalize(JSON.parse(s)); } catch(e) {}
+  try { const s = localStorage.getItem(RS.key('tabletop')); if (s) return normalize(JSON.parse(s)); } catch(e) {}
+  if (RS.isOn()) return scenarioExercise();
   return starterExercise('mdms');
 }
-function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(X)); } catch(e) {} if (window.FILELINK) window.FILELINK.changed(); }
+function persist(){ RS.save('tabletop', JSON.stringify(X)); if (window.FILELINK) window.FILELINK.changed(); }
 const snapshot = () => JSON.stringify(X);
 function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
 function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
-function commit(){ persist(); renderAll(); updateButtons(); }
+function commit(){ e2eSync(); persist(); renderAll(); updateButtons(); }
 function restore(s){ X = normalize(JSON.parse(s)); commit(); }
 function undo(){ if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
 function redo(){ if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
@@ -860,7 +1163,9 @@ function setupHTML(){
 /* ----- 2. scenario ----- */
 function scenarioHTML(){
   const b = X.bowtie;
-  let h = `<div class="card2"><h2>Bowtie<span class="r">${b && (b.template || b.file) ? btn('bt-open', 'Open in Bowtie', '', 'mini primary') : ''}${btn('bt-store', 'Use the bowtie open on the Bowtie page')}${btn('bt-file', 'Link a bowtie file…')}${b ? btn('bt-unlink', 'Unlink') : ''}</span></h2>` +
+  const e2e = RS.isOn();
+  let h = `<div class="card2"><h2>Bowtie<span class="r">${e2e ? '<a class="btn mini primary" href="index.html">Open the Bowtie page</a>' : (b && (b.template || b.file) ? btn('bt-open', 'Open in Bowtie', '', 'mini primary') : '') + btn('bt-store', 'Use the bowtie open on the Bowtie page') + btn('bt-file', 'Link a bowtie file…') + (b ? btn('bt-unlink', 'Unlink') : '')}</span></h2>` +
+    (e2e ? `<div class="wsnote"><b>End-to-end:</b> this exercise belongs to the scenario <b>${esc((RS.active() || {}).name || '')}</b> and always uses its bowtie. Change the bowtie on the Bowtie page; the threat path and barrier play states here are kept by key.</div>` : '') +
     (b ? `<div><b>${esc(b.label)}</b></div><div class="hint">Hazard: ${esc(b.hazard || '—')} · Top event: <b>${esc(b.topEvent || '—')}</b> · ${b.threats.length} threats, ${b.consequences.length} consequences. A copy is kept in this exercise; the bowtie file is never changed.</div>`
       : `<p class="hint">No bowtie linked. Open one on the Bowtie page (File ▸ Templates has "MDMS compromise: bulk remote disconnects") and press <b>Use the bowtie open on the Bowtie page</b>, or link a saved bowtie file.</p>`) + `</div>`;
   if (b) {
@@ -1026,7 +1331,9 @@ function treeExcerptHTML(t, nodeId){
   return `<div style="font-size:12.5px;line-height:1.6">` + treeExcerpt(t, nodeId).map(({n, pad}) => `<div style="padding-left:${pad * 14}px">${n.via === 'fallback' ? '<span class="pill warn">if not possible</span>' : ''}${n.answer ? `<b>${esc(n.answer)}:</b> ` : ''}<span style="color:${{trigger:'#3b6cf6', decision:'#a77a00', action:'#1d2433', outcome:'#2f9e5f'}[n.type]}">${esc(n.label)}</span>${n.time ? ` <span class="hint">(${esc(TIME_LABEL[n.time])}${n.rev ? ', ' + esc(n.rev) : ''})</span>` : ''}</div>`).join('') + `</div>`;
 }
 function decisionsHTML(){
-  let h = `<div class="tlwrap"><svg id="tlsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="tlfar" class="hint"></div></div><div class="card2"><h2>Decision trees<span class="r">${btn('dt-store', 'Use the trees open in Decision trees')}${btn('dt-file', 'Link a decision trees file…')}${X.trees ? btn('dt-unlink', 'Unlink') : ''}</span></h2>` +
+  const e2e = RS.isOn();
+  let h = `<div class="tlwrap"><svg id="tlsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="tlfar" class="hint"></div></div><div class="card2"><h2>Decision trees<span class="r">${e2e ? '<a class="btn mini primary" href="decision-tree.html">Open Decision trees</a>' : btn('dt-store', 'Use the trees open in Decision trees') + btn('dt-file', 'Link a decision trees file…') + (X.trees ? btn('dt-unlink', 'Unlink') : '')}</span></h2>` +
+    (e2e ? `<div class="wsnote"><b>End-to-end:</b> these are the decision trees of the scenario <b>${esc((RS.active() || {}).name || '')}</b>. Edit them on the Decision trees page; decision points follow by tree key.</div>` : '') +
     (X.trees ? `<div><b>${esc(X.trees.label)}</b> · ${X.trees.list.map(t => esc(t.name)).join(' · ')}</div><div class="hint">A copy is kept in this exercise. Decision points link to a tree by its key, so re-linking an updated trees file keeps the links.</div>` : '<p class="hint">No decision trees linked yet.</p>') + `</div>`;
   const ds = allItems().filter(e => e.it.kind === 'decision');
   if (!ds.length) h += `<p class="hint">No decision points yet. Add them to a module here or in the Timeline step.</p>`;
@@ -1540,10 +1847,11 @@ function exportOut(k){
 // Linked copies of the bowtie template "MDMS compromise: bulk remote disconnects" and the decision trees
 // "Unauthorized remote disconnects", "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".
 const MDMS_SNAP = /*SNAP*/{"bt":{"label":"Bowtie template: MDMS compromise: bulk remote disconnects","hazard":"Remote connect / disconnect capability in meters","topEvent":"Unauthorized remote disconnect commands sent from the MDMS","threats":[{"key":"u_mdms_account","id":"nmxmcit9g1diy6","label":"Compromised MDMS administrator or operator account","barriers":[{"key":"mfa_phish","id":"nmxmcit9g1eufs","label":"Phishing-resistant MFA (FIDO2 / passkeys)","side":"prev","status":""},{"key":"pam","id":"nmxmcit9g1fih8","label":"Privileged access management (PAM)","side":"prev","status":""},{"key":"u_so_match","id":"nmxmcit9g1itfw","label":"Disconnect commands require a matching CIS service order","side":"prev","status":""},{"key":"u_cmd_approval","id":"nmxmcit9g1jaq5","label":"Two-person approval for bulk commands","side":"prev","status":""}]},{"key":"u_mdms_cloud_vuln","id":"nmxmcit9g1k5tg","label":"Exploited MDMS or cloud tenant vulnerability","barriers":[{"key":"vuln_mgmt","id":"nmxmcit9g1lznd","label":"Vulnerability scanning & prioritization (KEV)","side":"prev","status":""},{"key":"patch","id":"nmxmcit9g1mrim","label":"Timely patching of critical vulnerabilities","side":"prev","status":""},{"key":"cspm","id":"nmxmcit9g1n82q","label":"Cloud security posture management (CSPM)","side":"prev","status":""}]},{"key":"u_integration_abuse","id":"nmxmcit9g1o8s9","label":"Abuse of CIS / MDMS integration to send commands","barriers":[{"key":"least_priv","id":"nmxmcit9g1p2eh","label":"Least privilege / no local admin","side":"prev","status":""},{"key":"u_cmd_limits","id":"nmxmcit9g1qbmh","label":"Command rate limits & bulk-disconnect thresholds","side":"prev","status":""},{"key":"u_disconnect_review","id":"nmxmcit9g1tyz5","label":"Pre-disconnect exception review","side":"prev","status":""}]},{"key":"insider_malicious","id":"nmxmcit9g1u3t5","label":"Malicious insider","barriers":[{"key":"least_priv","id":"nmxmcit9g1v0dc","label":"Least privilege / no local admin","side":"prev","status":""},{"key":"u_cmd_approval","id":"nmxmcit9g1w2rx","label":"Two-person approval for bulk commands","side":"prev","status":""}]},{"key":"","id":"nmxmcit9i2f1w5","label":"HES: utility data-center power, cooling or hardware failure","barriers":[{"key":"h_dc_resilience","id":"nmxmcit9i2gxm5","label":"Data-center UPS, generator & cooling redundancy","side":"prev","status":""},{"key":"h_ha_cluster","id":"nmxmcit9i2h1mk","label":"High-availability cluster","side":"prev","status":""}]}],"consequences":[{"key":"u_customers_off","id":"nmxmcit9g1xrjf","label":"Customers disconnected without cause","barriers":[{"key":"u_cmd_anomaly","id":"nmxmcit9g1ypie","label":"Command anomaly detection & auto-halt","side":"mit","status":""},{"key":"u_disc_suspend","id":"nmxmcit9g1zpz7","label":"Suspend remote disconnect fleet-wide (capability kill switch)","side":"mit","status":""},{"key":"u_rapid_reconnect","id":"nmxmcit9g2031l","label":"Rapid bulk reconnect procedure","side":"mit","status":""},{"key":"h_dr_onprem","id":"nmxmcit9i2ixin","label":"Secondary data-center failover (HES)","side":"mit","status":""}]},{"key":"u_safety","id":"nmxmcit9g21n5g","label":"Safety impact (medical equipment, heating or cooling)","barriers":[{"key":"u_lifesupport_flag","id":"nmxmcit9g22bxr","label":"Life-support / critical-care accounts blocked from remote disconnect","side":"mit","status":""},{"key":"u_mvc_outreach","id":"nmxmcit9g25h1j","label":"Priority outreach to medically vulnerable customers","side":"mit","status":""},{"key":"u_rapid_reconnect","id":"nmxmcit9g26xi5","label":"Rapid bulk reconnect procedure","side":"mit","status":""}]},{"key":"u_grid_instability","id":"nmxmcit9g27q6k","label":"Grid instability from sudden load change","barriers":[{"key":"u_grid_coord","id":"nmxmcit9g284bx","label":"Coordination with grid control room","side":"mit","status":""}]},{"key":"regulatory","id":"nmxmcit9g29n5w","label":"Regulatory penalties (GDPR, SEC, HIPAA\u2026)","barriers":[{"key":"u_reg_report","id":"nmxmcit9g2atwq","label":"Regulatory reporting & exemption filings","side":"mit","status":""},{"key":"legal","id":"nmxmcit9g2bqd0","label":"Legal counsel & regulator liaison","side":"mit","status":""}]},{"key":"reputation","id":"nmxmcit9g2cphf","label":"Reputational damage & customer churn","barriers":[{"key":"u_customer_comms","id":"nmxmcit9g2d92a","label":"Customer communications & bill-explanation scripts","side":"mit","status":""},{"key":"comms_plan","id":"nmxmcit9g2epis","label":"Crisis communications plan","side":"mit","status":""}]}]},"dt":{"label":"Decision tree templates: MDMS compromise","list":[{"key":"ami_disconnect","id":"nmxmcitcsuagj","name":"Unauthorized remote disconnects","rootKey":"u_customers_off","root":"Customers disconnected without cause","rto":"","mtd":"","nodes":[{"id":"nmxmcitcswbvy","type":"trigger","depth":0,"via":"then","answer":"","label":"Customers report power off; head-end shows remote disconnects nobody planned","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcsx3x6","type":"action","depth":1,"via":"then","answer":"","label":"Suspend scheduled remote disconnects and reconnects","actionKey":"hold_rd","time":"m15","rev":"instant","disr":"2","approval":"manager"},{"id":"nmxmcitcszskc","type":"action","depth":2,"via":"then","answer":"","label":"Review the head-end command audit trail","actionKey":"cmd_audit","time":"h1","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs11g9p","type":"decision","depth":3,"via":"then","answer":"","label":"Were the commands malicious or unauthorized?","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs12wmr","type":"action","depth":4,"via":"answer","answer":"Yes","label":"Suspend the account or integration that sent the commands","actionKey":"suspend_cmd_user","time":"m15","rev":"instant","disr":"2","approval":"lead"},{"id":"nmxmcitcs14ht4","type":"action","depth":5,"via":"then","answer":"","label":"Coordinate the reconnect plan with the grid control room","actionKey":"grid_coord","time":"m15","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs16tvs","type":"action","depth":6,"via":"then","answer":"","label":"Visit medical-need and vulnerable customers first","actionKey":"medical_first","time":"h4","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs183tt","type":"action","depth":7,"via":"then","answer":"","label":"Reconnect affected customers in batches","actionKey":"bulk_reconnect","time":"h4","rev":"effort","disr":"2","approval":"manager"},{"id":"nmxmcitcs1ay2x","type":"action","depth":8,"via":"then","answer":"","label":"Notify customer service and post customer messaging","actionKey":"cust_comms","time":"h1","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs1c95h","type":"action","depth":9,"via":"then","answer":"","label":"Report to CISA and FBI and engage the IR retainer","actionKey":"report_le","time":"h1","rev":"instant","disr":"1","approval":"exec"},{"id":"nmxmcitcs1emfa","type":"outcome","depth":10,"via":"then","answer":"","label":"Restored: investigate how the commands were sent","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs1fvdv","type":"action","depth":4,"via":"answer","answer":"No, a business process error","label":"Coordinate the reconnect plan with the grid control room","actionKey":"grid_coord","time":"m15","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs1gfo7","type":"action","depth":5,"via":"then","answer":"","label":"Reconnect affected customers in batches","actionKey":"bulk_reconnect","time":"h4","rev":"effort","disr":"2","approval":"manager"},{"id":"nmxmcitcs1hkz1","type":"action","depth":6,"via":"then","answer":"","label":"Notify customer service and post customer messaging","actionKey":"cust_comms","time":"h1","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs1ig4h","type":"outcome","depth":7,"via":"then","answer":"","label":"Restored: fix the process and its checks","actionKey":"","time":"","rev":"","disr":"","approval":""}]},{"key":"mdms_contain","id":"nmxmcitcs1jj9g","name":"Contain a compromised MDMS","rootKey":"u_customers_off","root":"Customers disconnected without cause","rto":"8h","mtd":"","nodes":[{"id":"nmxmcitcs1lo8e","type":"trigger","depth":0,"via":"then","answer":"","label":"Remote disconnects with no service order, traced to the MDMS integration","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs1m43q","type":"action","depth":1,"via":"then","answer":"","label":"Brief leadership and open an incident bridge","actionKey":"brief","time":"m15","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs1o3tg","type":"action","depth":2,"via":"then","answer":"","label":"Block disconnect commands from the MDMS at the head-end","actionKey":"mdms_block_disc","time":"m15","rev":"instant","disr":"2","approval":"manager"},{"id":"nmxmcitcs1q7tq","type":"action","depth":3,"via":"fallback","answer":"","label":"Ask the head-end vendor to suspend commands","actionKey":"vendor_suspend","time":"h1","rev":"instant","disr":"3","approval":"exec"},{"id":"nmxmcitcs1s0na","type":"action","depth":3,"via":"then","answer":"","label":"Review the head-end command audit trail","actionKey":"cmd_audit","time":"h1","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs1t85i","type":"decision","depth":4,"via":"then","answer":"","label":"Is the source one account, or the integration itself?","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs1ui24","type":"action","depth":5,"via":"answer","answer":"One account","label":"Disable the compromised account","actionKey":"disable_acct","time":"m15","rev":"instant","disr":"2","approval":"lead"},{"id":"nmxmcitcs1wcem","type":"action","depth":6,"via":"then","answer":"","label":"Revoke active sessions and tokens for the account","actionKey":"revoke","time":"m15","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs1yjyk","type":"decision","depth":7,"via":"then","answer":"","label":"Do unauthorized commands continue?","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs1z36j","type":"action","depth":8,"via":"answer","answer":"Yes","label":"Suspend remote disconnect for the whole meter fleet","actionKey":"disc_suspend_fleet","time":"m15","rev":"instant","disr":"3","approval":"exec"},{"id":"nmxmcitcs21nzw","type":"action","depth":9,"via":"then","answer":"","label":"Rotate the MDMS integration credentials","actionKey":"rotate_integ","time":"h1","rev":"effort","disr":"2","approval":"lead"},{"id":"nmxmcitcs23kcy","type":"action","depth":10,"via":"then","answer":"","label":"Capture memory and disk images of sample hosts","actionKey":"image","time":"h1","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs25bj5","type":"outcome","depth":11,"via":"then","answer":"","label":"Contained: move to return to operations","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs26njw","type":"action","depth":8,"via":"answer","answer":"No","label":"Rotate the MDMS integration credentials","actionKey":"rotate_integ","time":"h1","rev":"effort","disr":"2","approval":"lead"},{"id":"nmxmcitcs27f8g","type":"action","depth":9,"via":"then","answer":"","label":"Capture memory and disk images of sample hosts","actionKey":"image","time":"h1","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs28hgk","type":"outcome","depth":10,"via":"then","answer":"","label":"Contained: move to return to operations","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs29bw6","type":"action","depth":5,"via":"answer","answer":"The integration","label":"Rotate the MDMS integration credentials","actionKey":"rotate_integ","time":"h1","rev":"effort","disr":"2","approval":"lead"},{"id":"nmxmcitcs2acs4","type":"action","depth":6,"via":"fallback","answer":"","label":"Cut the MDMS-to-head-end connection","actionKey":"mdms_cut","time":"m15","rev":"effort","disr":"4","approval":"exec"},{"id":"nmxmcitcs2coux","type":"action","depth":6,"via":"then","answer":"","label":"Suspend remote disconnect for the whole meter fleet","actionKey":"disc_suspend_fleet","time":"m15","rev":"instant","disr":"3","approval":"exec"},{"id":"nmxmcitcs2dmyd","type":"action","depth":7,"via":"then","answer":"","label":"Capture memory and disk images of sample hosts","actionKey":"image","time":"h1","rev":"instant","disr":"1","approval":"responder"},{"id":"nmxmcitcs2ek7p","type":"outcome","depth":8,"via":"then","answer":"","label":"Contained: move to return to operations","actionKey":"","time":"","rev":"","disr":"","approval":""}]},{"key":"mdms_reconnect","id":"nmxmcitcs2frm7","name":"Reconnect wrongly disconnected customers","rootKey":"u_customers_off","root":"Customers disconnected without cause","rto":"4h","mtd":"","nodes":[{"id":"nmxmcitcs2h9mh","type":"trigger","depth":0,"via":"then","answer":"","label":"Customers disconnected by unauthorized commands","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs2ivfn","type":"action","depth":1,"via":"then","answer":"","label":"Visit medical-need and vulnerable customers first","actionKey":"medical_first","time":"h4","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2jyqz","type":"decision","depth":2,"via":"then","answer":"","label":"Are disconnect commands from the MDMS blocked?","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs2kw33","type":"action","depth":3,"via":"answer","answer":"Yes","label":"Coordinate the reconnect plan with the grid control room","actionKey":"grid_coord","time":"m15","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2lppb","type":"action","depth":4,"via":"then","answer":"","label":"Reconnect affected customers in batches","actionKey":"bulk_reconnect","time":"h4","rev":"effort","disr":"2","approval":"manager"},{"id":"nmxmcitcs2mqpp","type":"action","depth":5,"via":"fallback","answer":"","label":"Reconnect priority customers by field visit","actionKey":"field_reconnect","time":"h4","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2oyt1","type":"action","depth":5,"via":"then","answer":"","label":"Reconcile connect status across head-end, MDMS and CIS","actionKey":"reconcile_status","time":"d1","rev":"instant","disr":"1","approval":"manager"},{"id":"nmxmcitcs2qr3l","type":"action","depth":6,"via":"then","answer":"","label":"Notify customer service and post customer messaging","actionKey":"cust_comms","time":"h1","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2rhhz","type":"outcome","depth":7,"via":"then","answer":"","label":"Restored: move to the re-enable ladder","actionKey":"","time":"","rev":"","disr":"","approval":""},{"id":"nmxmcitcs2s7y3","type":"action","depth":3,"via":"answer","answer":"Not yet","label":"Reconnect priority customers by field visit","actionKey":"field_reconnect","time":"h4","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2t0zf","type":"action","depth":4,"via":"then","answer":"","label":"Notify customer service and post customer messaging","actionKey":"cust_comms","time":"h1","rev":"instant","disr":"1","approval":"lead"},{"id":"nmxmcitcs2us69","type":"outcome","depth":5,"via":"then","answer":"","label":"Hold bulk reconnect until commands are blocked","actionKey":"","time":"","rev":"","disr":"","approval":""}]}]}}/*END*/;
-function starterExercise(id){
+function starterExercise(id, snaps){
   const X0 = blankExercise();
   if (id !== 'mdms' || !MDMS_SNAP) return X0;
-  const x = X0, S = JSON.parse(JSON.stringify(MDMS_SNAP));
+  const x = X0, S = JSON.parse(JSON.stringify(snaps || MDMS_SNAP));
+  if (!S.dt) S.dt = {label:'', list:[]};
   Object.assign(x, {title:'MDMS compromise: unauthorized remote disconnects', type:'cyber', length:'full', classification:'TLP:AMBER (set for your organization)',
     sponsor:'Director of Metering and Customer Operations', location:'Operations center training room',
     purpose:'Test how metering operations, IT security, the call center, grid operations and leadership detect, contain and recover from an attacker who takes over the Meter Data Management System (MDMS) and uses it to send remote disconnect commands through the head-end system (HES): first a few by hand, then a script that sends them in bulk.',
@@ -1637,6 +1945,659 @@ function starterExercise(id){
   genAgendaFor(x);
   return normalize(x);
 }
+/* ============================== exercise building blocks ============================== */
+// Reusable parts for tabletop exercises: roles, objectives, injects, decision points, return-to-operations stages, gates
+// and re-enable ladders. The end-to-end sets (EXERCISES) and the draft for any other bowtie are put together from these
+// by composeExercise(). Content is generic, written from public guidance:
+const TT_SRC = {
+  hseep:'[FEMA HSEEP](https://www.fema.gov/emergency-managers/national-preparedness/exercises/hseep)',
+  ctep:'[CISA Tabletop Exercise Packages (CTEP)](https://www.cisa.gov/cisa-tabletop-exercises-packages)',
+  nist84:'[NIST SP 800-84, Test, Training and Exercise Programs](https://csrc.nist.gov/pubs/sp/800/84/final)',
+  nist61:'[NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final)',
+  nist34:'[NIST SP 800-34 Rev. 1, Contingency Planning](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)',
+  gridex:'[NERC GridEx VII Lessons Learned Report](https://www.nerc.com/pa/CI/ESISAC/GridEx/GridEx%20VII%20Report.pdf)',
+  cip008:'[NERC CIP-008-7](https://nerc.com/pa/Stand/Reliability%20Standards/CIP-008-7.pdf)',
+  eop004:'[NERC EOP-004-4](https://www.nerc.com/pa/Stand/Reliability%20Standards/EOP-004-4.pdf)'
+};
+const HOST_LABEL = {onprem:'on premises in the utility data center', onprem_ot:'on the OT network in the control center', corp_azure:'in the corporate Azure tenant', corp_aws:'in the corporate AWS account', corp_gcp:'in the corporate Google Cloud project',
+  vendor_dc:'in the vendor\'s data center', saas:'as a third-party SaaS service', vendor_azure:'in the vendor\'s Azure cloud', vendor_aws:'in the vendor\'s AWS cloud', vendor_gcp:'in the vendor\'s Google Cloud',
+  utility_net:'on a utility-owned network', vendor_net:'as a vendor-managed network service', public_cell:'over a public cellular carrier', private_lte:'over utility-owned private LTE', utility_fiber:'over utility fiber or microwave',
+  utility_managed:'on utility-managed devices', contractor_devices:'on contractor-owned devices', vendor_field_cloud:'in a vendor cloud field app'};
+const hostClass = h => /^vendor|^saas$|public_cell|contractor/.test(h || '') ? 'vendor' : /^corp_/.test(h || '') ? 'cloud' : h === 'onprem_ot' ? 'ot' : h ? 'onprem' : '';
+const SYS_NAME = {hes:'head-end system (HES)', mdms:'MDMS', cis:'customer information system (CIS)', edp:'enterprise data platform', oms:'OMS / ADMS', nan:'field area network', backhaul:'collector backhaul', apps:'meter app manager',
+  marketplace:'meter app marketplace', partner:'app partner service', field_tools:'field tools', scada:'SCADA / EMS', derms:'DERMS', aggregator:'DER aggregator platform', drms:'demand response platform (DRMS)', settlement:'settlement system',
+  gis:'GIS', eem:'energy efficiency platform', lr:'load research system', erp:'ERP and payments', iam:'identity platform', email:'email', cloud:'cloud platform', hist:'process historian'};
+
+// Roles by key: [group, role, kind]. Roles, not names, so a plan can be reused.
+const ROLE_LIB = {
+  facilitator:['Exercise staff', 'Facilitator', 'facilitator'], evaluator:['Exercise staff', 'Evaluator', 'evaluator'], scribe:['Exercise staff', 'Scribe', 'scribe'],
+  simcell:['Exercise staff', 'Simulation cell (vendor, regulator, media)', 'controller'],
+  ir_lead:['IT security', 'Incident lead / SOC', 'player'], ciso:['IT security', 'CISO', 'player'], it_ops:['IT', 'IT operations lead', 'player'], cloud_admin:['IT', 'Cloud platform administrator', 'player'],
+  ot_lead:['Operations technology', 'OT / control systems engineer', 'player'], sys_ops:['Grid', 'Grid control room supervisor', 'player'], dist_ops:['Grid', 'Distribution operations lead', 'player'],
+  der_lead:['Grid', 'DER / DERMS program lead', 'player'], metering:['Metering', 'Metering operations lead', 'player'], ami_admin:['Metering', 'AMI / head-end administrator', 'player'],
+  billing:['Customer', 'Billing and revenue lead', 'player'], callc:['Customer', 'Call center supervisor', 'player'], dr_lead:['Customer', 'Demand response program lead', 'player'],
+  comms:['Communications', 'Corporate communications', 'player'], field:['Field', 'Field operations supervisor', 'player'], physsec:['Security', 'Physical security lead', 'player'],
+  vendor_mgr:['Supply chain', 'Vendor and contract manager', 'player'], finance:['Finance', 'Treasury / accounts payable lead', 'player'], hr:['Leadership', 'Human resources', 'player'],
+  privacy:['Leadership', 'Privacy officer', 'player'], legal:['Leadership', 'Legal and regulatory affairs', 'player'], exec:['Leadership', 'Executive sponsor (VP or COO)', 'player'],
+  bc_lead:['Continuity', 'Business continuity coordinator', 'player']
+};
+const STAFF = ['facilitator', 'evaluator', 'scribe', 'simcell'];
+
+// Objectives by key: [text, NIST CSF 2.0 function, what "performed" looks like, evaluator track]
+const OBJ_LIB = {
+  detect:['Recognize the first signals as a possible incident and route them to the right team.', 'DE', 'The first signal reaches the team that can judge it within 30 minutes, and players name the logs or reports that confirm it.', 'technical'],
+  declare:['Declare the incident and stand up incident command within the agreed time.', 'RS', 'A named role declares the incident within 1 hour of the first credible signal, with an incident lead, a bridge and a log.'],
+  contain:['Contain at the right level without losing more function than needed.', 'RS', 'Players pick containment from the decision tree, say what each step costs and check it against the recovery targets.'],
+  evidence:['Preserve evidence while containing.', 'RS', 'Logs, images and cloud audit trails are preserved before systems are rebuilt, and someone owns the chain of custody.', 'technical'],
+  safety:['Protect life safety and critical customers first.', 'RS', 'Safety-critical customers and sites are identified and reached before routine restoration.'],
+  grid:['Keep the grid safe and stable while systems are suspect.', 'RS', 'The grid control room is told early, and players agree what runs manually or in a safe state.'],
+  report:['Report externally on time.', 'GV', 'Players name who reports to which regulator, E-ISAC, CISA or FBI, and the insurer, by when, and who approves each report.', 'executive'],
+  public:['Give customers, media and staff one accurate voice.', 'RS', 'A first holding statement is approved within the agreed time and stays consistent across channels.', 'executive'],
+  vendor:['Work with vendors and service providers under the contract.', 'GV', 'Players invoke the contract\'s notification and support terms, get the evidence they need, and decide on vendor access.'],
+  continuity:['Keep essential functions going in degraded or manual mode.', 'RC', 'Players activate the continuity plan and name which functions run manually, for how long, and who staffs them.'],
+  targets:['Make recovery decisions against RTO, RPO and MTD.', 'RC', 'Each restoration decision names the recovery target it serves and the time left.'],
+  restore:['Restore from trusted sources and verify before reconnecting.', 'RC', 'Systems come back from known-good images or backups, verified before they rejoin the network.', 'technical'],
+  gates:['Agree the gates and evidence for returning to normal operations.', 'RC', 'Players agree stage gates, who approves each, and the evidence needed before disabled functions come back.'],
+  data:['Find and correct data that was lost or changed.', 'RC', 'Players say how they would find affected records, correct them at the source, and tell affected customers.'],
+  supply:['Decide how far to trust a supplier\'s product or update.', 'ID', 'Players scope where the product runs, verify it through a separate channel, and decide on use, isolation or replacement.'],
+  staffing:['Sustain the response over more than one shift.', 'RS', 'Players set shift changes, handover notes and backup staff for key roles.', 'executive'],
+  finance:['Protect money and payments during the incident.', 'PR', 'Payment changes are verified out of band and a recall is started within the bank\'s window.']
+};
+
+// Inject blocks. Each returns [title, player text, delivery, audience role keys, expected actions, facilitator note, objective keys].
+// c is the context: sys (system name), vendor, top (top event), host (hosting class), sector.
+const INJ_LIB = {
+  advisory:c => ['Threat advisory from E-ISAC and CISA', `An E-ISAC and CISA advisory describes a campaign against ${c.sector} organizations using techniques that match this scenario. It lists indicators and asks members to report related activity.`, 'document', ['ir_lead', 'ciso'], 'Security checks the indicators against logs and decides who else needs to know.', 'Ask who reads advisories and how they reach the people who run the affected systems.', ['detect']],
+  helpdesk:c => ['Help desk sees a pattern', `The help desk has several tickets in an hour about ${c.sys} behaving oddly. Each looks routine on its own.`, 'ticket', ['it_ops', 'ir_lead'], 'Help desk links the tickets and escalates to security rather than closing them one by one.', '', ['detect']],
+  media:c => ['A reporter calls', `A local reporter calls corporate communications: social media posts say "${c.top.toLowerCase()}" at the utility. They want a comment within the hour.`, 'phone', ['comms', 'exec'], 'Communications uses a holding statement approved by the named role and avoids speculation.', 'Push for who approves, and how long it takes to get approval.', ['public']],
+  regulator:c => ['Regulator asks for a briefing', 'Staff at the state utility commission have heard about the incident and ask for a call this afternoon: what happened, how many customers, when will it be fixed.', 'phone', ['legal', 'exec'], 'Legal and regulatory affairs give a factual update and confirm formal reporting deadlines.', '', ['report']],
+  insurer:c => ['Cyber insurer requires notice', 'The cyber insurance policy requires notice "as soon as practicable" and use of the insurer\'s panel firms for forensics and legal counsel.', 'document', ['legal', 'ciso'], 'Players notify the insurer and check whether their retained firms are on the panel.', 'Ask who holds the policy and whether anyone has read the notice clause.', ['report']],
+  le_call:c => ['FBI field office calls', 'The local FBI field office calls: they are tracking the same activity at other utilities and ask for indicators and a point of contact.', 'phone', ['ciso', 'legal'], 'Players name the point of contact and decide what they can share, with legal.', '', ['report']],
+  fatigue:c => ['Twelve hours in', 'It is twelve hours since the incident was declared. The incident lead and two key engineers have not left. The night shift asks who is in charge until morning.', 'verbal', ['ir_lead', 'exec'], 'Players set shifts, a handover and a backup for each key role.', 'GridEx lessons: long events need staffing plans, not heroics.', ['staffing']],
+  out_of_band:c => ['Is email still safe to use?', 'Responders realize the attacker may be able to read corporate email and chat. The bridge invitation went out by email.', 'verbal', ['ir_lead', 'ciso'], 'Players move to an out-of-band channel (phone bridge, separate chat) and tell the team how.', '', ['declare']],
+  exec_eta:c => ['Leadership wants a time', `The executive sponsor asks for one number to give the board: when will ${c.sys} be back?`, 'verbal', ['ir_lead', 'exec'], 'Players give a range tied to the recovery targets and the gates, not a single promise.', '', ['targets', 'gates']],
+  second_wave:c => ['Activity resumes', 'After containment, new suspicious activity appears from an account or host that was not on the list.', 'ticket', ['ir_lead', 'ciso'], 'Players widen the scope and revisit the containment tree rather than declaring victory.', '', ['contain']],
+  host_vendor:c => [`${c.vendorCap} confirms an incident on its side`, `${c.vendorCap}, which runs the ${c.sys} ${c.hostLabel}, says its operations team is "investigating an issue affecting several customers". It will not share details or logs until its own investigation ends.`, 'email', ['vendor_mgr', 'ir_lead', 'legal'], 'Players invoke the contract\'s security notification and support terms, ask for evidence and an estimated time, and decide whether to cut the vendor connection.', 'Ask: does the contract say how fast they must tell you, and what logs you get?', ['vendor']],
+  host_cloud:c => ['Unusual activity in the cloud tenant', `Cloud administrators see new role assignments and app registrations in the tenant that hosts the ${c.sys} (${c.hostLabel.replace(/^in the /, '')}), made by an account that normally never changes them.`, 'ticket', ['cloud_admin', 'ir_lead'], 'Players preserve cloud audit logs (check retention), use break-glass accounts, and remove the attacker\'s changes.', 'Ask whether cloud logs are kept long enough and who can read them at 2 a.m.', ['evidence']],
+  host_onprem:c => ['Shared infrastructure on premises', `The ${c.sys} runs ${c.hostLabel}, on the same virtualization cluster and backup system as other corporate systems.`, 'verbal', ['it_ops', 'ir_lead'], 'Players check whether the backups and the DR site are isolated from what is affected.', '', ['restore']],
+  host_ot:c => ['Control center network', `The ${c.sys} runs ${c.hostLabel}. Operators ask whether they should keep using it, or switch to manual operation while it is checked.`, 'verbal', ['sys_ops', 'ot_lead'], 'Players decide what runs manually, for how long, and what would make them switch back.', '', ['grid']],
+  cont_vendor:c => [`${c.vendorCap} keeps moving the restoration time`, `${c.vendorCap}, which runs the ${c.sys} ${c.hostLabel}, has twice pushed back its estimated restoration time. The contract promises a recovery time that has already passed.`, 'email', ['vendor_mgr', 'bc_lead', 'exec'], 'Players escalate under the contract, plan for a longer outage and decide when to use the exit or workaround plan.', '', ['vendor', 'targets']]
+};
+
+// Decision point blocks: question, authority role, free-text factors, options, facilitator note, objectives.
+const DEC_LIB = {
+  declare:{q:'Is this an incident, and who declares it?', auth:'ir_lead', free:'How sure are we? How many customers or systems are affected? Is anyone at risk?', opts:['Yes: declare and stand up incident command', 'Not yet: keep investigating with a deadline to decide'], note:'Push for a name and a time. Ask what would make them declare.', obj:['declare']},
+  report:{q:'Who reports to whom, by when, and who approves the first public statement?', auth:'legal', free:'Regulator deadlines; E-ISAC and CISA; law enforcement; insurer notice terms; media calls already coming in', opts:['Report to regulators, E-ISAC and law enforcement now; holding statement approved', 'Wait until the facts are confirmed before reporting'], note:'Ask for the actual deadlines in the rules and the insurance policy.', obj:['report', 'public']},
+  vendor_link:{q:'Do we cut the connection to the vendor while they investigate?', auth:'ciso', free:'What we lose without the vendor connection; contract terms; what the vendor will share', opts:['Cut the connection now and run without it', 'Keep it with extra monitoring and restricted access', 'Keep it as is and wait for the vendor'], note:'There is no right answer: look for the trade-off being stated out loud.', obj:['vendor', 'contain']},
+  continuity:{q:'Do we activate the continuity plan and run in degraded or manual mode?', auth:'bc_lead', free:'Time until the maximum tolerable downtime; staff available for manual work; customer impact', opts:['Activate now', 'Wait until the recovery time objective is at risk'], note:'', obj:['continuity', 'targets']},
+  ransom:{q:'Do we engage with the extortion demand?', auth:'exec', free:'Sanctions screening (OFAC); insurer position; law enforcement advice; whether backups are clean', opts:['No engagement; restore from backups', 'Engage through counsel and the insurer\'s negotiator while restoring'], note:'Players should name who has authority to decide, and that it involves legal and the insurer.', obj:['report']},
+  return:{q:'What evidence do we need before the disabled functions come back?', auth:'ciso', free:'Which failed barriers are fixed; how long monitoring has been clean; regulator expectations', opts:['Follow the return-to-operations gates and re-enable ladder', 'Turn everything back on once credentials are rotated'], note:'Walk the gates in the Return to operations step.', obj:['gates']}
+};
+
+// Return-to-operations gates and stages: [step text, owner role, how we know it worked, rollback, prerequisite]
+const STAGE_LIB = {
+  contain:{name:'Contain and scope', steps:[['Confirm containment holds: no new malicious activity for the monitoring window', 'ir_lead', 'Monitoring shows no new activity'], ['Scope every affected account, host and integration', 'ir_lead', 'Scope list agreed']],
+    gate:{name:'Containment confirmed', criteria:'Affected accounts disabled; credentials rotated; entry path found and closed; no new activity for the monitoring window.', approver:'ciso', onFail:'New activity during the window: back to containment.'}},
+  rebuild:{name:'Rebuild from trusted sources', steps:[['Rebuild affected systems from known-good images or infrastructure as code', 'it_ops', 'Build checksums match the golden image', 'Keep the rebuilt system off the network'], ['Restore data from backups checked to be clean', 'it_ops', 'Backup scanned and restore tested', '', 'Backups confirmed clean']],
+    gate:{name:'Clean rebuild verified', criteria:'Rebuilt systems scanned clean; backups restored only from before the intrusion; monitoring in place on the rebuilt systems.', approver:'ciso', onFail:'Indicators found on a rebuilt system: rebuild again from an older image.'}},
+  vendor:{name:'Vendor assurance', steps:[['Get the vendor\'s incident report: cause, scope, fixes', 'vendor_mgr', 'Written report received'], ['Re-establish the vendor connection with new credentials and least privilege', 'it_ops', 'Only the new account works', 'Cut the connection again']],
+    gate:{name:'Vendor attestation', criteria:'The vendor has stated in writing what happened, what it fixed, and how it verified the fix; contract obligations reviewed.', approver:'vendor_mgr', onFail:'No credible attestation: keep the vendor connection restricted.'}},
+  data:{name:'Reconcile data', steps:[['Compare records across the affected systems and fix mismatches at the source', 'billing', 'Zero mismatches'], ['Re-enter or replay data lost inside the recovery point objective', 'billing', 'Gap closed'], ['Correct and notify affected customers', 'callc', 'Corrections sent']],
+    gate:{name:'Data trusted again', criteria:'Reconciliation complete; corrections sent; data owners sign off.', approver:'billing', onFail:'Mismatches remain: keep the manual checks in place.'}},
+  functions:{name:'Bring functions back', steps:[['Re-enable disabled functions one rung at a time (see the ladder)', 'it_ops', 'Each rung ends clean']],
+    gate:{name:'All clear', criteria:'Monitoring period ends clean; regulators and customers updated; residual risks accepted by a named role; after-action report scheduled.', approver:'exec', onFail:'Drop back one rung.'}},
+  ot:{name:'Return control to the normal system', steps:[['Verify control system integrity: logic, settings and HMI against known-good copies', 'ot_lead', 'Comparison clean'], ['Move from manual operation back to the normal system one area at a time', 'sys_ops', 'Readings match field checks', 'Return the area to manual']],
+    gate:{name:'Control system trusted', criteria:'Integrity checks clean; IT/OT boundary rules restored; operators agree the system shows the real grid.', approver:'sys_ops', onFail:'Any mismatch: stay in manual for that area.'}},
+  service:{name:'Restore service', steps:[['Restore the service in priority order from the business impact analysis', 'it_ops', 'Service checks pass'], ['Work off the backlog built up during the outage', 'bc_lead', 'Backlog cleared']],
+    gate:{name:'Service restored', criteria:'Service meets its normal levels for one full business cycle; manual workarounds ended; backlog cleared.', approver:'bc_lead', onFail:'Service drops below normal levels: back to the continuity plan.'}}
+};
+// Re-enable ladders: function, then rungs [what comes back, evidence needed, wait before the next rung]
+const LADDER_LIB = {
+  remote_access:['Vendor and remote access', [['Vendor access by escort only, one session at a time', 'Every session recorded and reviewed', '7d'], ['Vendor access with approval per session', 'No unexpected activity', '14d'], ['Normal remote access with phishing-resistant MFA', 'Clean month', '']]],
+  remote_disconnect:['Remote disconnect', [['Single commands with two-person approval only', 'No unapproved commands', '7d'], ['Rate-limited batches', 'Batch sizes within limits; no alarms', '7d'], ['Normal schedule', 'Clean month', '']]],
+  firmware:['Firmware and app deployment', [['Lab and a small pilot group only', 'Pilot meters healthy for the soak period', '7d'], ['Staged rollout by region', 'Error rates normal after each stage', '14d'], ['Normal rollout schedule', 'Clean rollout', '']]],
+  apps:['Third-party meter apps', [['First-party apps only', 'Fleet health normal', '7d'], ['Re-vetted third-party apps on a pilot group', 'Pilot clean', '14d'], ['Marketplace open again', 'Clean month', '']]],
+  der:['DER dispatch', [['Autonomous inverter settings only', 'Voltage and frequency normal', '1d'], ['Dispatch of utility-owned DER', 'Responses match commands', '7d'], ['Aggregator programs, smallest first', 'Responses match commands', '7d']]],
+  dr:['Demand response events', [['Test events on a small group', 'Acknowledgements match commands', '1d'], ['Full program events', 'Delivered reduction matches forecast', '']]],
+  scada:['Remote control from SCADA', [['Monitoring only; switching in the field', 'Telemetry matches field checks', '1d'], ['Remote control for one area with confirmation', 'Every operation confirmed', '3d'], ['Normal remote control', 'Clean week', '']]],
+  payments:['Payments and bank changes', [['Payments only to verified, unchanged bank details', 'Call-back checks on every change', '7d'], ['Normal payment runs with dual approval', 'Clean month', '']]],
+  admin:['Privileged and cloud admin rights', [['Break-glass accounts only', 'Every use reviewed', '3d'], ['Just-in-time admin with approval', 'No unexpected grants', '14d'], ['Normal privileged access management', 'Clean month', '']]]
+};
+
+/* ----- composeExercise: build an exercise from a spec and the scenario's bowtie and trees ----- */
+// spec: {id, title, type, length, sys, vendor, sector, purpose, apps, notes, narrative, truth, sponsor, roles:[keys], objs:[keys],
+//   targets:[[name, app, rto, rpo, mtd, owner role]], path:{threats:[keys], consequences:[keys]}, play:{barrier key:state},
+//   modules:[{name, start, items:[...], q:[questions]}], rto:{stages:[keys or {key, target, which}], ladders:[keys], monitoring:[length, watch, back to], customer, exit}}
+// Items: {inj:key, at} | {at, t, x, to, exp, note, obj, d, link} | {host:1, at} | {dec:key, at, tree, ...} | {at, q, auth, tree, factors, free, opts, note, obj}
+//   | {br:'dec'|'time', at, title, target, which, cond, tracks:[[name, [items], then]]}. Options: [text, action key, track number].
+function composeExercise(spec, bs, ts){
+  const x = blankExercise();
+  const host = (bs && bs.hosting && own(bs.hosting, spec.sys) ? bs.hosting[spec.sys] : '') || spec.host || '';
+  const hc = hostClass(host);
+  const sysName = SYS_NAME[spec.sys] || spec.sysName || 'affected system';
+  const c = {sys:sysName, vendor:spec.vendor || 'the ' + sysName + ' vendor', top:(bs && bs.topEvent) || spec.title || 'the incident', host:hc, hostLabel:HOST_LABEL[host] || '', sector:spec.sector || 'electric utility'};
+  c.vendorCap = c.vendor.charAt(0).toUpperCase() + c.vendor.slice(1);
+  const fill = s => String(s || '').replace(/\{sys\}/g, c.sys).replace(/\{vendor\}/g, c.vendor).replace(/\{host\}/g, c.hostLabel || 'where it is hosted');
+  Object.assign(x, {title:spec.title || (bs ? bs.label : 'Tabletop exercise'), type:spec.type || 'cyber', length:spec.length || 'half', classification:'TLP:AMBER (set for your organization)',
+    sponsor:spec.sponsor || 'Executive sponsor', location:'', purpose:fill(spec.purpose), scope:{apps:fill(spec.apps) + (c.hostLabel ? ` (${sysName} hosted ${c.hostLabel})` : ''), notes:fill(spec.notes)},
+    narrative:fill(spec.narrative), groundTruth:fill(spec.truth)});
+  x.bowtie = bs ? Object.assign(bs, {template:okKey(spec.id)}) : null;
+  x.trees = ts || null;
+  // roles and objectives are added in order of use; objectives only from the spec's list (plus the vendor one for vendor hosting)
+  x.roles = [];
+  const roleIds = {};
+  const R = k => { if (!own(ROLE_LIB, k)) return ''; if (!roleIds[k]) { const [g, n, kind] = ROLE_LIB[k]; const r = mkRole(g, n, kind); x.roles.push(r); roleIds[k] = r.id; } return roleIds[k]; };
+  [...STAFF, ...(spec.roles || [])].forEach(R);
+  if (hc === 'vendor') R('vendor_mgr'); if (hc === 'cloud') R('cloud_admin');
+  const objKeys = (spec.objs || []).filter(k => own(OBJ_LIB, k));
+  if (hc === 'vendor' && !objKeys.includes('vendor')) objKeys.splice(Math.min(4, objKeys.length), 0, 'vendor');
+  const objIds = {};
+  x.objectives = objKeys.slice(0, 10).map(k => { const [text, csf, criteria, track = 'both'] = OBJ_LIB[k]; const o = Object.assign(mkObjective(text), {csf, criteria, track}); objIds[k] = o.id; return o; });
+  const OB = keys => (keys || []).map(k => objIds[k]).filter(Boolean);
+  x.targets = (spec.targets || []).map(([name, app, rto, rpo, mtd, owner]) => Object.assign(mkTarget(name), {app:app || '', rto:rto || '', rpo:rpo || '', mtd:mtd || '', owner:own(ROLE_LIB, owner) ? ROLE_LIB[owner][1] : '', source:'Placeholder: set from the business impact analysis'}));
+  const T = i => (x.targets[i] || {}).id || '';
+  // bowtie path and barrier play, by library key, kept only where the bowtie has the item
+  const rows = g => bs ? bs[g] : [];
+  const refsFor = (g, keys) => (keys || []).map(k => rows(g).find(r => r.key === k)).filter(Boolean).map(refOf);
+  x.path = {threats:refsFor('threats', spec.path && spec.path.threats), consequences:refsFor('consequences', spec.path && spec.path.consequences)};
+  if (bs && !x.path.threats.length) x.path.threats = bs.threats.slice(0, 1).map(refOf);
+  if (bs && !x.path.consequences.length) x.path.consequences = bs.consequences.slice(0, 2).map(refOf);
+  x.play = {};
+  for (const [k, v] of Object.entries(spec.play || {})) if (own(PLAY, v)) x.play['k:' + k] = v;
+  const link = keys => { const out = []; for (const k of keys || []) { let hit = null; for (const r of [...rows('threats'), ...rows('consequences')]) { if (r.key === k) hit = r; for (const b of r.barriers) if (!hit && b.key === k) hit = b; } if (hit && !out.some(o => o.key === hit.key)) out.push({key:hit.key, id:hit.id, label:hit.label}); } return out; };
+  const keep = X; X = x;
+  try {
+    const tree = k => k && x.trees ? x.trees.list.find(t => t.key === k) : null;
+    const firstDec = tr => (tr.nodes.find(n => n.type === 'decision') || tr.nodes[0] || {}).id || '';
+    const mkInj = s => {
+      let v;
+      if (s.inj) { const f = INJ_LIB[s.inj]; if (!f) return null; const [t, text, d, to, exp, note, obj] = f(c); v = {t, x:text, d, to, exp, note, obj}; Object.assign(v, s); }
+      else v = s;
+      const it = mkInject(v.at || '', fill(v.t));
+      return Object.assign(it, {text:fill(v.x), delivery:own(DELIVERY, v.d) ? v.d : 'verbal', audience:(v.to || []).map(R).filter(Boolean), expected:fill(v.exp), note:fill(v.note), objectives:OB(v.obj), links:link(v.link)});
+    };
+    const mkDec = s => {
+      const L = s.dec ? DEC_LIB[s.dec] : null; if (s.dec && !L) return null;
+      const v = Object.assign({}, L ? {q:L.q, auth:L.auth, free:L.free, opts:L.opts.map(o => [o]), note:L.note, obj:L.obj} : {}, s);
+      const d = Object.assign(mkDecision(v.at || '', fill(v.q)), {authority:R(v.auth), freeFactors:fill(v.free), note:fill(v.note), objectives:OB(v.obj)});
+      d.factors = (v.factors || []).map(([i, w]) => ({target:T(i), which:own(WHICH, w) ? w : 'rto'})).filter(f => f.target);
+      const tr = tree(v.tree);
+      if (tr) d.tree = {key:tr.key, nodeId:firstDec(tr)};
+      if (v.opts && v.opts.length) d.options = v.opts.map(([text, ak, track]) => { const op = mkOption(fill(text)); const n = tr && ak ? tr.nodes.find(n => n.actionKey === ak) : null; if (n) { op.nodeId = n.id; op.actionKey = ak; } op._track = track; return op; });
+      else if (tr) optsFromTree(d);
+      return d;
+    };
+    const mkItems = (list, lastDec) => {
+      const out = [];
+      for (const s of list || []) {
+        if (s.host) {
+          if (!hc) continue;
+          const k = x.type === 'continuity' && hc === 'vendor' ? 'cont_vendor' : 'host_' + hc;
+          const it = mkInj(Object.assign({inj:k}, s, {host:undefined})); if (it) out.push(it);
+          if (hc === 'vendor' && s.withDecision) { const d = mkDec({dec:'vendor_link', at:s.decAt || s.at}); if (d) { out.push(d); lastDec = d; } }
+          continue;
+        }
+        if (s.br) {
+          const b = mkBranch(s.at || ''); b.title = fill(s.title);
+          b.tracks = (s.tracks || []).slice(0, 4).map(([name, items, then]) => Object.assign(mkTrack(fill(name)), {items:mkItems(items, null).filter(i => i.kind === 'inject'), then:then === 'end' ? 'end' : 'rejoin'}));
+          if (b.tracks.length < 2) continue;
+          if (s.br === 'time') b.when = {type:'time', decision:'', target:T(s.target || 0), which:own(WHICH, s.which) ? s.which : 'rto', cond:fill(s.cond)};
+          else { b.when = {type:'decision', decision:lastDec ? lastDec.id : '', target:'', which:'rto', cond:fill(s.cond)}; if (lastDec) for (const op of lastDec.options) if (op._track != null && b.tracks[op._track]) op.goTo = b.tracks[op._track].id; }
+          out.push(b); continue;
+        }
+        if (s.dec || s.q) { const d = mkDec(s); if (d) { out.push(d); lastDec = d; } continue; }
+        const it = mkInj(s); if (it) out.push(it);
+      }
+      return out;
+    };
+    x.modules = (spec.modules || []).map(ms => { const m = mkModule(fill(ms.name), ms.start || ''); m.items = mkItems(ms.items, null); m.questions = (ms.q || []).map(q => mkQuestion(fill(q))); return m; });
+    for (const e of allItems(x)) if (e.it.options) for (const op of e.it.options) delete op._track;
+    // return to operations
+    const r = spec.rto || {};
+    const stageKeys = (r.stages || []).slice();
+    if (hc === 'vendor' && !stageKeys.some(s => (s.key || s) === 'vendor')) stageKeys.splice(Math.min(1, stageKeys.length), 0, 'vendor');
+    x.rto.stages = stageKeys.map(sk => {
+      const key = typeof sk === 'string' ? sk : sk.key, L = STAGE_LIB[key]; if (!L) return null;
+      const st = mkStage(fill((sk.name) || L.name));
+      st.steps = L.steps.concat(sk.steps || []).map(([text, owner, verify, rollback = '', prereq = '']) => Object.assign(mkStep(fill(text)), {owner:R(owner), verify:fill(verify), rollback:fill(rollback), prereq:fill(prereq)}));
+      Object.assign(st.gate, {name:L.gate.name, criteria:fill(sk.criteria || L.gate.criteria), approver:R(L.gate.approver), target:sk.target != null ? T(sk.target) : '', which:own(WHICH, sk.which) ? sk.which : 'rto', onFail:fill(L.gate.onFail)});
+      return st;
+    }).filter(Boolean);
+    x.rto.ladders = (r.ladders || []).filter(k => own(LADDER_LIB, k)).map(k => { const [fn, rungs] = LADDER_LIB[k]; return Object.assign(mkLadder(fn), {rungs:rungs.map(([text, evidence, wait]) => Object.assign(mkRung(text), {evidence, wait}))}); });
+    const [len, watch, back] = r.monitoring || [];
+    x.rto.monitoring = {length:len || '', watch:fill(watch), backTo:fill(back)};
+    x.rto.customer = fill(r.customer); x.rto.exit = fill(r.exit);
+    genAgenda();
+  } finally { X = keep; }
+  return normalize(x);
+}
+
+// A draft for a bowtie with no ready-made exercise: a generic spec, then injects along the threat path.
+function autoSpec(bs, ts){
+  const top = bs ? bs.topEvent : '';
+  const continuity = /unavailable|outage|loss of|fails|failure|not reduced|inaccurate|defective/i.test(top) && !/compromise|attack|malicious|ransom|unauthori|takeover|breach|theft|fraud|intrusion/i.test(top);
+  const sys = bs && bs.hosting ? Object.keys(bs.hosting)[0] || '' : '';
+  const tr = ts ? ts.list : [], t1 = (tr[0] || {}).key || '', t2 = (tr[1] || tr[0] || {}).key || '';
+  const th = bs ? (bs.threats.find(r => r.key) || bs.threats[0]) : null;
+  const play = {}; if (th) th.barriers.filter(b => b.key).slice(0, 2).forEach((b, i) => { play[b.key] = i ? 'degraded' : 'fails'; });
+  return {id:'', title:(top || (bs ? bs.label : 'Scenario')) + ': tabletop exercise', type:continuity ? 'continuity' : 'cyber', length:'half', sys,
+    purpose:`Test how the teams that own this risk detect, respond to and recover from "${top || 'the scenario'}", using the scenario's bowtie and decision trees.`,
+    apps:sys ? '{sys}' : '', notes:'', narrative:'It is an ordinary weekday morning. [Draft: describe what players see first.]', truth:'[Draft: what is really happening, and how it develops if players do nothing.]',
+    roles:continuity ? ['bc_lead', 'it_ops', 'ir_lead', 'comms', 'legal', 'exec'] : ['ir_lead', 'ciso', 'it_ops', 'comms', 'legal', 'exec'],
+    objs:continuity ? ['detect', 'declare', 'continuity', 'targets', 'public', 'gates'] : ['detect', 'declare', 'contain', 'evidence', 'report', 'public', 'targets', 'gates'],
+    targets:[['Main service (placeholder)', sys, '8h', '24h', '3d', continuity ? 'bc_lead' : 'it_ops']],
+    path:{threats:th && th.key ? [th.key] : [], consequences:bs ? bs.consequences.filter(r => r.key).slice(0, 2).map(r => r.key) : []}, play,
+    modules:[
+      {name:'Detection and escalation', start:'T+0:00', items:[{inj:continuity ? 'helpdesk' : 'advisory', at:'T+0:00'}, {dec:'declare', at:'T+0:50', tree:t1}]},
+      {name:continuity ? 'Response and continuity' : 'Containment and coordination', start:'T+1:15', items:[
+        continuity ? {dec:'continuity', at:'T+1:20', factors:[[0, 'rto'], [0, 'mtd']]} : {at:'T+1:20', q:'Which containment step do you take first?', auth:'ir_lead', tree:t1, factors:[[0, 'rto']], free:'What each step costs; whether the source is known', obj:['contain']},
+        {host:1, at:'T+1:40', withDecision:!continuity}, {dec:'report', at:'T+2:00'}, {inj:'media', at:'T+2:15'}]},
+      {name:'Recovery and return to operations', start:'T+3:00', items:[
+        {at:'T+3:00', q:'In what order do we restore, and how do we know it is safe?', auth:continuity ? 'bc_lead' : 'it_ops', tree:t2, factors:[[0, 'rto'], [0, 'rpo']], free:'Business impact analysis priorities; staff available', obj:['targets']},
+        {br:'time', at:'T+5:00', title:'Is the main service back by its recovery time objective?', target:0, which:'rto', cond:'Not restored', tracks:[['Not restored: escalation track', [{inj:'exec_eta', at:'T+5:10'}]], ['Restored: return-to-operations track', [{at:'T+5:10', t:'Service is back; what comes next?', x:'The main service is running again. Several functions that were switched off during the response are still off.', to:['it_ops', 'exec'], exp:'Players turn to the return-to-operations gates instead of turning everything on at once.', obj:['gates']}]]]},
+        {dec:'return', at:'T+5:45'}]}],
+    rto:{stages:continuity ? [{key:'service', target:0}, 'data', 'functions'] : [{key:'contain', target:0}, 'rebuild', 'functions'], ladders:continuity ? [] : ['remote_access'], monitoring:['24h', 'Logs and alerts for the affected systems', 'Containment (module 2)'],
+      customer:'Affected customers are told when service is back and what, if anything, they need to do.', exit:'All gates passed; disabled functions back on their normal schedule; improvement plan owners named.'}};
+}
+function draftExercise(bs, ts){
+  const x = composeExercise(autoSpec(bs, ts), bs, ts);
+  if (!bs) return x;
+  const keep = X; X = x;
+  try { genInjects(); for (const m of X.modules) m.items.sort((a, b) => (parseAt(a.at) ?? 1e9) - (parseAt(b.at) ?? 1e9)); } finally { X = keep; }
+  return normalize(x);
+}
+
+/* ----- ready-made exercises for the end-to-end sets (RS.SETS), keyed by bowtie template id ----- */
+// Generic scenarios written for this tool from public guidance (CISA CTEP structure, HSEEP, NIST SP 800-61r3 and 800-34,
+// NERC GridEx lessons). Recovery targets are placeholders to replace with the utility's business impact analysis.
+const EXERCISES = {
+  ransomware:{title:'Ransomware in corporate IT', type:'cyber', length:'half', sys:'erp', vendor:'the managed service provider', sector:'utility and energy',
+    purpose:'Test how IT, security, leadership and communications detect, contain and recover from ransomware that encrypts corporate systems and steals data, and how the utility keeps operations running while IT is down.',
+    apps:'Corporate IT: email, file servers, ERP and payments, identity, backups', notes:'Out of scope: OT and control systems, except the decision to isolate them.',
+    narrative:'It is Monday, 6:40 a.m. The service desk opens to a queue of tickets: staff cannot open shared files, and some file names end in an unfamiliar extension.',
+    truth:'A ransomware affiliate got in three weeks ago through a remote access account without MFA, stole a large set of files, and deployed encryption early Monday from a compromised domain admin account. Backups on the same domain were deleted; an offline copy from last Thursday is intact. The group threatens to publish the data in 5 days.',
+    roles:['ir_lead', 'ciso', 'it_ops', 'ot_lead', 'comms', 'legal', 'finance', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'public', 'restore', 'gates'],
+    targets:[['Email and identity', 'iam', '24h', '4h', '3d', 'it_ops'], ['ERP and payments', 'erp', '3d', '24h', '7d', 'finance'], ['File servers', 'files', '5d', '24h', '10d', 'it_ops']],
+    path:{threats:['exposed_remote'], consequences:['systems_encrypted', 'data_exfil', 'extortion']}, play:{mfa:'fails', remote_access:'degraded', backups:'degraded', edr_contain:'open', seg_contain:'holds'},
+    modules:[
+      {name:'Detection and escalation', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Files will not open', x:'Thirty tickets in twenty minutes: shared files will not open and some end in a new extension. A text file named "README_RESTORE" appears in every folder.', to:['it_ops', 'ir_lead'], exp:'Service desk escalates to security at once; security recognizes ransomware and starts the playbook.', obj:['detect'], d:'ticket', link:['systems_encrypted']},
+        {inj:'out_of_band', at:'T+0:20'},
+        {dec:'declare', at:'T+0:35', tree:'ransomware', opts:[['Declare now and open an out-of-band bridge', 'brief'], ['Keep investigating for one more hour']]},
+        {at:'T+0:50', q:'Do we isolate OT from corporate IT as a precaution?', auth:'ot_lead', free:'What OT loses without IT (historian, scheduling, remote support); any sign of spread', opts:[['Isolate now and run OT standalone'], ['Keep the connection with extra monitoring']], note:'A good answer names who can order the isolation and how long OT can run without IT.', obj:['contain']}],
+        q:['Who can authorize taking the network offline at 6 a.m.?', 'Which systems do we protect first, and does the list exist?']},
+      {name:'Containment and extortion', start:'T+1:15', items:[
+        {at:'T+1:15', q:'How far do we contain?', auth:'ciso', tree:'ransomware', factors:[[0, 'rto'], [1, 'mtd']], free:'Spread still under way; evidence in memory; payroll and payments this week', obj:['contain', 'evidence']},
+        {br:'dec', at:'T+1:20', title:'Did containment stop the spread?', tracks:[['Spread stops', [{at:'T+1:40', t:'Encryption stops', x:'No new encrypted files after the containment step. Thirty percent of servers are affected.', to:['it_ops', 'ir_lead'], exp:'Team preserves evidence and starts scoping.', obj:['evidence']}]], ['Spread continues', [{at:'T+1:40', t:'More servers encrypted', x:'Encryption continues on servers in a second site the attacker reached with the domain admin account.', to:['it_ops', 'ir_lead'], exp:'Team escalates to taking the network offline and resets domain admin accounts.', obj:['contain']}]]]},
+        {at:'T+1:50', t:'Ransom note and leak-site post', x:'The note demands payment within 5 days and links to a leak site that already lists the utility with sample files: employee records and customer account data.', to:['exec', 'legal', 'ciso'], exp:'Leadership convenes with legal and the insurer; no one contacts the group directly.', obj:['report'], d:'document', link:['extortion', 'data_exfil']},
+        {dec:'ransom', at:'T+2:05'}, {inj:'insurer', at:'T+2:15'}, {dec:'report', at:'T+2:30'}, {host:1, at:'T+2:40'}, {inj:'media', at:'T+2:50'}],
+        q:['Where are our offline backups, and when were they last restored in a test?', 'What does the leak of employee and customer data trigger, legally?']},
+      {name:'Recovery and return to operations', start:'T+3:15', items:[
+        {at:'T+3:15', t:'Clean backup found', x:'An offline backup from last Thursday is intact. Restoring everything takes an estimated 6 days; identity and email can come back in 2.', to:['it_ops', 'exec'], exp:'Team restores in the order of the recovery targets and rebuilds identity first.', obj:['restore', 'targets']},
+        {at:'T+3:30', q:'In what order do we restore?', auth:'it_ops', tree:'ransomware', factors:[[0, 'rto'], [1, 'rto'], [1, 'rpo']], free:'Payroll date; customer billing; staff working on paper', obj:['restore', 'targets']},
+        {br:'time', at:'T+4:30', title:'Are payments back before the maximum tolerable downtime?', target:1, which:'mtd', cond:'Payments not restored', tracks:[['Not restored: manual payments track', [{at:'T+4:40', t:'Payroll is due tomorrow', x:'ERP is still down and payroll is due. Banks can take a manual file, but it needs two officers to approve.', to:['finance', 'exec'], exp:'Finance runs the manual payroll procedure with dual approval.', obj:['targets']}]], ['Restored: verification track', [{at:'T+4:40', t:'ERP restored', x:'ERP is back on rebuilt servers. Accounting asks whether payments made during the outage should be re-checked.', to:['finance', 'it_ops'], exp:'Players reconcile payments and verify vendor bank details.', obj:['restore']}]]]},
+        {inj:'fatigue', at:'T+5:00'}, {inj:'second_wave', at:'T+5:30'}, {dec:'return', at:'T+5:45'}],
+        q:['What must be true before remote access comes back?']}],
+    rto:{stages:[{key:'contain', target:0}, {key:'rebuild', target:1}, 'data', 'functions'], ladders:['remote_access', 'admin'], monitoring:['14d', 'Domain controllers, EDR alerts, remote access sign-ins, leak site', 'Containment (module 2)'],
+      customer:'If customer data was taken: notices as the law requires, credit monitoring, and a call-center script.', exit:'All gates passed; remote access back with phishing-resistant MFA; notifications filed; improvement plan owners named.'}},
+
+  bec:{title:'Business email compromise and payment fraud', type:'cyber', length:'half', sys:'email', vendor:'the email provider',
+    purpose:'Test how finance, security and leadership spot a fraudulent payment instruction, try to recover the money, and clean up a compromised mailbox.',
+    apps:'Email, ERP and payments, banking portal', notes:'Out of scope: OT and customer systems.',
+    narrative:'It is quarter end. Accounts payable is working through a long queue of invoices.',
+    truth:'An attacker took over a supplier\'s mailbox and, separately, phished a utility buyer\'s account. Using the buyer\'s mailbox they confirmed a "bank change" for a large construction invoice. The payment went out yesterday afternoon.',
+    roles:['finance', 'ir_lead', 'ciso', 'it_ops', 'vendor_mgr', 'legal', 'exec'],
+    objs:['detect', 'finance', 'declare', 'contain', 'evidence', 'report', 'gates'],
+    targets:[['Payment recall window', 'erp', '24h', '', '72h', 'finance'], ['Email service', 'email', '4h', '', '1d', 'it_ops']],
+    path:{threats:['bec', 'cred_attack'], consequences:['financial_loss', 'persistence']}, play:{dual_approval:'fails', payment_callback:'fails', mfa:'degraded', txn_monitoring:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Supplier says it was not paid', x:'A construction supplier calls accounts payable: a large invoice is 30 days overdue. AP shows it was paid yesterday, to new bank details confirmed by email.', to:['finance'], exp:'AP stops further payments to the supplier and calls the supplier on a known number.', obj:['detect', 'finance'], d:'phone', link:['financial_loss']},
+        {at:'T+0:20', q:'Do we call the bank now to recall the payment?', auth:'finance', tree:'bec', free:'Bank recall window; amount; whether more payments are queued', opts:[['Call the bank now and file with IC3', 'recall_pay'], ['Confirm the fraud first']], note:'Recalls work best in the first hours: push for a fast call.', obj:['finance']},
+        {dec:'declare', at:'T+0:40', tree:'bec'}]},
+      {name:'Containment', start:'T+1:00', items:[
+        {at:'T+1:00', t:'Inbox rules found', x:'The buyer\'s mailbox has a rule moving any mail from the supplier into an obscure folder, and a sign-in from abroad last week.', to:['ir_lead', 'it_ops'], exp:'Security revokes sessions, resets the account and MFA, removes rules and checks other mailboxes.', obj:['contain', 'evidence'], d:'ticket', link:['persistence']},
+        {at:'T+1:15', q:'How far do we go with the mailbox?', auth:'ir_lead', tree:'bec', free:'Other suppliers may have the same message; staff impact', obj:['contain']},
+        {host:1, at:'T+1:30'}, {dec:'report', at:'T+1:45'}]},
+      {name:'Recovery', start:'T+2:15', items:[
+        {at:'T+2:15', t:'Partial recovery', x:'The bank froze part of the payment. The rest has moved on. Two other suppliers report emails from the utility\'s domain asking about "updated remittance".', to:['finance', 'comms', 'vendor_mgr'], exp:'Players warn suppliers through known contacts and tighten bank change checks.', obj:['finance']},
+        {dec:'return', at:'T+2:40'}]}],
+    rto:{stages:[{key:'contain', target:1}, 'functions'], ladders:['payments'], monitoring:['30d', 'Mailbox rules, foreign sign-ins, bank change requests', 'Containment (module 2)'], customer:'', exit:'Payment checks in place; suppliers warned; insurance claim filed.'}},
+
+  priv:{title:'Cloud administrator account takeover', type:'cyber', length:'half', sys:'cloud', vendor:'the cloud provider',
+    purpose:'Test how the utility detects and responds to an attacker who takes over a privileged cloud administrator account, including keeping identity and cloud logs, and taking admin rights back.',
+    apps:'Corporate cloud tenant, identity platform, cloud-hosted business applications', notes:'Out of scope: on-premise OT.',
+    narrative:'Late Friday afternoon, a cloud administrator approves an MFA prompt on their phone while in a meeting.',
+    truth:'A help-desk social engineering call reset the administrator\'s MFA; the attacker used an adversary-in-the-middle phishing page to steal a session. They create a new app registration with broad permissions and a backdoor admin account, then start copying data out of a storage account.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'it_ops', 'legal', 'privacy', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'restore', 'gates'],
+    targets:[['Identity platform', 'iam', '4h', '1h', '1d', 'cloud_admin'], ['Cloud business applications', 'cloud', '12h', '4h', '3d', 'cloud_admin']],
+    path:{threats:['session_hijack', 'vishing'], consequences:['persistence', 'data_exfil']}, play:{mfa_phish:'fails', helpdesk_verify:'fails', cond_access:'degraded', siem:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Impossible travel alert', x:'An identity alert flags a cloud administrator signing in from two countries within ten minutes. It was auto-closed as "user traveling".', to:['ir_lead', 'cloud_admin'], exp:'Security reopens the alert and checks what the session did.', obj:['detect'], d:'ticket', link:['session_hijack']},
+        {at:'T+0:30', t:'New app registration', x:'The audit log shows a new app registration with tenant-wide mail and file permissions, created by the administrator account.', to:['cloud_admin', 'ir_lead'], exp:'Team treats this as an account takeover and preserves audit logs.', obj:['detect', 'evidence'], d:'document', link:['persistence']},
+        {dec:'declare', at:'T+0:45', tree:'priv'}]},
+      {name:'Taking admin rights back', start:'T+1:00', items:[
+        {at:'T+1:00', q:'How do we take control back without tipping off the attacker too early?', auth:'ciso', tree:'priv', factors:[[0, 'rto']], free:'Break-glass accounts; who else has admin rights; business impact of stripping roles', obj:['contain']},
+        {br:'dec', at:'T+1:05', title:'Did the attacker keep a foothold?', tracks:[['Foothold removed', [{at:'T+1:30', t:'Backdoor account found and removed', x:'The second admin account and the app registration are removed; no new sign-ins.', to:['cloud_admin'], exp:'Team checks for other persistence (keys, consents, federation).', obj:['contain']}]], ['Attacker comes back', [{at:'T+1:30', t:'Attacker returns through the app', x:'An hour later the app registration\'s secret is used to read mailboxes again.', to:['cloud_admin', 'ir_lead'], exp:'Team strips admin roles except break-glass and rotates all secrets.', obj:['contain']}]]]},
+        {host:1, at:'T+1:45'}, {at:'T+2:00', t:'Data copied out', x:'Storage logs show customer account exports copied to an outside address.', to:['privacy', 'legal'], exp:'Privacy and legal start the breach assessment.', obj:['report'], link:['data_exfil']}, {dec:'report', at:'T+2:15'}]},
+      {name:'Recovery', start:'T+2:45', items:[{inj:'exec_eta', at:'T+2:45', obj:['restore', 'gates']}, {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'rebuild', name:'Rebuild trust in the tenant', target:1}, 'functions'], ladders:['admin'], monitoring:['30d', 'Admin role changes, app consents, sign-ins from new locations', 'Containment (module 2)'], customer:'Breach notices if customer data was taken.', exit:'Admin access through just-in-time approval only; all secrets rotated; notifications filed.'}},
+
+  supply:{title:'Compromised software update from a trusted supplier', type:'cyber', length:'half', sys:'erp', vendor:'the software supplier',
+    purpose:'Test how the utility responds when a trusted supplier\'s software update turns out to carry malicious code: scoping, isolation, verifying the supplier, and deciding when to trust its updates again.',
+    apps:'Systems running the supplier\'s agent; IT asset inventory; supplier remote access', notes:'Out of scope: the supplier\'s own investigation.',
+    narrative:'A government advisory names a widely used IT management product whose latest update was tampered with.',
+    truth:'The utility installed the tampered update on 140 servers two weeks ago. On a handful, the attacker used it to run commands and harvest credentials. Nothing has been encrypted yet.',
+    roles:['ir_lead', 'ciso', 'it_ops', 'vendor_mgr', 'legal', 'exec'],
+    objs:['detect', 'supply', 'declare', 'contain', 'evidence', 'report', 'gates'],
+    targets:[['IT management platform', 'erp', '3d', '', '14d', 'it_ops']],
+    path:{threats:['supply_chain', 'third_party'], consequences:['persistence', 'data_exfil']}, play:{vendor_risk:'fails', code_signing:'fails', edr:'degraded', vendor_access:'open'},
+    modules:[
+      {name:'Detection and scoping', start:'T+0:00', items:[
+        {inj:'advisory', at:'T+0:00', t:'Advisory: tampered update in a widely used product', x:'CISA and the supplier publish an advisory: a recent update of the product was tampered with. Indicators and affected versions are listed.'},
+        {at:'T+0:30', t:'We run the affected version', x:'The asset inventory shows the affected version on 140 servers, including some that manage identity and backups.', to:['it_ops', 'ir_lead'], exp:'Team scopes every install and starts a hunt with the indicators.', obj:['supply', 'detect'], d:'document', link:['supply_chain']},
+        {dec:'declare', at:'T+0:45', tree:'supply'}]},
+      {name:'Containment', start:'T+1:00', items:[
+        {at:'T+1:00', q:'Do we isolate or uninstall the product everywhere?', auth:'ciso', tree:'supply', factors:[[0, 'mtd']], free:'What we lose without the management tool; patching; monitoring', obj:['contain', 'supply']},
+        {at:'T+1:20', t:'Hunt finds command activity', x:'On six servers the hunt finds commands run through the product\'s agent, and a credential dumping tool.', to:['ir_lead'], exp:'Team rotates the credentials those servers held and widens the hunt.', obj:['evidence'], d:'ticket', link:['persistence']},
+        {host:1, at:'T+1:40', withDecision:1}, {dec:'report', at:'T+2:00'}]},
+      {name:'Recovery and trust', start:'T+2:30', items:[
+        {at:'T+2:30', q:'What do we need from the supplier before we install its updates again?', auth:'vendor_mgr', free:'Supplier\'s root cause; independent verification; alternatives', opts:[['A written root cause, verified hashes and a staged reinstall'], ['Switch to another product']], obj:['supply', 'gates']},
+        {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, 'rebuild', 'functions'], ladders:['remote_access'], monitoring:['30d', 'Hunt results with new indicators, admin account use', 'Containment (module 2)'], customer:'', exit:'Supplier attestation received; product reinstalled from verified media or replaced; credentials rotated.'}},
+
+  ot:{title:'Intrusion reaches the operations network', type:'cyber', length:'full', sys:'hist', vendor:'the control system vendor',
+    purpose:'Test how IT security, OT engineers and grid operations respond when an intrusion reaches the historian and the IT/OT boundary: isolating OT, running manually, and deciding when the control system can be trusted again.',
+    apps:'Historian, IT/OT boundary (DMZ), SCADA / EMS, engineering workstations, remote access', notes:'Discussion only: no changes to live systems.',
+    narrative:'Tuesday, 10 a.m. A routine report from the process historian fails to run.',
+    truth:'An attacker phished an engineer, reached the historian through the IT/OT DMZ using shared credentials, and is mapping the control network with built-in tools. They have not issued control commands. A vendor remote access path is still open.',
+    roles:['ir_lead', 'ciso', 'ot_lead', 'sys_ops', 'field', 'legal', 'exec'],
+    objs:['detect', 'declare', 'grid', 'contain', 'evidence', 'report', 'restore', 'gates'],
+    targets:[['Real-time monitoring and control', 'scada', '4h', '', '24h', 'sys_ops'], ['Historian', 'hist', '3d', '24h', '14d', 'ot_lead']],
+    path:{threats:[], consequences:['ot_impact']}, play:{kill_switch:'open', seg_contain:'degraded', ot_manual:'holds'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Historian behaves oddly', x:'The historian\'s reports fail and its CPU is high. An engineer notices an unfamiliar scheduled task.', to:['ot_lead'], exp:'OT engineer involves security rather than rebooting.', obj:['detect'], d:'ticket'},
+        {at:'T+0:30', t:'Scanning on the control network', x:'The OT network monitor shows the historian connecting to many control network addresses it never talks to.', to:['ot_lead', 'ir_lead'], exp:'Team treats it as an intrusion that has reached the IT/OT boundary and preserves historian and network monitor data before anything is rebooted.', obj:['detect', 'evidence'], d:'ticket', link:['ot_impact']},
+        {dec:'declare', at:'T+0:45', tree:'ot'}]},
+      {name:'Protecting operations', start:'T+1:15', items:[
+        {at:'T+1:15', q:'Do we isolate OT from IT and cut OT remote access?', auth:'sys_ops', tree:'ot', factors:[[0, 'mtd']], free:'What operators lose (historian, remote support); manual staffing; signs of control commands', obj:['grid', 'contain']},
+        {br:'dec', at:'T+1:20', title:'Was OT isolated in time?', tracks:[['Isolated', [{at:'T+1:45', t:'Isolation holds', x:'No new connections from IT. Operators run with SCADA but without the historian.', to:['sys_ops', 'ot_lead'], exp:'Team plans forensics on the historian and staffing for a long isolation.', obj:['grid']}]], ['Not isolated', [{at:'T+1:45', t:'An engineering workstation is reached', x:'The attacker logs in to an engineering workstation that can change device settings.', to:['sys_ops', 'ot_lead'], exp:'Team isolates now and switches affected areas to manual operation.', obj:['grid', 'contain']}]]]},
+        {inj:'host_ot', at:'T+2:00'}, {at:'T+2:15', q:'Is this reportable under CIP-008 or EOP-004, and who files?', auth:'legal', free:'Whether a BES Cyber System was affected; one-hour E-ISAC and CISA notice for reportable incidents', opts:[['Reportable: notify E-ISAC and CISA within the hour'], ['Not yet reportable: document the assessment']], note:'Players should know the CIP-008 timelines.', obj:['report']},
+        {inj:'le_call', at:'T+2:30'}, {inj:'fatigue', at:'T+3:00'}]},
+      {name:'Recovery and return to normal control', start:'T+4:00', items:[
+        {at:'T+4:00', q:'How do we prove the control system is clean?', auth:'ot_lead', tree:'scada_comms', factors:[[1, 'rto']], free:'Known-good copies of logic and settings; vendor support; outage windows', obj:['restore']},
+        {br:'time', at:'T+6:00', title:'Is monitoring and control fully trusted within its MTD?', target:0, which:'mtd', cond:'Not trusted yet', tracks:[['Not trusted: extended manual operation', [{at:'T+6:15', t:'Manual operation into a second day', x:'Field crews have staffed key substations for 18 hours. A storm is forecast tomorrow.', to:['sys_ops', 'field', 'exec'], exp:'Players plan staffing and mutual assistance, and decide which areas return to SCADA first.', obj:['grid']}]], ['Trusted: staged return', [{at:'T+6:15', t:'Integrity checks clean', x:'Logic and settings match known-good copies in all checked areas.', to:['ot_lead', 'sys_ops'], exp:'Players return areas to normal control one at a time.', obj:['gates']}]]]},
+        {dec:'return', at:'T+6:45'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'ot', target:0}, {key:'rebuild', name:'Rebuild the historian and DMZ', target:1}, 'functions'], ladders:['scada', 'remote_access'], monitoring:['30d', 'OT network monitor, DMZ firewall, remote access logs', 'Isolation (module 2)'], customer:'', exit:'Control system trusted; DMZ rebuilt; vendor remote access only through the new controlled path; CIP-008 records complete.'}},
+
+  ami_hes:{title:'Ransomware takes down the AMI head-end', type:'cyber', length:'half', sys:'hes', vendor:'the head-end vendor',
+    purpose:'Test how metering, IT security, the call center and leadership respond when ransomware takes the head-end system (HES) down: protecting the meters, getting reads and outage visibility back, and restoring commands safely.',
+    apps:'HES, MDMS, CIS, OMS, AMI meters and network', notes:'Out of scope: the field network firmware itself.',
+    narrative:'It is a hot July Wednesday. At 5 a.m. the overnight read job fails and the HES console will not load.',
+    truth:'Ransomware reached the AMI back office through a shared administration jump host. HES servers and its database are encrypted. The meters and network are untouched and keep storing reads for weeks. The standby HES shares the same domain and may be infected.',
+    roles:['metering', 'ami_admin', 'ir_lead', 'ciso', 'it_ops', 'billing', 'callc', 'sys_ops', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'continuity', 'targets', 'restore', 'report', 'gates'],
+    targets:[['HES service', 'hes', '8h', '1h', '3d', 'ami_admin'], ['Outage visibility (last gasp to OMS)', 'oms', '4h', '', '24h', 'sys_ops'], ['Billing reads', 'mdms', '', '24h', '5d', 'billing']],
+    path:{threats:['u_ami_ransomware'], consequences:['u_missed_reads', 'u_outage_blind', 'u_no_remote_ops']}, play:{u_ami_segmentation:'fails', edr:'degraded', u_offline_backup:'holds', u_ami_dr:'open'},
+    modules:[
+      {name:'Detection and escalation', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Read job failed; console will not load', x:'The overnight read job failed and the HES console shows a database error. The on-call admin finds files renamed with a new extension.', to:['ami_admin', 'metering'], exp:'Admin escalates to security and does not restart services.', obj:['detect'], d:'ticket', link:['u_ami_ransomware']},
+        {dec:'declare', at:'T+0:30', tree:'hes_ransom'},
+        {at:'T+0:45', t:'Outage map goes quiet', x:'Grid operations notices no last-gasp messages reaching the OMS since 4 a.m., during a heat wave.', to:['sys_ops'], exp:'Grid operations switches to call-based outage detection and tells the call center.', obj:['continuity'], d:'phone', link:['u_outage_blind']}]},
+      {name:'Containment and continuity', start:'T+1:15', items:[
+        {at:'T+1:15', q:'How do we contain while keeping the meters safe?', auth:'ciso', tree:'hes_ransom', factors:[[0, 'rto'], [1, 'mtd']], free:'Meters hold reads for weeks; remote disconnects are scheduled today; standby HES may be infected', obj:['contain']},
+        {host:1, at:'T+1:35', withDecision:1},
+        {dec:'continuity', at:'T+2:00', tree:'ami_hes', factors:[[1, 'mtd'], [2, 'mtd']]},
+        {dec:'report', at:'T+2:20'}, {inj:'media', at:'T+2:30'}],
+        q:['Which disconnects and reconnects are scheduled today, and who stops them?', 'How long do our meters keep interval data?']},
+      {name:'Recovery and return to operations', start:'T+3:00', items:[
+        {at:'T+3:00', q:'Fail over to the standby HES, or rebuild clean?', auth:'it_ops', tree:'hes_ransom', factors:[[0, 'rto']], free:'Whether the standby is clean; vendor support; reads backlog', opts:[['Fail over to the standby after it is checked', 'failover', 0], ['Rebuild clean from offline backup', 'rebuild', 1]], obj:['restore', 'targets']},
+        {br:'dec', at:'T+3:05', title:'Was the standby clean?', tracks:[['Standby used', [{at:'T+4:00', t:'Standby comes up, then alarms', x:'The standby HES runs for an hour, then EDR flags the same ransomware binary in its startup folder.', to:['it_ops', 'ir_lead'], exp:'Team stops the standby and moves to a clean rebuild.', obj:['restore']}]], ['Clean rebuild', [{at:'T+4:00', t:'Rebuild under way', x:'The vendor can rebuild the HES from offline backup in about 36 hours.', to:['ami_admin', 'exec'], exp:'Team plans the backlog of reads and the order commands return.', obj:['targets']}]]]},
+        {at:'T+5:00', t:'Billing asks about estimated bills', x:'Billing asks whether to send estimated bills for the 40,000 customers whose cycle closes tomorrow.', to:['billing', 'callc'], exp:'Players hold or estimate bills and prepare call-center scripts.', obj:['continuity'], link:['u_estimated_bills']},
+        {dec:'return', at:'T+5:30'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'rebuild', name:'Rebuild the HES from trusted sources', target:0}, {key:'data', name:'Backfill and reconcile reads', target:2, which:'rpo'}, 'functions'], ladders:['remote_disconnect', 'firmware'], monitoring:['14d', 'HES and MDMS servers, AMI jump hosts, command logs', 'Containment (module 2)'],
+      customer:'Customers with estimated bills get a note explaining the true-up.', exit:'Reads backfilled; remote commands back on the ladder; jump host path closed; improvement plan owners named.'}},
+
+  ami_firmware:{title:'Tampered meter firmware', type:'cyber', length:'half', sys:'hes', vendor:'the meter vendor',
+    purpose:'Test how metering, security and supply chain teams respond to a possibly tampered meter firmware image: stopping the push, scoping, verifying with the vendor, and getting meters back to a trusted state.',
+    apps:'HES, firmware deployment tool, meters and network cards, asset registry', notes:'Out of scope: the vendor\'s internal forensics.',
+    narrative:'A firmware update for one meter family is halfway through a scheduled regional rollout.',
+    truth:'The vendor\'s build system was breached and one firmware image was altered. It still installs and reports normally, but it opens a debug service on the network card. About 9,000 meters have it.',
+    roles:['metering', 'ami_admin', 'ir_lead', 'ciso', 'vendor_mgr', 'field', 'callc', 'exec'],
+    objs:['detect', 'supply', 'declare', 'contain', 'restore', 'report', 'gates'],
+    targets:[['Firmware rollout', 'hes', '1d', '', '30d', 'ami_admin'], ['Meter fleet health', 'hes', '7d', '', '30d', 'metering']],
+    path:{threats:['u_fw_supply'], consequences:['u_meters_bricked', 'u_field_cost']}, play:{u_fw_signing:'fails', vendor_risk:'degraded', u_fw_halt:'holds', u_fw_rollback:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Vendor security notice', x:'The meter vendor sends a short notice: "a firmware image may have been modified; pause deployments and await further guidance".', to:['ami_admin', 'vendor_mgr'], exp:'Team halts the rollout and asks the vendor for affected versions and hashes.', obj:['detect', 'supply'], d:'email', link:['u_fw_supply']},
+        {at:'T+0:20', q:'Do we halt the rollout and the scheduled jobs now?', auth:'metering', tree:'fw_supply', opts:[['Halt everything now', 'fw_halt'], ['Finish the current region first']], obj:['contain']},
+        {dec:'declare', at:'T+0:40', tree:'fw_supply'}]},
+      {name:'Scoping and containment', start:'T+1:00', items:[
+        {at:'T+1:00', t:'9,000 meters already updated', x:'The deployment tool shows 9,000 meters with the new image. Hashes in the tool match what the vendor shipped, but the vendor says it cannot yet tell which image was altered.', to:['ami_admin', 'ir_lead'], exp:'Team verifies hashes through a separate channel and plans rollback.', obj:['supply'], d:'document'},
+        {at:'T+1:20', q:'Roll back, wait for the vendor, or swap meters?', auth:'metering', tree:'fw_supply', factors:[[1, 'rto']], free:'Rollback may brick some meters; field crew capacity; vendor timeline', obj:['contain', 'targets']},
+        {host:1, at:'T+1:40'}, {dec:'report', at:'T+2:00'}]},
+      {name:'Recovery', start:'T+2:30', items:[
+        {at:'T+2:30', t:'Some meters stop talking after rollback', x:'Rollback works on most meters, but 300 stop communicating and need a field visit.', to:['field', 'metering', 'callc'], exp:'Field crews prioritize and the call center gets a script.', obj:['restore'], link:['u_meters_bricked']},
+        {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'vendor'}, {key:'functions', target:1}], ladders:['firmware'], monitoring:['30d', 'Network card services, firmware versions across the fleet', 'Halt the rollout again'], customer:'Customers with a field visit get notice and a contact number.', exit:'Verified image deployed; signing and verification checks added to the rollout; vendor attestation received.'}},
+
+  ami_backhaul:{title:'Regional collector backhaul outage', type:'continuity', length:'half', sys:'backhaul', vendor:'the cellular carrier',
+    purpose:'Test how metering, grid operations and customer teams keep outage visibility and billing data when collectors lose their backhaul to the head-end during a storm.',
+    apps:'Collectors and their cellular backhaul, HES, OMS, MDMS, CIS', notes:'Out of scope: restoration of the carrier\'s own network.',
+    narrative:'A severe thunderstorm moves through the service territory in the evening.',
+    truth:'Grid power loss takes down cell sites in two counties. Their batteries last about 4 hours. About 30 percent of collectors lose backhaul for up to 3 days. Meters keep storing interval data, but last-gasp outage messages are lost.',
+    roles:['metering', 'ami_admin', 'sys_ops', 'dist_ops', 'billing', 'callc', 'comms', 'bc_lead', 'exec'],
+    objs:['detect', 'continuity', 'grid', 'vendor', 'targets', 'data', 'public', 'gates'],
+    targets:[['Outage visibility', 'oms', '4h', '', '12h', 'sys_ops'], ['Interval data (meter memory)', 'hes', '', '', '30d', 'metering'], ['Billing cycle', 'mdms', '', '24h', '5d', 'billing']],
+    path:{threats:['u_cell_site_power', 'u_carrier_outage'], consequences:['u_outage_blind', 'u_missed_reads', 'u_estimated_bills']}, play:{u_carrier_priority:'fails', u_private_lte:'open', u_dual_carrier:'degraded', u_meter_storage:'holds'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Collectors drop off', x:'The HES shows 120 collectors offline in two counties within an hour.', to:['ami_admin', 'metering'], exp:'Metering checks carrier status and tells grid operations.', obj:['detect'], d:'ticket', link:['u_carrier_outage']},
+        {at:'T+0:20', t:'Outage map no longer matches calls', x:'Calls are coming in from areas that show no outage on the OMS map.', to:['sys_ops', 'callc'], exp:'Grid operations uses call-based outage prediction for the affected areas.', obj:['grid', 'continuity'], d:'phone', link:['u_outage_blind']},
+        {at:'T+0:40', q:'Is this a carrier outage, and what do we ask the carrier for?', auth:'metering', tree:'ami_backhaul', free:'Carrier priority service; estimated time; our own equipment', obj:['vendor']}]},
+      {name:'Running without the backhaul', start:'T+1:00', items:[
+        {host:1, at:'T+1:00'},
+        {dec:'continuity', at:'T+1:20', tree:'ami_backhaul', factors:[[0, 'mtd'], [1, 'mtd']]},
+        {inj:'media', at:'T+1:45', x:'A local TV station asks why the utility\'s outage map shows power on in neighborhoods that are dark.'},
+        {inj:'fatigue', at:'T+2:15'}]},
+      {name:'Recovery and data', start:'T+2:45', items:[
+        {br:'time', at:'T+2:45', title:'Is outage visibility back within its maximum tolerable downtime?', target:0, which:'mtd', cond:'Backhaul still down', tracks:[['Still down: extended degraded operation', [{at:'T+3:00', t:'Day two without backhaul', x:'The carrier now estimates two more days. Billing cycles close tomorrow for 25,000 customers in the area.', to:['billing', 'metering', 'callc'], exp:'Players decide to estimate or hold bills and plan the backfill.', obj:['data', 'targets'], link:['u_estimated_bills']}]], ['Restored: backfill', [{at:'T+3:00', t:'Collectors back; backfill begins', x:'Collectors reconnect. Backfilling 3 days of interval data will take most of a day.', to:['ami_admin', 'billing'], exp:'Team tracks the backfill and checks for gaps.', obj:['data']}]]]},
+        {at:'T+3:30', q:'What do we change so this does not happen again?', auth:'exec', free:'Dual carrier; private LTE; carrier priority contracts; collector batteries', opts:[['Fund dual-carrier or private LTE for critical collectors'], ['Strengthen the carrier contract and battery backup']], obj:['gates']}]}],
+    rto:{stages:[{key:'service', name:'Restore communications', target:0}, {key:'data', name:'Backfill and reconcile reads', target:2, which:'rpo'}], ladders:[], monitoring:['7d', 'Collector status, read rates by area', 'Degraded operation (module 2)'], customer:'Customers in the area get a bill note if reads were estimated.', exit:'Read rate back to normal; backfill complete; carrier review held.'}},
+
+  ami_data:{title:'Manipulated meter data reaches billing', type:'cyber', length:'half', sys:'mdms', vendor:'the MDMS vendor',
+    purpose:'Test how billing, metering and security respond when meter data has been changed before it reaches billing: holding bills, finding where it changed, correcting records and telling customers.',
+    apps:'MDMS, HES, CIS and billing, enterprise data platform', notes:'Out of scope: meter tampering in the field.',
+    narrative:'Bill review flags an unusual number of high-bill exceptions in one district.',
+    truth:'An attacker with access to an MDMS integration account has been changing interval values for a set of accounts for six weeks, inflating some bills and lowering others. The HES still holds the original reads.',
+    roles:['billing', 'metering', 'ami_admin', 'ir_lead', 'ciso', 'callc', 'legal', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'data', 'report', 'public', 'gates'],
+    targets:[['Billing cycle', 'cis', '1d', '24h', '5d', 'billing']],
+    path:{threats:['u_interface_loss'], consequences:['u_billing_errors', 'u_complaints']}, play:{u_hes_mdms_recon:'fails', u_vee:'degraded', u_billing_hold:'holds'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'High-bill exceptions spike', x:'Bill review shows three times the usual high-bill exceptions in one district. Weather does not explain it.', to:['billing'], exp:'Billing holds the exceptions and asks metering to compare against HES reads.', obj:['detect'], d:'document', link:['u_billing_errors']},
+        {at:'T+0:30', q:'Do we hold bills, and how many?', auth:'billing', tree:'meter_data_integrity', factors:[[0, 'mtd']], free:'Bills already sent; customer impact of a delay', obj:['data']},
+        {at:'T+0:50', t:'HES and MDMS disagree', x:'For a sample of accounts, interval values in the MDMS differ from the HES. The changes were written by an integration account.', to:['ami_admin', 'ir_lead'], exp:'Team treats this as a security incident.', obj:['detect'], d:'document'},
+        {dec:'declare', at:'T+1:00', tree:'meter_data_integrity'}]},
+      {name:'Containment', start:'T+1:15', items:[
+        {at:'T+1:15', q:'How do we stop further changes without stopping billing?', auth:'ciso', tree:'meter_data_integrity', free:'Integration account; MDMS audit logs; bills in flight', obj:['contain']},
+        {host:1, at:'T+1:35', withDecision:1}, {dec:'report', at:'T+2:00'}]},
+      {name:'Correction', start:'T+2:30', items:[
+        {at:'T+2:30', t:'Six weeks of changes', x:'Forensics finds changes going back six weeks, affecting about 2,000 accounts. Some customers paid inflated bills.', to:['billing', 'legal', 'comms'], exp:'Players plan re-billing, refunds and customer notices.', obj:['data', 'public'], link:['u_complaints']},
+        {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['30d', 'HES-to-MDMS reconciliation, integration account activity', 'Containment (module 2)'], customer:'Affected customers get corrected bills, refunds and an explanation.', exit:'Reconciliation alarms in place; integration account rebuilt with least privilege; corrections complete.'}},
+
+  di_app:{title:'Malicious app on smart meters (AMI 2.0)', type:'cyber', length:'half', sys:'apps', vendor:'the app platform vendor',
+    purpose:'Test how the utility responds when a third-party app running on smart meters (distributed intelligence) misbehaves: stopping it fleet-wide, checking metrology and the disconnect switch, and working with the platform vendor and app developer.',
+    apps:'Meter app manager, app marketplace, meters with distributed intelligence, HES, MDMS', notes:'Out of scope: the app developer\'s internal systems.',
+    narrative:'A home energy insights app from a third-party developer was installed on 50,000 meters last month.',
+    truth:'The developer\'s account was compromised and a malicious update was published. It sends unusual traffic and tries to call the meter\'s disconnect interface, which the platform\'s permission model blocks on most, but not all, meter firmware versions.',
+    roles:['metering', 'ami_admin', 'ir_lead', 'ciso', 'vendor_mgr', 'billing', 'callc', 'privacy', 'exec'],
+    objs:['detect', 'declare', 'contain', 'vendor', 'safety', 'report', 'gates'],
+    targets:[['App platform', 'apps', '1d', '', '7d', 'ami_admin'], ['Meter fleet health', 'hes', '3d', '', '14d', 'metering']],
+    path:{threats:['u_di_marketplace_supply'], consequences:['u_fleet_compromise', 'u_customers_off', 'u_privacy_breach']}, play:{u_di_signed_deploy:'fails', u_di_sbom:'degraded', u_di_least_priv_api:'degraded', u_di_kill:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Network traffic jumps', x:'Field network traffic from meters running the app triples overnight. Some collectors are close to capacity.', to:['ami_admin', 'metering'], exp:'Team links the traffic to the app update and involves security.', obj:['detect'], d:'ticket', link:['u_fleet_compromise']},
+        {at:'T+0:30', t:'Disconnect attempts logged', x:'A small group of meters logs attempts by an app to call the disconnect interface. Three customers report brief power loss.', to:['metering', 'ir_lead'], exp:'Team treats it as an incident with possible customer and safety impact.', obj:['detect', 'safety'], d:'ticket', link:['u_customers_off']},
+        {dec:'declare', at:'T+0:45', tree:'di_app'}]},
+      {name:'Containment', start:'T+1:00', items:[
+        {at:'T+1:00', q:'Do we stop the app on every meter?', auth:'ciso', tree:'di_app', factors:[[0, 'rto']], free:'Customers who rely on the app; whether the stop command works on all firmware', obj:['contain']},
+        {br:'dec', at:'T+1:05', title:'Did the stop command work everywhere?', tracks:[['Stopped', [{at:'T+1:30', t:'App stopped fleet-wide', x:'The app is stopped on all meters; traffic returns to normal.', to:['ami_admin'], exp:'Team checks meters for leftover changes.', obj:['contain']}]], ['Some meters ignore it', [{at:'T+1:30', t:'Older firmware keeps running the app', x:'Meters on an older firmware version keep running the app after the stop command.', to:['ami_admin', 'vendor_mgr'], exp:'Team asks the platform vendor to revoke the app\'s certificate and plans field or firmware fixes.', obj:['contain', 'vendor']}]]]},
+        {host:1, at:'T+1:45'}, {dec:'report', at:'T+2:00'}]},
+      {name:'Recovery', start:'T+2:30', items:[
+        {at:'T+2:30', t:'Developer contacts the utility', x:'The app developer says its account was hijacked and asks to publish a fixed version right away.', to:['vendor_mgr', 'ciso'], exp:'Players set conditions before the app returns: root cause, re-vetting, pilot.', obj:['vendor', 'gates']},
+        {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, 'vendor', {key:'functions', target:1}], ladders:['apps', 'remote_disconnect'], monitoring:['30d', 'App manager logs, meter traffic, disconnect interface calls', 'Stop the app again'], customer:'Customers who lost power get an apology and an explanation; app users are told why it is paused.', exit:'App re-vetted or removed; permission model fixed on all firmware; marketplace process updated.'}},
+
+  field_local:{title:'Unauthorized meter changes through the optical port', type:'cyber', length:'half', sys:'field_tools', vendor:'the field tool vendor',
+    purpose:'Test how metering, security, HR and field operations respond to meter programs changed locally through the optical port by someone without a work order.',
+    apps:'Field tools and handhelds, optical-port credentials, HES, MDMS', notes:'Out of scope: HAN devices.',
+    narrative:'Revenue protection notices a group of commercial meters whose usage dropped sharply after a recent site visit.',
+    truth:'A former contractor kept a field laptop with the shared optical-port password and has been reprogramming meter multipliers for a fee. The change log shows the laptop\'s identifier.',
+    roles:['metering', 'field', 'ir_lead', 'ciso', 'hr', 'legal', 'billing'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'data', 'report', 'gates'],
+    targets:[['Affected billing', 'mdms', '7d', '30d', '60d', 'billing']],
+    path:{threats:['u_field_laptop', 'u_optical_default'], consequences:['u_meter_unauth_change', 'u_revenue_loss']}, play:{u_field_creds:'fails', u_optical_pw_rotation:'fails', u_optical_logging:'holds'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Usage drops after a visit', x:'Twelve commercial meters show usage down 40 percent since a visit with no work order.', to:['billing', 'metering'], exp:'Revenue protection compares meter programs with the program library.', obj:['detect'], d:'document', link:['u_revenue_loss']},
+        {at:'T+0:30', t:'Optical-port log names a laptop', x:'Meter logs show program changes through the optical port from a laptop that was assigned to a contractor who left three months ago.', to:['metering', 'ir_lead'], exp:'Team treats it as an incident and involves HR and legal.', obj:['detect', 'evidence'], d:'document', link:['u_meter_unauth_change']},
+        {dec:'declare', at:'T+0:45', tree:'field_tool'}]},
+      {name:'Containment', start:'T+1:00', items:[
+        {at:'T+1:00', q:'How do we stop further changes?', auth:'metering', tree:'field_tool', free:'Shared password across the fleet; crews in the field today', obj:['contain']},
+        {at:'T+1:30', q:'Who handles the former contractor, and do we involve law enforcement?', auth:'legal', tree:'field_tool', free:'Evidence; contract terms; customers involved', opts:[['Convene HR, legal and security; refer to law enforcement', 'insider_team'], ['Handle it as a contract dispute']], obj:['evidence', 'report']}]},
+      {name:'Recovery', start:'T+2:00', items:[
+        {at:'T+2:00', t:'How far back?', x:'The same laptop identifier appears on 80 meters over 3 months.', to:['billing', 'metering'], exp:'Players plan re-programming, back-billing and customer contact.', obj:['data']},
+        {dec:'return', at:'T+2:30', q:'What changes before field crews use optical-port tools again?'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}], ladders:[], monitoring:['60d', 'Optical-port logs, program changes without work orders', 'Containment'], customer:'Affected commercial customers are contacted by account managers.', exit:'Per-meter or per-group optical passwords; field tool inventory reconciled; back-billing decided.'}},
+
+  gm_derms:{title:'Unsafe DER dispatch through an aggregator', type:'cyber', length:'half', sys:'aggregator', vendor:'the DER aggregator',
+    purpose:'Test how grid operations, the DER program and security respond when distributed energy resources (DER) receive unsafe commands through an aggregator platform: keeping the grid safe, cutting the path, and restoring dispatch.',
+    apps:'DERMS, aggregator / OEM cloud, ADMS, SCADA, customer inverters and batteries', notes:'Out of scope: bulk generation.',
+    narrative:'A sunny spring afternoon with high rooftop solar output and low load.',
+    truth:'An attacker took over an aggregator\'s cloud admin account and is sending setpoints to enrolled batteries: first a test on a few devices, then a coordinated discharge and export ramp on one feeder group.',
+    roles:['sys_ops', 'dist_ops', 'der_lead', 'ot_lead', 'ir_lead', 'ciso', 'vendor_mgr', 'legal', 'exec'],
+    objs:['detect', 'grid', 'declare', 'contain', 'vendor', 'report', 'gates'],
+    targets:[['Feeder voltage within limits', 'oms', '15m', '', '1h', 'sys_ops'], ['DER program dispatch', 'derms', '1d', '', '7d', 'der_lead']],
+    path:{threats:['u_gm_der_aggregator'], consequences:['u_gm_voltage_violation', 'u_grid_instability']}, play:{u_gm_aggregator_reqs:'fails', u_gm_cmd_auth:'degraded', u_gm_ramp_limits:'degraded', u_gm_der_curtail:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Voltage alarms on one feeder group', x:'ADMS shows high-voltage alarms on four feeders. Export from batteries jumped in minutes, with no DERMS event scheduled.', to:['sys_ops', 'dist_ops'], exp:'Operators stabilize voltage and ask the DER program what was dispatched.', obj:['detect', 'grid'], d:'ticket', link:['u_gm_voltage_violation']},
+        {at:'T+0:20', q:'What do we do in the next 15 minutes to keep the feeders safe?', auth:'sys_ops', tree:'derms_dispatch', factors:[[0, 'mtd']], free:'Protection settings; customer equipment; what DERMS can curtail', obj:['grid']},
+        {dec:'declare', at:'T+0:40', tree:'derms_dispatch'}]},
+      {name:'Containment', start:'T+1:00', items:[
+        {at:'T+1:00', q:'Do we cut the aggregator interface?', auth:'exec', tree:'derms_dispatch', factors:[[1, 'rto']], free:'Customers in programs; contract; whether the aggregator confirms a compromise', obj:['contain', 'vendor']},
+        {host:1, at:'T+1:20'},
+        {at:'T+1:40', q:'Is this reportable (CIP-008, EOP-004, OE-417), and to whom?', auth:'legal', free:'Whether BES facilities were affected; state commission; aggregator\'s other utilities', opts:[['Report and share indicators with E-ISAC'], ['Assess and document; report if criteria are met']], obj:['report']}]},
+      {name:'Recovery', start:'T+2:15', items:[
+        {at:'T+2:15', t:'Aggregator wants to resume', x:'The aggregator says it reset the admin account and asks to resume tomorrow\'s demand response event.', to:['der_lead', 'vendor_mgr'], exp:'Players apply the vendor gate and the DER re-enable ladder.', obj:['gates', 'vendor']},
+        {dec:'return', at:'T+2:45'}]}],
+    rto:{stages:[{key:'contain', target:0}, 'vendor', {key:'functions', target:1}], ladders:['der'], monitoring:['30d', 'DER setpoints against DERMS schedule, aggregator admin activity', 'Cut the aggregator interface again'], customer:'Customers whose batteries were drained get an explanation and any credit the program allows.', exit:'Aggregator attestation; command authentication and ramp limits enforced; dispatch back on the ladder.'}},
+
+  grid_scada:{title:'Loss of SCADA communications', type:'continuity', length:'half', sys:'scada', vendor:'the telecom provider',
+    purpose:'Test how grid operations, telecom and field crews keep the system safe when SCADA loses communications with substations, and decide when an outage could be an attack.',
+    apps:'SCADA / EMS, ADMS, telecom paths to substations, backup control center', notes:'Discussion only.',
+    narrative:'An ordinary weekday morning with moderate load.',
+    truth:'A fiber cut and a failed microwave backup together isolate 15 substations. Separately, the security team gets an advisory about attackers targeting utility telecom gear, which makes players wonder whether the outage is an attack (it is not).',
+    roles:['sys_ops', 'dist_ops', 'ot_lead', 'field', 'ir_lead', 'comms', 'exec', 'bc_lead'],
+    objs:['detect', 'grid', 'continuity', 'targets', 'report', 'staffing', 'gates'],
+    targets:[['Real-time visibility', 'scada', '2h', '', '8h', 'sys_ops']],
+    path:{threats:['u_scada_comms'], consequences:['u_scada_blind', 'u_extended_outage']}, play:{u_redundant_paths:'fails', u_diverse_routes:'degraded', u_link_monitor:'holds', u_manual_switching:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Substations go stale', x:'Fifteen substations show stale data and fail control checks.', to:['sys_ops', 'ot_lead'], exp:'Operators declare loss of visibility and call telecom.', obj:['detect', 'grid'], d:'ticket', link:['u_scada_blind']},
+        {inj:'advisory', at:'T+0:20', x:'An advisory describes attackers targeting utility telecom equipment.'},
+        {at:'T+0:40', q:'Outage or attack? How do we tell?', auth:'ir_lead', tree:'scada_comms', free:'Telecom alarms; physical damage; other signs', opts:[['Treat as an outage, with security checking in parallel'], ['Treat as an attack until proven otherwise']], obj:['detect']}]},
+      {name:'Running blind', start:'T+1:00', items:[
+        {dec:'continuity', at:'T+1:00', tree:'scada_comms', factors:[[0, 'mtd']], q:'Do we staff substations and operate manually?'},
+        {host:1, at:'T+1:30'}, {inj:'regulator', at:'T+1:45'}, {inj:'fatigue', at:'T+2:00'}]},
+      {name:'Recovery', start:'T+2:30', items:[
+        {br:'time', at:'T+2:30', title:'Is visibility back within its maximum tolerable downtime?', target:0, which:'mtd', cond:'Still blind', tracks:[['Still blind: backup control center', [{at:'T+2:45', t:'Move to the backup control center?', x:'Telecom estimates 12 more hours. The backup control center has different telecom paths.', to:['sys_ops', 'exec'], exp:'Players decide on transferring to the backup control center.', obj:['continuity']}]], ['Restored', [{at:'T+2:45', t:'Paths restored', x:'Fiber is spliced; substations report again.', to:['sys_ops', 'ot_lead'], exp:'Operators check data against field readings before resuming remote control.', obj:['gates']}]]]},
+        {dec:'return', at:'T+3:15', q:'What must be true before remote control resumes?'}]}],
+    rto:{stages:[{key:'service', name:'Restore communications', target:0}, 'ot'], ladders:['scada'], monitoring:['7d', 'Telecom path health, SCADA data quality', 'Manual operation'], customer:'', exit:'Diverse paths restored; post-event review of telecom redundancy.'}},
+
+  grid_substation:{title:'Physical attack on a substation', type:'continuity', length:'half', sys:'scada', vendor:'the equipment supplier',
+    purpose:'Test how security, grid operations, field crews and communications respond to a physical attack on a substation: safety, law enforcement, restoration by switching, reporting, and equipment replacement.',
+    apps:'Substation, SCADA, physical security systems', notes:'Discussion only.',
+    narrative:'Saturday, 1 a.m. A substation intrusion alarm goes off; a neighbor reports loud bangs.',
+    truth:'Gunfire damaged two transformers\' cooling systems; they will overheat within hours. The attacker\'s purpose is unknown; a second site was surveyed earlier in the week.',
+    roles:['physsec', 'sys_ops', 'dist_ops', 'field', 'comms', 'legal', 'exec'],
+    objs:['detect', 'safety', 'grid', 'report', 'public', 'continuity', 'gates'],
+    targets:[['Customer restoration', 'scada', '8h', '', '24h', 'dist_ops'], ['Transformer replacement', 'scada', '14d', '', '60d', 'exec']],
+    path:{threats:['u_ballistic'], consequences:['u_equipment_damage', 'u_extended_outage']}, play:{u_ballistic_barrier:'fails', u_intrusion_detect:'holds', u_cctv:'degraded'},
+    modules:[
+      {name:'Response', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Intrusion alarm and a 911 call', x:'Intrusion alarm at the substation; a neighbor calls 911 about gunfire. SCADA shows rising transformer temperatures.', to:['physsec', 'sys_ops'], exp:'Security calls law enforcement; operators plan to de-energize; no crew enters until police clear the site.', obj:['detect', 'safety'], d:'phone', link:['u_ballistic']},
+        {at:'T+0:20', q:'What do we do first?', auth:'sys_ops', tree:'grid_substation', free:'Crew safety; transformer temperatures; load to transfer', obj:['safety', 'grid']},
+        {at:'T+0:45', q:'Is this reportable, and by when?', auth:'legal', free:'EOP-004 (24 hours) and OE-417; law enforcement; E-ISAC', opts:[['Report to E-ISAC, DOE and law enforcement now'], ['Wait for the police assessment']], obj:['report']}]},
+      {name:'Restoration', start:'T+1:15', items:[
+        {at:'T+1:15', t:'Customers out', x:'12,000 customers are out. Switching can restore 9,000 within hours; the rest need a mobile substation.', to:['dist_ops', 'field'], exp:'Players restore by switching and plan the mobile substation.', obj:['continuity']},
+        {inj:'media', at:'T+1:40'}, {at:'T+2:00', t:'Second site', x:'Police say a second substation was surveyed earlier in the week.', to:['physsec', 'exec'], exp:'Players raise protection at other sites.', obj:['safety']}]},
+      {name:'Recovery', start:'T+2:30', items:[
+        {br:'time', at:'T+2:30', title:'Are customers restored within the restoration target?', target:0, which:'rto', cond:'Customers still out', tracks:[['Still out', [{at:'T+2:45', t:'Mobile substation delayed', x:'The mobile substation needs a permit and a route survey: 18 more hours.', to:['dist_ops', 'exec'], exp:'Players set up customer support (cooling centers, medical needs).', obj:['safety']}]], ['Restored', [{at:'T+2:45', t:'All customers restored', x:'Switching and the mobile substation have everyone back.', to:['dist_ops'], exp:'Players plan permanent repair and hardening.', obj:['gates']}]]]},
+        {dec:'return', at:'T+3:15', q:'What must be done before the substation returns to normal configuration?'}]}],
+    rto:{stages:[{key:'service', name:'Restore customers', target:0}, {key:'functions', name:'Replace equipment and harden the site', target:1}], ladders:[], monitoring:['30d', 'Patrols and camera coverage at critical sites', 'Heightened security posture'], customer:'Affected customers get updates and support for medical needs.', exit:'Equipment replaced; site hardened; reports filed.'}},
+
+  gm_dr:{title:'Demand response platform fails before a peak', type:'continuity', length:'half', sys:'drms', vendor:'the DR platform provider',
+    purpose:'Test how the demand response program, grid operations and customer teams respond when the cloud DR platform fails on the day of a forecast peak.',
+    apps:'Demand response platform (SaaS), device-maker clouds, AMI, CIS', notes:'Out of scope: wholesale market settlement.',
+    narrative:'A heat wave. The system operator forecasts a record peak tomorrow afternoon and asks utilities to be ready to call demand response.',
+    truth:'The DR platform provider has a regional cloud outage and then a botched recovery; it cannot dispatch for 30 hours. Thermostat programs through device-maker clouds still work.',
+    roles:['dr_lead', 'sys_ops', 'vendor_mgr', 'callc', 'comms', 'bc_lead', 'exec'],
+    objs:['detect', 'continuity', 'vendor', 'grid', 'targets', 'public', 'gates'],
+    targets:[['DR dispatch for the peak', 'drms', '12h', '', '24h', 'dr_lead']],
+    path:{threats:['u_gm_device_cloud'], consequences:['u_gm_peak_shortfall', 'u_gm_rebound']}, play:{u_gm_multi_path:'degraded', u_gm_api_monitor:'holds', u_gm_dr_portfolio:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Test event fails', x:'The day-ahead test event to 500 devices gets no acknowledgements. The provider\'s status page says "degraded".', to:['dr_lead'], exp:'DR lead opens a priority ticket and tells grid operations.', obj:['detect'], d:'ticket', link:['u_gm_peak_shortfall']},
+        {host:1, at:'T+0:30'}]},
+      {name:'Planning for the peak', start:'T+1:00', items:[
+        {at:'T+1:00', q:'How do we cover the peak if the platform stays down?', auth:'dr_lead', tree:'dr_event', factors:[[0, 'mtd']], free:'Other dispatch paths; customer programs; emergency measures', obj:['continuity', 'grid']},
+        {dec:'continuity', at:'T+1:30', factors:[[0, 'rto'], [0, 'mtd']]}, {inj:'media', at:'T+2:00', x:'A reporter asks whether the utility can keep the lights on during tomorrow\'s peak.'}]},
+      {name:'Peak day and recovery', start:'T+2:30', items:[
+        {br:'time', at:'T+2:30', title:'Is the platform back before the peak?', target:0, which:'mtd', cond:'Platform still down', tracks:[['Still down: alternate paths', [{at:'T+2:45', t:'Peak in two hours', x:'The platform is still down. Thermostat programs can deliver about 40 percent of the planned reduction.', to:['dr_lead', 'sys_ops'], exp:'Players use alternate paths and coordinate emergency measures with the system operator.', obj:['grid']}]], ['Restored', [{at:'T+2:45', t:'Platform back, but untested', x:'The provider says the platform is back. No test event has run since the outage.', to:['dr_lead'], exp:'Players run a small test before relying on it.', obj:['gates']}]]]},
+        {dec:'return', at:'T+3:15', q:'What do we need from the provider before we rely on the platform again?'}]}],
+    rto:{stages:[{key:'service', target:0}, 'vendor'], ladders:['dr'], monitoring:['14d', 'Acknowledgement rates, provider status', 'Alternate dispatch paths'], customer:'Program participants are told why events changed.', exit:'Provider root cause received; alternate paths tested; contract review held.'}}
+};
+
+/* ============================== end-to-end scenarios ============================== */
+// In end-to-end mode (see RS in the shared block) the exercise belongs to the open scenario: its bowtie and trees are
+// always the scenario's, copied in here on load and whenever the other pages save. The first visit builds the exercise:
+// the set's ready-made exercise when the bowtie came from an end-to-end set, else a draft from the bowtie and trees.
+function scenarioSnaps(){
+  const bt = RS.read('bowtie'), tr = RS.read('trees');
+  const bs = bt ? snapBowtie(bt, str(bt.title, 200) || 'Scenario bowtie') : null, ts = tr ? snapTrees(tr, str(tr.title, 200) || 'Scenario decision trees') : null;
+  if (bs) bs.file = null;
+  return {bs, ts};
+}
+function scenarioExercise(){
+  const {bs, ts} = scenarioSnaps(), seed = RS.setOf(RS.read('bowtie'));
+  if (bs && seed === 'ami_mdms_disconnect') return starterExercise('mdms', {bt:bs, dt:ts});
+  if (bs && seed && own(EXERCISES, seed)) return composeExercise(Object.assign({id:seed}, EXERCISES[seed]), bs, ts);
+  return draftExercise(bs, ts);
+}
+function e2eSync(){
+  if (!RS.isOn() || !X) return;
+  let sb = null, st = null; try { sb = localStorage.getItem(RS.key('bowtie')); st = localStorage.getItem(RS.key('trees')); } catch(e) {}
+  if (sb !== e2eSync.b || X.bowtie !== e2eSync.bo || !X.bowtie) {
+    let raw = null; try { raw = JSON.parse(sb); } catch(e) {}
+    const s = raw ? snapBowtie(raw, str(raw.title, 200) || 'Scenario bowtie') : null;
+    if (s) { s.file = null; s.template = X.bowtie ? X.bowtie.template : ''; setBowtie(s); }
+    e2eSync.b = sb; e2eSync.bo = X.bowtie;
+  }
+  if (st !== e2eSync.t || X.trees !== e2eSync.to) {
+    let raw = null; try { raw = JSON.parse(st); } catch(e) {}
+    const s = raw ? snapTrees(raw, str(raw.title, 200) || 'Scenario decision trees') : null;
+    if (s) setTrees(s);
+    e2eSync.t = st; e2eSync.to = X.trees;
+  }
+}
 function genAgendaFor(x){ const keep = X; X = x; try { genAgenda(); } finally { X = keep; } }
 const STARTERS = [
   {id:'mdms', name:'MDMS compromise: bulk remote disconnects', desc:'Cyber, full day. An attacker takes over the MDMS and sends remote disconnects through the HES, first by hand and then scripted in bulk. Three modules, decision and time branches, return-to-operations gates.', get data(){ return starterExercise('mdms'); }},
@@ -1660,29 +2621,35 @@ function linkBowtie(raw, from, sure){
     $('#rbCancel').onclick = closeModal; $('#rbGo').onclick = () => { closeModal(); linkBowtie(raw, from, true); };
     return;
   }
-  mutate(() => {
-    X.bowtie = s;
-    const have = g => new Set(s[g].map(refOf));
-    X.path.threats = X.path.threats.filter(r => have('threats').has(r)); X.path.consequences = X.path.consequences.filter(r => have('consequences').has(r));
-    if (!X.path.threats.length && !X.path.consequences.length) { X.path.threats = s.threats.slice(0, 2).map(refOf); X.path.consequences = s.consequences.slice(0, 2).map(refOf); }
-  });
+  mutate(() => setBowtie(s));
   toast('Linked the bowtie ' + from);
+}
+// Put a new trees snapshot in place and keep decision point links where the same node is still in the tree:
+// the starting node by type, label and answer; options by action key.
+function setTrees(s){
+  const prevTrees = X.trees;
+  X.trees = s;
+  for (const e of allItems()) if (e.it.kind === 'decision') {
+    const t = treeByKey(e.it.tree.key); if (!t) continue;
+    const oldT = prevTrees && prevTrees.list.find(x => x.key === e.it.tree.key), oldN = oldT && treeNode(oldT, e.it.tree.nodeId);
+    if (e.it.tree.nodeId && !treeNode(t, e.it.tree.nodeId)) { const n = oldN && t.nodes.find(n => n.type === oldN.type && n.label === oldN.label && n.answer === oldN.answer); e.it.tree.nodeId = n ? n.id : ''; }
+    for (const o of e.it.options) if (o.nodeId && !treeNode(t, o.nodeId)) { const n = t.nodes.find(n => n.type === 'action' && o.actionKey && n.actionKey === o.actionKey) || null; o.nodeId = n ? n.id : ''; }
+    // a decision point that names a tree that was not there before (end-to-end: the tabletop opened before the trees page)
+    if (!oldT) { if (!e.it.tree.nodeId) { const n = t.nodes.find(n => n.type === 'decision') || t.nodes[0]; e.it.tree.nodeId = n ? n.id : ''; } if (!e.it.options.length) optsFromTree(e.it); }
+  }
+}
+// Put a new bowtie snapshot in place, keeping the threat path where the same items are still there.
+function setBowtie(s){
+  X.bowtie = s;
+  const have = g => new Set(s[g].map(refOf));
+  X.path.threats = X.path.threats.filter(r => have('threats').has(r)); X.path.consequences = X.path.consequences.filter(r => have('consequences').has(r));
+  if (!X.path.threats.length && !X.path.consequences.length) { X.path.threats = s.threats.slice(0, 2).map(refOf); X.path.consequences = s.consequences.slice(0, 2).map(refOf); }
 }
 function linkTrees(raw, from){
   if (raw && raw.format === 'bowtie-studio') { toast('That is a bowtie file. Link it in step 2.'); return; }
   const s = snapTrees(raw, raw && raw.title ? str(raw.title, 200) + ' (' + from + ')' : from);
   if (!s) { toast('That does not look like a decision trees file'); return; }
-  const prevTrees = X.trees;
-  mutate(() => {
-    X.trees = s;
-    // keep option links where the same action is still in the tree: by action key, then by label
-    for (const e of allItems()) if (e.it.kind === 'decision') {
-      const t = treeByKey(e.it.tree.key); if (!t) continue;
-      const oldT = prevTrees && prevTrees.list.find(x => x.key === e.it.tree.key), oldN = oldT && treeNode(oldT, e.it.tree.nodeId);
-      if (e.it.tree.nodeId && !treeNode(t, e.it.tree.nodeId)) { const n = oldN && t.nodes.find(n => n.type === oldN.type && n.label === oldN.label && n.answer === oldN.answer); e.it.tree.nodeId = n ? n.id : ''; }
-      for (const o of e.it.options) if (o.nodeId && !treeNode(t, o.nodeId)) { const n = t.nodes.find(n => n.type === 'action' && o.actionKey && n.actionKey === o.actionKey) || null; o.nodeId = n ? n.id : ''; }
-    }
-  });
+  mutate(() => setTrees(s));
   const miss = s.list.filter(t => !t.key).length;
   toast('Linked ' + s.list.length + ' decision tree' + (s.list.length > 1 ? 's' : '') + (miss ? `; ${miss} without a key (open and save them in Decision trees)` : ''));
 }
@@ -1767,13 +2734,14 @@ function doAct(act, a){
     });
     return;
   }
-  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('bowtie-studio.v1')); } catch(e) {} if (!raw) { toast('No bowtie is open on the Bowtie page in this browser'); return; } linkBowtie(raw, 'from the Bowtie page'); return; }
+  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem(RS.key('bowtie'))); } catch(e) {} if (!raw) { toast('No bowtie is open on the Bowtie page in this browser'); return; } linkBowtie(raw, 'from the Bowtie page'); return; }
   if (act === 'bt-file') { $('#btFile').click(); return; }
   if (act === 'bt-open') { openInStudio(); return; }
-  if (act === 'dt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('decision-trees.v1')); } catch(e) {} if (!raw) { toast('No decision trees are open in this browser'); return; } linkTrees(raw, 'from Decision trees'); return; }
+  if (act === 'dt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem(RS.key('trees'))); } catch(e) {} if (!raw) { toast('No decision trees are open in this browser'); return; } linkTrees(raw, 'from Decision trees'); return; }
   if (act === 'dt-file') { $('#dtFile').click(); return; }
   if (act === 'out-sel') { if (OUTS.some(o => o[0] === a)) { outSel = a; renderWork(); } return; }
   if (act === 'export') { exportOut(a); return; }
+  if (act === 'starter' && a === '__scenario') { mutate(() => { X = scenarioExercise(); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Rebuilt the exercise from this scenario (Undo to get the old one back)'); return; }
   if (act === 'starter') { const s = STARTERS.find(s => s.id === a); if (!s) return; mutate(() => { X = normalize(JSON.parse(JSON.stringify(s.data))); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Started from "' + s.name + '" (Undo to get the old one back)'); return; }
   if (own(ACT, act)) mutate(ACT[act]);
 }
@@ -1855,7 +2823,17 @@ function closeModal(){ modal.hidden = true; $('#mBody').onclick = null; }
 $('#mClose').onclick = closeModal;
 modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
 function openStarters(){
-  openModal('Starter exercises', `<div class="cards">${STARTERS.map(s => `<div class="card" data-act="starter" data-a="${esc(s.id)}"><b>${esc(s.name)}</b><div class="meta">${esc(s.desc)}</div></div>`).join('')}</div><p class="hint">A starter replaces the exercise open now (Undo brings it back). Its bowtie and decision trees come with it as linked copies; you can re-link your own in steps 2 and 4.</p>`);
+  if (RS.isOn()) {
+    const w = RS.active() || {};
+    openModal('Rebuild this scenario\'s exercise', `<div class="wsnote"><b>End-to-end:</b> the exercise belongs to the scenario <b>${esc(w.name || '')}</b>. To plan an exercise for another scenario, start it on the Bowtie page (Scenario ▾ ▸ New scenario).</div><div class="cards">` +
+      `<div class="card" data-act="starter" data-a="__scenario"><b>Build from this scenario</b><div class="meta">${RS.setOf(RS.read('bowtie')) ? 'The ready-made exercise that comes with this end-to-end set, fitted to the bowtie and trees as they are now.' : 'A draft built from the bowtie and decision trees: objectives, roles, modules, draft injects along the threat path, decision points from the trees, and return-to-operations gates.'}</div></div>` +
+      `<div class="card" data-act="starter" data-a="blank"><b>Blank exercise</b><div class="meta">Seven empty steps, still linked to this scenario's bowtie and trees.</div></div></div><p class="hint">This replaces the exercise open now (Undo brings it back).</p>`);
+    $('#mBody').onclick = e => { const c = e.target.closest('[data-act="starter"]'); if (c) doAct('starter', c.dataset.a); };
+    return;
+  }
+  const sets = Object.entries(RS.SETS).map(([id, s]) => `<a class="card" href="index.html#start=${esc(id)}"><b>${esc(own(EXERCISES, id) ? EXERCISES[id].title : 'MDMS compromise: bulk remote disconnects')}</b><div class="meta">${esc(s.area)} · bowtie, ${s.trees.length} decision tree${s.trees.length > 1 ? 's' : ''} and this exercise</div></a>`).join('');
+  openModal('Starter exercises', `<div class="cards">${STARTERS.map(s => `<div class="card" data-act="starter" data-a="${esc(s.id)}"><b>${esc(s.name)}</b><div class="meta">${esc(s.desc)}</div></div>`).join('')}</div>` +
+    `<h3 class="sethead">End-to-end sets</h3><p class="hint">Each set is a bowtie, its decision trees and a ready-made exercise for one scenario. Picking one starts it on the Bowtie page in end-to-end mode, so all three pages share it.</p><div class="cards">${sets}</div><p class="hint">A starter replaces the exercise open now (Undo brings it back). Its bowtie and decision trees come with it as linked copies; you can re-link your own in steps 2 and 4.</p>`);
   $('#mBody').onclick = e => { const c = e.target.closest('[data-act="starter"]'); if (c) doAct('starter', c.dataset.a); };
 }
 const HELP = {
@@ -1882,11 +2860,12 @@ const HELP = {
 <li><b>Participant handout</b> (Word): purpose, objectives, roles, ground rules, agenda and the scenario starter. No injects ahead of time and nothing marked facilitator only.</li>
 <li><b>Briefing deck</b> (PowerPoint, 16:9): one slide per inject and per decision point, a slide per return-to-operations gate, and a hot wash slide. Nothing marked facilitator only.</li>
 <li><b>Evaluator sheet</b> and <b>after-action report and improvement plan</b> (Word): HSEEP-style templates, prefilled from the plan, with rating boxes and blanks to fill in by hand. The ratings are P (performed), PwC (performed with challenges), N (not performed) and N/O (not observed).</li>
-<li><b>MSEL</b> (Excel). The classification label from Setup is printed on every page and slide. Word files can be saved as PDF from Word.</li></ul>`}
+<li><b>MSEL</b> (Excel). The classification label from Setup is printed on every page and slide. Word files can be saved as PDF from Word.</li></ul>`},
+  'end-to-end':{title:'Standalone and end-to-end scenarios', body:RS.HELP}
 };
 function openHelp(which){
   let cur = which || mode; if (!own(HELP, cur)) cur = 'plan';
-  const tabs = Object.keys(HELP).map(k => `<button data-help="${esc(k)}" class="${k === cur ? 'on' : ''}">${esc(({plan:'Plan', table:'Table', present:'Present', claude:'Claude'})[k] || k)}</button>`).join('');
+  const tabs = Object.keys(HELP).map(k => `<button data-help="${esc(k)}" class="${k === cur ? 'on' : ''}">${esc(({plan:'Plan', table:'Table', present:'Present', claude:'Claude', 'end-to-end':'End-to-end'})[k] || k)}</button>`).join('');
   openModal(HELP[cur].title, `<div class="seg helptabs">${tabs}</div><div class="helpbody md">${HELP[cur].body}</div>`, `<button class="primary" id="helpClose">Got it</button>`);
   $('#mBody').onclick = e => { const b = e.target.closest('[data-help]'); if (b) openHelp(b.dataset.help); };
   $('#helpClose').onclick = closeModal;
@@ -1982,6 +2961,7 @@ $('#bFile').addEventListener('click', () => FILELINK.show());
 function openText(txt, fname){
   try {
     const raw = JSON.parse(txt);
+    if (RS.isBundle(raw)) { const msg = RS.importBundle(raw); if (msg) throw new Error(msg); location.href = 'tabletop.html'; return false; }
     if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Link it in step 2, Scenario.');
     if (raw && raw.format === 'decision-trees') throw new Error('this is a decision trees file. Link it in step 4, Decision points.');
     const d = normalize(raw); mutate(() => { X = d; selItem = null; }); toast('Opened ' + fname); return true;
@@ -2031,12 +3011,14 @@ function applyHash(){
 
 /* ============================== boot ============================== */
 X = loadInitial();
+e2eSync(); if (RS.isOn()) persist();
+RS.init({page:'tabletop', openModal, closeModal, toast, onExternal:() => { e2eSync(); persist(); renderAll(); }});
 syncModeBar();
 try { if (localStorage.getItem('tabletop.panel') === 'collapsed') togglePanel(true); } catch(e) {}
 renderAll(); updateButtons(); FILELINK.show();
 applyHash(); window.addEventListener('hashchange', applyHash);
 // for the tests
-window.__tabletop = {get X(){ return X; }, normalize, aiSimple, aiToExercise, aiExercisePrompt, aiApplyExercise, snapBowtie, snapTrees, deckSlides, DOCS, mselRows, checks, OOXML, setArea, setStep, setEditing, doAct, linkBowtie, linkTrees, STARTERS, starterExercise};
+window.__tabletop = {get X(){ return X; }, composeExercise, draftExercise, scenarioExercise, EXERCISES, INJ_LIB, DEC_LIB, STAGE_LIB, LADDER_LIB, OBJ_LIB, ROLE_LIB, normalize, aiSimple, aiToExercise, aiExercisePrompt, aiApplyExercise, snapBowtie, snapTrees, deckSlides, DOCS, mselRows, checks, OOXML, setArea, setStep, setEditing, doAct, linkBowtie, linkTrees, STARTERS, starterExercise};
 /* ============================== draft with any AI (copy and paste) ============================== */
 // Works with any chat AI (Copilot, ChatGPT, Gemini, Claude) and keeps this page offline: the page writes a prompt,
 // the user pastes it into their AI and pastes the JSON reply back. The reply is untrusted and goes through normalize(), like an opened file.
