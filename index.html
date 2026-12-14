@@ -364,6 +364,14 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
 #wsbar.wsflash{animation:wsflash 2.4s ease-out}
 @keyframes wsflash{0%,40%{box-shadow:inset 0 0 0 3px #a855f7;background:#ede4ff}100%{box-shadow:none}}
 /*RS-CSS-END*/
+#ctxmenu,.ctxsub{position:fixed;z-index:70;min-width:200px;max-height:80vh;overflow:auto;background:#fff;color:#1b2333;border:1px solid #d9dde5;border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px;font-size:13px}
+#ctxmenu[hidden]{display:none}
+#ctxmenu button,.ctxsub button{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;background:none;padding:6px 10px 6px 4px;border-radius:6px;cursor:pointer;color:inherit;font:inherit}
+#ctxmenu button:hover,#ctxmenu button:focus,#ctxmenu button.open,.ctxsub button:hover,.ctxsub button:focus{background:#eef2ff;outline:none}
+#ctxmenu .ck,.ctxsub .ck{width:16px;text-align:center;color:#4f46e5;font-weight:700}
+#ctxmenu .lb,.ctxsub .lb{flex:1}#ctxmenu .ar{color:#9aa1ad}#ctxmenu .hk,.ctxsub .hk{color:#9aa1ad;font-size:11.5px}
+#ctxmenu button.danger,.ctxsub button.danger{color:#c4262e}
+.ctxsep{height:1px;background:#eceef3;margin:4px 6px}
 </style>
 </head>
 <body>
@@ -4440,6 +4448,7 @@ const HELP = {
 <h4>Keyboard</h4>
 <ul><li><kbd>Tab</kbd> adds a child (threat or consequence → barrier → escalation factor → escalation barrier)</li>
 <li><kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit to screen · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
+<li><b>Right-click</b> a box (long press on a touch screen, or <kbd>Shift</kbd>+<kbd>F10</kbd> for the selected box) for a quick menu: implementation status, effectiveness, barrier type and owner on barriers; likelihood or severity and type on threats and consequences; add, move, duplicate, delete and edit text. Text, descriptions, references and applications stay in the side panel.</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
 <ul><li>Your work saves automatically in this browser. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead.</li>
@@ -5251,6 +5260,116 @@ function openAIBowtie(){
     prompt: aiBowtiePrompt, apply: aiBowtieApply});
 }
 $('#bAI').onclick = openAIBowtie;
+/* ============================== right-click menu ============================== */
+// Opens on right-click (or a long press on touch, or Shift+F10 / the Menu key for the selected box) in Diagram Edit mode.
+// items: [{label, run(), checked, danger, sub:[items], sep:true, hint}]
+const CTX = (() => {
+  const root = document.createElement('div'); root.id = 'ctxmenu'; root.hidden = true; root.setAttribute('role', 'menu');
+  document.body.appendChild(root);
+  let items = [], subEl = null;
+  const html = (list, lvl) => list.map((it, i) => it.sep ? '<div class="ctxsep" role="separator"></div>'
+    : `<button role="menuitem" data-ci="${lvl}:${i}" class="${it.danger ? 'danger' : ''}${it.sub ? ' hassub' : ''}"${it.sub ? ' aria-haspopup="true"' : ''}><span class="ck">${it.checked ? '✓' : ''}</span><span class="lb">${esc(it.label)}</span>${it.sub ? '<span class="ar">▸</span>' : it.hint ? `<span class="hk">${esc(it.hint)}</span>` : ''}</button>`).join('');
+  function place(el, x, y){
+    el.style.left = '0px'; el.style.top = '0px'; el.hidden = false;
+    const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    el.style.left = Math.max(4, Math.min(x, W - r.width - 4)) + 'px'; el.style.top = Math.max(4, Math.min(y, H - r.height - 4)) + 'px';
+  }
+  function closeSub(){ if (subEl) { subEl.remove(); subEl = null; } root.querySelectorAll('.open').forEach(b => b.classList.remove('open')); }
+  function openSub(btn, focus){
+    const it = items[Number(btn.dataset.ci.split(':')[1])]; if (!it || !it.sub) return;
+    if (subEl && subEl.dataset.of === btn.dataset.ci) { if (focus) subEl.querySelector('button').focus(); return; }
+    closeSub(); btn.classList.add('open');
+    subEl = document.createElement('div'); subEl.className = 'ctxsub'; subEl.setAttribute('role', 'menu'); subEl.dataset.of = btn.dataset.ci;
+    subEl.innerHTML = html(it.sub, 1); document.body.appendChild(subEl);
+    const r = btn.getBoundingClientRect(); place(subEl, r.right - 2, r.top - 4);
+    if (subEl.getBoundingClientRect().left < r.right - 10) place(subEl, r.left - subEl.getBoundingClientRect().width + 2, r.top - 4);
+    if (focus) subEl.querySelector('button').focus();
+  }
+  function close(){ closeSub(); root.hidden = true; items = []; }
+  function open(list, x, y){
+    close(); items = list.filter(Boolean); if (!items.length) return;
+    root.innerHTML = html(items, 0); place(root, x, y);
+    root.querySelector('button').focus();
+  }
+  function itemOf(btn){ const [l, i] = btn.dataset.ci.split(':').map(Number); if (l === 0) return items[i]; const p = items[Number(subEl.dataset.of.split(':')[1])]; return p && p.sub[i]; }
+  function run(btn){ const it = itemOf(btn); if (!it) return; if (it.sub) { openSub(btn, true); return; } close(); it.run && it.run(); }
+  const onClick = e => { const b = e.target.closest('button[data-ci]'); if (b) run(b); };
+  root.addEventListener('click', onClick);
+  document.addEventListener('click', e => { if (subEl && subEl.contains(e.target)) onClick(e); });
+  root.addEventListener('mouseover', e => { const b = e.target.closest('button[data-ci]'); if (!b) return; const it = itemOf(b); if (it && it.sub) openSub(b, false); else if (!subEl || !subEl.contains(e.target)) closeSub(); });
+  document.addEventListener('pointerdown', e => { if (!root.hidden && !root.contains(e.target) && !(subEl && subEl.contains(e.target))) close(); }, true);
+  addEventListener('blur', close); addEventListener('resize', close);
+  document.addEventListener('wheel', e => { if (!root.hidden) close(); }, {passive:true});
+  document.addEventListener('keydown', e => {
+    if (root.hidden) return;
+    const inSub = subEl && subEl.contains(document.activeElement), menu = inSub ? subEl : root;
+    const btns = [...menu.querySelectorAll('button[data-ci]')], i = btns.indexOf(document.activeElement);
+    const k = e.key;
+    if (k === 'Escape') { if (inSub) { const of = root.querySelector(`[data-ci="${subEl.dataset.of}"]`); closeSub(); of && of.focus(); } else close(); }
+    else if (k === 'ArrowDown') btns[(i + 1) % btns.length].focus();
+    else if (k === 'ArrowUp') btns[(i - 1 + btns.length) % btns.length].focus();
+    else if (k === 'ArrowRight' && !inSub && document.activeElement.classList.contains('hassub')) openSub(document.activeElement, true);
+    else if (k === 'ArrowLeft' && inSub) { const of = root.querySelector(`[data-ci="${subEl.dataset.of}"]`); closeSub(); of && of.focus(); }
+    else if (k === 'Enter' || k === ' ') { if (document.activeElement.dataset.ci) run(document.activeElement); }
+    else if (k === 'Tab') close();
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  return {open, close, get isOpen(){ return !root.hidden; }};
+})();
+// Wire a stage: build(id) returns the items for a box id, or null when the menu doesn't apply (the browser menu shows then).
+function ctxWire(stageEl, build, selectFn){
+  const at = (id, x, y) => { const list = build(id); if (!list) return false; selectFn(id); CTX.open(list, x, y); return true; };
+  stageEl.addEventListener('contextmenu', e => {
+    const n = e.target.closest('[data-id]'); if (!n) return;
+    if (at(n.dataset.id, e.clientX, e.clientY)) e.preventDefault();
+  });
+  let lp = null;   // long press on touch
+  stageEl.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    const n = e.target.closest('[data-id]'); if (!n) return;
+    lp = {x:e.clientX, y:e.clientY, t:setTimeout(() => { lp = null; at(n.dataset.id, e.clientX, e.clientY); }, 550)};
+  });
+  const cancel = e => { if (lp && (e.type !== 'pointermove' || Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8)) { clearTimeout(lp.t); lp = null; } };
+  ['pointermove', 'pointerup', 'pointercancel'].forEach(t => stageEl.addEventListener(t, cancel));
+  // keyboard: Shift+F10 or the Menu key opens it for the selected box
+  document.addEventListener('keydown', e => {
+    if (!(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) || !sel || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    const el = stageEl.querySelector(`[data-id="${CSS.escape(sel)}"]`); if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (at(sel, r.left + r.width / 2, r.top + r.height / 2)) e.preventDefault();
+  });
+}
+const ctxPick = (map, cur, apply, labelOf) => Object.entries(map).map(([k, v]) => ({label:labelOf ? labelOf(k, v) : (v.label || v), checked:(cur || '') === k, run:() => apply(k)}));
+// Bowtie: right-click a box in Diagram Edit mode.
+function bowtieCtx(id){
+  if (mode !== 'edit' || !$('#present').hidden) return null;
+  const f = findNode(id); if (!f) return null;
+  const it = f.item, k = f.kind, set = (field, v) => mutate(() => { it[field] = v; });
+  const act = a => () => doAct(a);
+  const out = [];
+  if (k === 'barrier' || k === 'efb') {
+    out.push({label:'Implementation status', sub:[{label:'Not set', checked:!it.status, run:() => set('status', '')}, ...ctxPick(STATUS, it.status, v => set('status', v))]});
+    out.push({label:'Effectiveness', sub:ctxPick(EFF, it.eff, v => set('eff', v))});
+    out.push({label:'Barrier type', sub:[{label:'Not set', checked:!it.type, run:() => set('type', '')}, ...Object.values(TY).map(t => ({label:t, checked:it.type === t, run:() => set('type', t)}))]});
+    out.push({label:'Owner', sub:[{label:'None', checked:!it.owner, run:() => set('owner', '')}, ...ownersList().map(o => ({label:o, checked:it.owner === o, run:() => set('owner', o)})), {sep:true},
+      {label:'New owner…', run:() => requestAnimationFrame(() => { const i = $('#ownerNew'); if (i) { const d = i.closest('details'); if (d) d.open = true; i.scrollIntoView({block:'center'}); i.focus(); } })}]});
+  }
+  if (k === 'threat' || k === 'cons') {
+    out.push(k === 'threat' ? {label:'Likelihood', sub:ctxPick(LIKE, it.likelihood, v => set('likelihood', v))} : {label:'Severity', sub:ctxPick(SEV, it.severity, v => set('severity', v))});
+    out.push({label:k === 'threat' ? 'Threat type' : 'Consequence type', sub:[{label:'None', checked:!it.cat, run:() => set('cat', '')}, ...ctxPick(catsFor(k === 'threat' ? 'L' : 'R'), it.cat, v => set('cat', v))]});
+  }
+  if (out.length) out.push({sep:true});
+  if (k === 'threat') out.push({label:'+ Preventive barrier', run:act('add-barrier')}, {label:'+ Threat below', run:act('add-sibling')});
+  if (k === 'cons') out.push({label:'+ Mitigating barrier', run:act('add-barrier')}, {label:'+ Consequence below', run:act('add-sibling')});
+  if (k === 'barrier') out.push({label:'+ Barrier after', run:act('add-sibling')}, {label:'+ Escalation factor', run:act('add-ef')});
+  if (k === 'ef') out.push({label:'+ Escalation barrier', run:act('add-efb')}, {label:'+ Another factor', run:act('add-sibling')});
+  if (k === 'efb') out.push({label:'+ Barrier below', run:act('add-sibling')});
+  if (k !== 'hazard' && k !== 'top') out.push({sep:true}, {label:k === 'barrier' ? 'Move left' : 'Move up', run:act('up')}, {label:k === 'barrier' ? 'Move right' : 'Move down', run:act('down')}, {label:'Duplicate', run:act('dup')}, {label:'Delete', danger:true, hint:'Del', run:act('del')});
+  out.push({sep:true}, {label:'Edit text', hint:'Enter', run:() => startInline(id)});
+  return out;
+}
+ctxWire(stage, bowtieCtx, id => { if (id !== sel) select(id); });
 </script>
 </body>
 </html>
