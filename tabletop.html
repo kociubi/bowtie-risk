@@ -564,7 +564,7 @@ const RS = (() => {
       if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !WS_RE.test(w.id) || seen.has(w.id)) continue;
       seen.add(w.id);
       list.push({id:w.id, name:txt(w.name, 120) || 'Untitled scenario', seed:typeof w.seed === 'string' && SEED_RE.test(w.seed) ? w.seed : '',
-        created:txt(w.created, 40), updated:txt(w.updated, 40)});
+        created:txt(w.created, 40), updated:txt(w.updated, 40), demo:w.demo === true});
     }
     const active = raw && typeof raw.active === 'string' && seen.has(raw.active) ? raw.active : (list[0] ? list[0].id : '');
     return {active, list};
@@ -587,16 +587,21 @@ const RS = (() => {
     return ok;
   }
   // Start a scenario from documents (raw JSON objects or null). Returns the new id, or '' when storage is full.
-  function create(name, docs, seed){
+  // opts.demo: the scenario holds the sample bowtie the Bowtie page shows in a fresh browser, not the person's own work.
+  // Such a scenario goes away when a real one starts, unless it was edited first (edited() below).
+  function create(name, docs, seed, opts){
     const l = readList();
+    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) del(wsKey(w.id, k)); l.list = l.list.filter(x => x !== w); }
     if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
     const id = newId(), now = new Date().toISOString();
     for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
-    l.list.unshift({id, name:txt(name, 120) || 'Untitled scenario', seed:typeof seed === 'string' && SEED_RE.test(seed) ? seed : '', created:now, updated:now});
+    l.list.unshift(Object.assign({id, name:txt(name, 120) || 'Untitled scenario', seed:typeof seed === 'string' && SEED_RE.test(seed) ? seed : '', created:now, updated:now}, opts && opts.demo ? {demo:true} : {}));
     l.active = id; writeList(l); put(MODE_KEY, 'e2e');
     return id;
   }
-  function rename(id, name){ const l = readList(), w = l.list.find(x => x.id === id); if (!w) return; w.name = txt(name, 120).trim() || w.name; writeList(l); }
+  function rename(id, name){ const l = readList(), w = l.list.find(x => x.id === id); if (!w) return; w.name = txt(name, 120).trim() || w.name; delete w.demo; writeList(l); }
+  // The person changed something in the open scenario: it is theirs now, keep it.
+  function edited(){ if (!isOn()) return; const l = readList(), w = l.list.find(x => x.id === l.active); if (w && w.demo) { delete w.demo; writeList(l); } }
   function remove(id){
     const l = readList(); if (!l.list.some(x => x.id === id)) return;
     for (const k of KINDS) del(wsKey(id, k));
@@ -615,14 +620,15 @@ const RS = (() => {
     if (!readList().list.length) {
       let bt = null; try { bt = JSON.parse(get(LEGACY.bowtie)); } catch(err) {}
       // The Bowtie page may show a diagram it has not saved yet (a fresh browser): use the one on screen.
-      if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); } catch(err) { bt = null; } }
+      let demo = false;
+      if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); demo = !!bt; } catch(err) { bt = null; } }
       if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); location.href = PAGES.bowtie + '#scenario=new'; return; }
       const top = s => String(s || '').trim().toLowerCase();
       const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
       const docs = {bowtie:bt};
       try { const t = JSON.parse(get(LEGACY.trees)); if (t && t.btLink && top(t.btLink.title) && (top(t.btLink.title) === btTitle || top(t.btLink.title) === btTop)) docs.trees = t; } catch(err) {}
       try { const x = JSON.parse(get(LEGACY.tabletop)); if (x && x.bowtie && btTop && top(x.bowtie.topEvent) === btTop) docs.tabletop = x; } catch(err) {}
-      if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '')) return;
+      if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '', {demo})) return;
     }
     put(MODE_KEY, 'e2e'); flag(); reload();
   }
@@ -641,7 +647,7 @@ const RS = (() => {
     if (get(MODE_KEY) !== 'e2e' || active() || !cfg.current) return false;
     let bt = null; try { bt = cfg.current(); } catch(err) {}
     if (!bt || typeof bt !== 'object') return false;
-    if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '')) return false;
+    if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '', {demo:!get(LEGACY.bowtie)})) return false;
     flag(); reload(); return true;
   }
   function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
@@ -809,7 +815,7 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, init, adoptCurrent, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();
 /*RS-SHARED-END*/
 "use strict";
@@ -1099,7 +1105,7 @@ function persist(){ RS.save('tabletop', JSON.stringify(X)); if (window.FILELINK)
 const snapshot = () => JSON.stringify(X);
 function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
 function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
-function commit(){ e2eSync(); persist(); renderAll(); updateButtons(); }
+function commit(){ RS.edited(); e2eSync(); persist(); renderAll(); updateButtons(); }
 function restore(s){ X = normalize(JSON.parse(s)); commit(); }
 function undo(){ if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
 function redo(){ if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
