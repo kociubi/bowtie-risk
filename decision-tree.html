@@ -395,6 +395,8 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
 #wsbar.wsflash{animation:wsflash 2.4s ease-out}
 @keyframes wsflash{0%,40%{box-shadow:inset 0 0 0 3px #a855f7;background:#ede4ff}100%{box-shadow:none}}
 /*RS-CSS-END*/
+.mdhead{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.mdhead .f{margin-bottom:4px}.mdseg{margin-bottom:4px}.mdseg button{font-size:12px;padding:2px 10px}
+.mdprev.full{margin-top:0;min-height:120px;max-height:480px;cursor:text}
 </style>
 </head>
 <body>
@@ -1687,6 +1689,25 @@ function applyView(){
   vp.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
   $('#zoomLabel').textContent = Math.round(view.k * 100) + '%';
 }
+// Description editor with an Edit / Preview switch (remembered) instead of a live preview underneath.
+let mdTab = (() => { try { return localStorage.getItem('risk-studio.mdTab') === 'preview' ? 'preview' : 'edit'; } catch(e) { return 'edit'; } })();
+function mdEditor(target, val, rows){
+  const pv = mdTab === 'preview';
+  return `<div class="mdhead"><label class="f">Description (Markdown)</label><div class="seg mdseg"><button data-mdtab="edit"${pv ? '' : ' class="on"'}>Edit</button><button data-mdtab="preview"${pv ? ' class="on"' : ''}>Preview</button></div></div>` +
+    `<textarea data-target="${esc(target)}" data-bind="desc" rows="${rows}" class="mdedit"${pv ? ' hidden' : ''}>${esc(val || '')}</textarea>` +
+    `<div class="mdprev md full" id="mdprev"${pv ? '' : ' hidden'} title="Double-click to edit">${md(val || '') || '<span class="hint">No description yet.</span>'}</div>` +
+    `<div class="hint mdhint"${pv ? ' hidden' : ''}>**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div>`;
+}
+function mdSetTab(t){
+  mdTab = t === 'preview' ? 'preview' : 'edit';
+  try { localStorage.setItem('risk-studio.mdTab', mdTab); } catch(e) {}
+  const ta = document.querySelector('#panel textarea.mdedit'), pv = $('#mdprev'), h = document.querySelector('#panel .mdhint');
+  if (!ta || !pv) return;
+  if (mdTab === 'preview') pv.innerHTML = md(ta.value) || '<span class="hint">No description yet.</span>';
+  ta.hidden = mdTab === 'preview'; pv.hidden = mdTab !== 'preview'; if (h) h.hidden = mdTab === 'preview';
+  document.querySelectorAll('#panel [data-mdtab]').forEach(b => b.classList.toggle('on', b.dataset.mdtab === mdTab));
+  if (mdTab === 'edit') ta.focus();
+}
 function fit(){
   if (!lastBBox) return;
   const r = stage.getBoundingClientRect();
@@ -1695,7 +1716,7 @@ function fit(){
   view.k = Math.max(0.1, k);
   view.x = r.width/2 - (lastBBox.x + lastBBox.w/2) * view.k;
   view.y = r.height/2 - (lastBBox.y + lastBBox.h/2) * view.k;
-  applyView();
+  applyView(); fit.done = true;
 }
 function zoomAt(f, sx, sy){
   const r = stage.getBoundingClientRect();
@@ -1722,8 +1743,7 @@ function fCheck(label, target, key, val){
   return `<label class="check"><input type="checkbox" data-target="${esc(target)}" data-bind="${key}"${val ? ' checked' : ''}> ${label}</label>`;
 }
 function fMd(target, val, rows = 7){
-  return `<label class="f">Description (Markdown)</label><textarea data-target="${esc(target)}" data-bind="desc" rows="${rows}" class="mdedit">${esc(val || '')}</textarea>
-    <div class="hint">**bold**, *italic*, ### heading, - list, 1. list, [link](https://…)</div><label class="f">Preview</label><div class="mdprev md" id="mdprev">${md(val)}</div>`;
+  return `${mdEditor(target, val, rows)}`;
 }
 const SECS_KEY = 'decision-trees.sections';
 let SECS = (() => { try { const o = JSON.parse(localStorage.getItem(SECS_KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch(e) { return {}; } })();
@@ -2169,11 +2189,13 @@ let mode = 'edit', editing = true;
 function setMode(m){
   if (!['edit', 'view', 'table', 'tview', 'present'].includes(m)) m = 'edit';
   if (m === 'present') { endInline(false); openWalk(); return; }
+  const prevMode = mode;
   if (m === 'tview') { mode = 'table'; editing = false; } else { mode = m; editing = m !== 'view'; }
   try { localStorage.setItem('decision-trees.mode', mode === 'table' && !editing ? 'tview' : mode); } catch(e) {}
   syncModeBar();
   endInline(false); render(); renderPanel();
-  if (mode !== 'table') requestAnimationFrame(fit);
+  // View <-> Edit keeps the zoom and position; coming from Table (or before the first fit) fits the diagram.
+  if (mode !== 'table' && (prevMode === 'table' || !fit.done)) requestAnimationFrame(fit);
 }
 function syncModeBar(present){
   document.body.classList.toggle('view-mode', !editing);
@@ -2196,7 +2218,9 @@ function togglePanel(force){
 const HELP = {
   edit:{title:'Editing a tree', body:`
 <h4>Diagram, Table, Walk through</h4>
-<ul><li>The toolbar has three areas: <b>Diagram</b> (the tree), <b>Table</b> (the action library) and <b>Walk through</b>. Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li></ul>
+<ul><li>The toolbar has three areas: <b>Diagram</b> (the tree), <b>Table</b> (the action library) and <b>Walk through</b>. Diagram and Table each have a <b>View</b> / <b>Edit</b> switch: View is read-only and shows details in the side panel; Edit lets you change things. The switch stays the same when you move between Diagram and Table. SVG and PNG export the diagram, so they show only in Diagram.</li>
+<li>Switching between <b>View</b> and <b>Edit</b> keeps your zoom and position. Coming back from Table fits the diagram to the screen (or press <kbd>F</kbd> any time).</li>
+<li>Descriptions use Markdown. The <b>Edit</b> / <b>Preview</b> switch above the description box shows the formatted text instead of the editor, and it remembers your choice. Double-click the preview to edit again.</li></ul>
 <h4>What a decision tree shows</h4>
 <p>Each tree starts from one situation and helps the team choose which measures to take, in what order, knowing that some are more drastic or slower than others. It pairs with a bowtie: prevention-side trees start from a <b>threat</b>, mitigation-side trees from a <b>consequence</b>.</p>
 <ul><li><b>Trigger</b> (blue): what was observed.</li>
@@ -3112,6 +3136,9 @@ function openAIDtree(){
     prompt: aiDtPrompt, apply: aiDtApply});
 }
 $('#bAI').onclick = openAIDtree;
+
+panel.addEventListener('click', e => { const b = e.target.closest('[data-mdtab]'); if (b) mdSetTab(b.dataset.mdtab); });
+panel.addEventListener('dblclick', e => { if (e.target.closest('#mdprev') && document.querySelector('#panel textarea.mdedit')) mdSetTab('edit'); });
 </script>
 </body>
 </html>
