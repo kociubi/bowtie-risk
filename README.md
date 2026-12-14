@@ -10,11 +10,34 @@ The tools share one look, one File menu and a switch at the top left of every pa
 | **Decision trees** | `decision-tree.html` | Decide which response measures to take during an incident, and in what order |
 | **Tabletop** (experimental) | `tabletop.html` | Plan a tabletop exercise for a cyber incident or a business continuity event from a bowtie and decision trees |
 
+## Standalone or end to end
+
+Every page has a round mode button next to the page switch.
+
+- **Standalone** (the default, gray): each page keeps its own document, as before. Pages link to each other only when you link them by hand.
+- **End-to-end** (purple): the bowtie, its decision trees and its tabletop exercise belong to one **scenario**, and every page shows that scenario. The **Bowtie page is the entry point**: start a scenario there from a template, the guided builder or a file. A purple bar under the header names the scenario and links the pages in order (**1 Bowtie → 2 Decision trees → 3 Tabletop**). The trees always link the scenario's bowtie, and the tabletop always uses the scenario's bowtie and trees; the first time you open them they are built for you. Switch scenarios from the bar, and save or open a whole scenario as one `.scenario.json` file.
+
+Switching modes never deletes anything: standalone documents and scenarios are stored separately, and old files and autosaves open as before.
+
+### End-to-end sets
+
+Sixteen ready-made scenarios, each a bowtie, its decision trees and a tabletop exercise built from reusable building blocks (roles, objectives, injects, decision points, return-to-operations stages and gates, re-enable ladders). They are marked **End-to-end set** in the Bowtie page's templates and listed in the Tabletop page's starter exercises.
+
+| Area | Scenarios |
+|---|---|
+| Cybersecurity | Ransomware in corporate IT; business email compromise and payment fraud; cloud administrator account takeover; compromised software update from a trusted supplier; intrusion reaching the operations network |
+| AMI | MDMS compromise with bulk remote disconnects; ransomware taking down the head-end; tampered meter firmware; regional collector backhaul outage; manipulated meter data reaching billing |
+| AMI 2.0 | Malicious app on smart meters; unauthorized meter changes through the optical port |
+| Grid modernization | Unsafe DER dispatch through an aggregator; loss of SCADA communications; physical attack on a substation; demand response platform failing before a peak |
+
+The exercises adapt to where the bowtie says systems are hosted (set in the guided builder): a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject; on premises adds shared-infrastructure and backup questions. A bowtie with no set still gets a draft exercise built from its threat path and trees. Content is generic, written from public guidance (FEMA HSEEP, CISA Tabletop Exercise Packages, NIST SP 800-61r3, 800-84 and 800-34, NERC GridEx lessons, NERC CIP-008 and EOP-004); recovery target values are placeholders for your business impact analysis.
+
 ## Quick start
 
 1. Download or clone this repository.
 2. Open `index.html` in Chrome, Edge or Firefox.
 3. Pick a template from **File ▸ New from template…** or use the guided builder, then use the **Bowtie / Decision trees / Tabletop** switch at the top left to move between the pages.
+4. To keep all three pages on one scenario, click the mode button (Standalone) and turn on **End-to-end**, or pick **Start end-to-end →** on a template marked End-to-end set.
 
 Work autosaves in the browser. Use **File ▸ Save** to keep a JSON copy. `examples/` has sample screenshots and a sample presentation PDF.
 
@@ -48,9 +71,9 @@ For deciding which response measures to take during an incident and in what orde
 - A shared action library: every action is rated once for disruption (1 to 5), time to implement, reversibility, evidence impact, adversary tip-off risk, approval level, effort, effectiveness and cost, and every tree that uses it shows the same ratings. Actions also record their framework reference
 - **Linked to the bowtie**: each tree starts from a bowtie threat or consequence, and each action lists the bowtie barriers it supports. Starter actions come linked to Bowtie library barriers; link your own diagram (the one open on the Bowtie page, or a saved file) to pick from its threats, consequences and barriers too. On the Bowtie page, a selected barrier lists the response actions linked to it, a threat or consequence lists the trees that start from it, and **Open in Decision trees** jumps to them
 - Trees have stable keys, so the tabletop planner can link a decision point to a tree and keep the link when the file is saved again
-- Sixteen starter trees built from published guidance where it exists:
+- Twenty-four starter trees built from published guidance where it exists:
   - Cybersecurity: ransomware (CISA #StopRansomware, CISA federal playbooks), business email compromise or account takeover, customer data breach (FTC Data Breach Response guide), privileged or cloud admin account takeover, DDoS (CISA, FBI and MS-ISAC DDoS guide), compromised software update (CISA and NIST supply chain guidance), insider data theft (CISA Insider Threat Mitigation Guide), cloud storage exposed to the public (AWS GuardDuty guidance), OT or control system compromise (CISA OT primary mitigations, NERC CIP-008-7)
-  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and two trees based on common utility practice: unauthorized remote disconnects, containing a compromised MDMS, reconnecting wrongly disconnected customers and a defective meter firmware rollout
+  - Electric utility: AMI head-end system outage (NIST SP 800-34), loss of SCADA communications (NERC CIP-008-7), substation physical intrusion (NERC EOP-004-4), and trees based on common utility practice: unauthorized remote disconnects, containing a compromised MDMS, reconnecting wrongly disconnected customers, a defective meter firmware rollout, ransomware reaching the AMI back office, a tampered meter firmware image, a collector backhaul outage, suspect meter data reaching billing, a malicious or faulty meter app (AMI 2.0), an unauthorized local meter change, unsafe DER dispatch and a demand response platform failing before a peak
 - Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register, with Excel export) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log)
 - Save and open JSON (several trees per file), SVG and PNG export, light, dark and print themes
 
@@ -62,6 +85,7 @@ For deciding which response measures to take during an incident and in what orde
 - **Table** shows the Master Scenario Events List (MSEL); **Present** previews and exports the package: facilitator guide, participant handout, evaluator sheet and HSEEP-style after-action report and improvement plan (Word), briefing deck with one slide per inject (PowerPoint, 16:9) and the MSEL (Excel). Facilitator-only text never goes into the handout or deck
 - Linked bowties and trees are copied into the exercise, so it prints without them; the planner never changes their files
 - Starter exercise (the baseline case): an attacker takes over the MDMS and sends remote disconnects through the head-end, first by hand, then scripted in bulk. It comes with a matching bowtie template ("MDMS compromise: bulk remote disconnects") and decision trees. Recovery target values in it are placeholders
+- Fifteen more exercises come with the end-to-end sets (see above), and any other bowtie gets a draft exercise in end-to-end mode
 - Save and open `.tabletop.json`, View / Edit
 
 ## Shared features

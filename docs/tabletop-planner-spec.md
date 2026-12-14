@@ -254,6 +254,15 @@ A failed gate is a branch back to containment, for example a second unauthorized
 
 This case is close to one of the AMI research scenarios, but it starts at the MDMS in the cloud tenant rather than at the head-end, and it is written here from your description, so it can go in the public repo as the generic starter.
 
+## End-to-end mode and exercise templates (added Dec 14, 2026)
+
+Ben found the pages hard to use end to end: the Bowtie page could have one scenario open while the tabletop planned another. Now there are two modes, chosen with a button next to the page switch on every page:
+
+- **Standalone** keeps the behavior above: each page has its own document, linked by hand.
+- **End-to-end** groups one bowtie, its decision trees and its exercise into a **scenario**. The Bowtie page is the entry point; the trees and the exercise always follow its bowtie, and a bar under the header names the scenario and links the three pages in order. Scenarios can be switched, renamed, deleted, and saved or opened as one `.scenario.json` file. The "Open in Bowtie" handoff and the link buttons are replaced by the scenario note in this mode.
+
+**Templates and building blocks.** The planner now has reusable blocks (roles, objectives with CSF tags and criteria, injects, decision points, return-to-operations stages with gates, re-enable ladders) and fifteen ready-made exercises built from them, one per end-to-end set, besides the MDMS baseline: cybersecurity (ransomware, BEC, cloud admin takeover, supply chain, OT intrusion), AMI (head-end ransomware, tampered firmware, backhaul outage, manipulated meter data), AMI 2.0 (malicious meter app, optical-port changes) and grid modernization (DER aggregator dispatch, SCADA communications loss, substation attack, DR platform failure). Exercises adapt to the bowtie's hosting choices. Any other bowtie gets a draft. The AMI research series stays private: the sets use only generic content written from public guidance, not its scenario details.
+
 ## Version 1 and later
 
 | Area | Version 1 | Later |

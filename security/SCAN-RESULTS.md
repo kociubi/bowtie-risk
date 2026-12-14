@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-13 · **App version:** experimental branch with the tabletop planner (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, and section 5 covers the new page · **Result:** no exploitable issues found
+**Date:** 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -72,3 +72,24 @@ Same design as the other two pages: one file, the same Content Security Policy (
 - **Open in Bowtie** hands the exercise's bowtie over through local storage (`tabletop.handoff`, removed once read). The Bowtie page accepts only a built-in template id or a bowtie file, runs the file through the same `normalize()` as an opened file, and asks before replacing a different bowtie. test_tabletop_handoff checks a hostile handed-over file: 0 scripts executed.
 - The participant handout and deck are built from player-facing fields only. Ground truth, expected actions and facilitator notes go only into the facilitator guide, evaluator sheet and MSEL.
 
+
+## 6. End-to-end mode and exercise templates (2026-12-14)
+
+The scenario workspace code (`RS`, copied into all three pages from `shared/workspace.js`), the new decision trees and the tabletop building blocks and exercise templates. Rescan of all three pages with the same tools:
+
+| Page | Before | After | New findings, triaged |
+|---|---|---|---|
+| index.html | 310 | 330 | +2 no-unsanitized/property: the scenario bar and the mode button. Scenario names, ids and summaries pass through the bar's own HTML escaping; the rest is fixed markup. +18 detect-object-injection: lookups into the scenario list and `RS.SETS` (keys checked with an own-property test and id or key patterns). **No issue.** |
+| decision-tree.html | 76 | 94 | Same two bar findings; the rest are constant-table lookups in the new library actions and trees. **No issue.** |
+| tabletop.html | 72 | 106 | Same two bar findings; +32 detect-object-injection in the building blocks and `composeExercise()`, which look up their own constant tables (roles, objectives, injects, decisions, stages, ladders, hosting labels) by keys written in the page, and the bowtie's hosting map, which is filtered to known system keys and hosting values (`hostMap()`). **No issue.** |
+
+Design points checked by hand:
+
+- **Storage.** End-to-end mode reads only `riskstudio.mode`, `riskstudio.workspaces` and `riskstudio.ws.<id>.<kind>`. Scenario ids must match `^w[a-z0-9]{4,30}$`, seeds a key pattern, names are cut to 120 characters, and duplicates and junk entries are dropped (`readList()`). Each page still runs its own `normalize()` on every document it loads, so a tampered scenario is handled like a tampered autosave. Standalone keys are never written in end-to-end mode.
+- **Scenario files** (`.scenario.json`) are checked for format and shape (`importBundle()`), capped at 8 MB, and stored for the pages to normalize; they never run code. A file's seed is checked like any other seed.
+- **No new network access.** The CSP is unchanged; downloads use blob links as before.
+
+| Test | Result |
+|---|---|
+| test_e2e_security | A tampered scenario list (hostile names and seeds, bad and duplicate ids, `__proto__`), hostile documents in a scenario's storage, a hostile rename, and a scenario file with hostile strings in every document opened on each page (all seven tabletop steps walked): **0 scripts executed**; bad ids dropped; a junk mode value falls back to standalone; malformed scenario files and prototype tricks refused; no network requests. **Pass.** |
+| test_e2e_mode, test_e2e_sets | Behavior tests; the sets test also confirms that no set's participant handout or deck contains the facilitator-only ground truth. **Pass.** |

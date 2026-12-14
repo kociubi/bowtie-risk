@@ -16,6 +16,7 @@ flowchart LR
     TESTS["tests/<br/>Playwright suite"]
     SEC["security/<br/>ESLint security scan"]
     CT["custom-templates/<br/>example templates"]
+    SH["shared/workspace.js + .css<br/>scenario workspace (RS)<br/>copied into each page"]
   end
   subgraph Browser["User's browser"]
     LS[("localStorage<br/>autosave + settings")]
@@ -33,6 +34,9 @@ flowchart LR
   TT <--> FS
   TT -. "links bowtie + trees,<br/>Open in Bowtie" .-> IDX
   TT -.-> DT
+  SH -. "tools/sync_shared.py" .-> IDX
+  SH -.-> DT
+  SH -.-> TT
   AIE -- "reads pages, writes<br/>ai-edition/dist/" --> IDX
   AIE --> DT
   TESTS -- "drive in headless Chromium" --> IDX
@@ -44,6 +48,8 @@ flowchart LR
 | Bowtie | `index.html` | about 4,800 lines | Bowtie diagrams: templates, guided builder, hosting tailoring, table register, presentation |
 | Decision trees | `decision-tree.html` | about 2,600 lines | Incident response trees built from a shared, rated action library |
 | Tabletop (experimental) | `tabletop.html` | about 2,000 lines | Plans a tabletop exercise from a bowtie and decision trees: setup, scenario, inject timeline, decision points, return to operations, evaluation, outputs |
+
+The scenario workspace code (`RS`, section 4) is the one piece all three pages share. It lives in `shared/workspace.js` and `shared/workspace.css`, and `python tools/sync_shared.py` copies it into each page between `RS-SHARED` and `RS-CSS` markers, so the pages stay single files. `tests/test_e2e_mode.py` fails if a copy is out of date.
 
 Why single files: a page can be emailed, downloaded or opened on a locked-down work laptop with nothing to install, and a security reviewer can read the whole app in one place.
 
@@ -151,7 +157,7 @@ erDiagram
   }
 ```
 
-- File names: `*.bowtie.json`, `*.dtree.json` and `*.tabletop.json` (format `tabletop`; it keeps trimmed copies of its linked bowtie and trees, so it opens and prints on its own). Templates use `*.bowtie-template.json` and `*.dtree-template.json` (see `custom-templates/`).
+- File names: `*.bowtie.json`, `*.dtree.json`, `*.tabletop.json` and `*.scenario.json` (format `risk-studio-scenario`: one end-to-end scenario with its bowtie, trees and tabletop documents, each checked by its own page's `normalize()` when that page loads it) (format `tabletop`; it keeps trimmed copies of its linked bowtie and trees, so it opens and prints on its own). Templates use `*.bowtie-template.json` and `*.dtree-template.json` (see `custom-templates/`).
 - The bowtie format is still called `bowtie-studio`, and the storage keys still start with `bowtie-studio.`, `decision-trees.` and `tabletop.`. They were kept through the rename to Risk Studio so that existing files, autosaves and links keep working. **Do not rename them** without a migration.
 - Every file, autosave, template and AI answer goes through the page's `normalize()` before it is used (section 7).
 
@@ -177,6 +183,40 @@ A link shows one of three states: found in the linked bowtie, in the Bowtie libr
 
 The tabletop planner links the same way. **Use the bowtie / trees open in…** reads `bowtie-studio.v1` or `decision-trees.v1` and keeps a trimmed copy in the exercise; decision points keep their tree by the tree's stable `key`. **Open in Bowtie** writes the exercise's bowtie to `tabletop.handoff` and opens `index.html#open=tabletop`; the Bowtie page removes the handoff once read, runs it through `normalize()` and asks before it replaces a different bowtie. The planner never writes to the other pages' storage or files.
 
+### Standalone and end-to-end modes
+
+In **standalone** mode (the default) each page keeps its own document under its own key, and the links above are made by hand. In **end-to-end** mode the three documents belong to one **scenario**, and every page reads and writes that scenario's copy. `RS.key(kind)` returns the key a page should use, so the rest of each page's code is the same in both modes.
+
+```mermaid
+flowchart LR
+  subgraph WS["Scenario (workspace) w123"]
+    B[("riskstudio.ws.w123.bowtie")]
+    T[("riskstudio.ws.w123.trees")]
+    X[("riskstudio.ws.w123.tabletop")]
+  end
+  L[("riskstudio.workspaces<br/>active id, list: name, seed")] --> WS
+  M[("riskstudio.mode<br/>standalone | e2e")]
+  IDX["Bowtie page<br/>entry point: new scenario,<br/>replace, templates, files"] -- "writes" --> B
+  DT["Decision trees"] -- "e2eLink(): btLink = snapshot of" --> B
+  DT -- "writes" --> T
+  TT["Tabletop"] -- "e2eSync(): bowtie + trees snapshots" --> B
+  TT --> T
+  TT -- "writes" --> X
+  SETS["RS.SETS<br/>bowtie template -> trees, exercise"] -. "first visit builds" .-> T
+  SETS -.-> X
+```
+
+- **Entry point.** The Bowtie page starts scenarios (`startScenario()`): a template, the builder, a bowtie file or **New scenario**. A bowtie with a different top event asks to start a new scenario or replace this one's bowtie (`e2eGate()`). `index.html#start=<template id>` starts an end-to-end set; `#scenario=new` opens the templates.
+- **First visit.** The tree page builds the scenario's trees (`scenarioTrees()`): the set's trees, else starter trees whose root key is in the bowtie, else a blank tree. The tabletop builds the exercise (`scenarioExercise()`): the set's exercise through `composeExercise()`, else `draftExercise()`. `RS.setOf()` finds the set by the bowtie's top event, then by the scenario's seed.
+- **Following the bowtie.** The tree page re-snapshots the bowtie into `btLink` whenever the stored bowtie text changes; the tabletop does the same for both bowtie and trees and keeps its threat path, play states and decision point links by key (`setBowtie()`, `setTrees()`).
+- **Other tabs.** A `storage` event reloads a page when the mode or active scenario changes in another tab, and refreshes the links when another page saves.
+- **Adoption.** The first time end-to-end is turned on, the standalone bowtie is copied into the first scenario, with the standalone trees and tabletop only when they are about the same bowtie. Standalone keys are never written in end-to-end mode, so switching back finds them as they were.
+- Scenario names, seeds and ids are checked on every read (`readList()`); each page still normalizes the documents it loads, so a tampered scenario is no more dangerous than a tampered autosave.
+
+### Exercise building blocks
+
+`tabletop.html` holds reusable parts as data: `ROLE_LIB`, `OBJ_LIB` (objectives with CSF function and criteria), `INJ_LIB` (inject templates filled from a context: system, vendor, hosting), `DEC_LIB` (decision points), `STAGE_LIB` (return-to-operations stages with gates) and `LADDER_LIB` (re-enable ladders). `EXERCISES` describes each set's exercise as modules of items that either name a block or spell out a scenario-specific inject or decision. `composeExercise(spec, bowtie, trees)` turns a spec into an exercise: roles and objectives in order of use, links to bowtie items and tree nodes by key, decision options from tree actions, branches wired to the options that lead to them, and hosting additions read from the bowtie's `hosting` map (vendor, cloud, on premises, OT).
+
 ## 5. Storage and save behavior
 
 ```mermaid
@@ -197,6 +237,8 @@ flowchart TB
   end
   P --> FileLink
 ```
+
+In end-to-end mode the documents are stored under `riskstudio.ws.<id>.bowtie`, `.trees` and `.tabletop` instead of the three keys above, with the scenario list in `riskstudio.workspaces` and the mode in `riskstudio.mode`.
 
 Other things kept in localStorage: View or Edit mode, panel state, collapsed sections, table options, the owner list (`bowtie-studio.owners`), custom applications (`bowtie-studio.apps`) and the last hosting choices (`bowtie-studio.hosting`).
 
@@ -272,6 +314,7 @@ flowchart LR
 ```
 
 - About forty-five tests cover layout, templates, the guided builder, hosting, filters, table mode, exports (SVG well-formedness, PNG, PDF, PowerPoint, Excel), save and autosave, the File menu, the decision tree page and its links, the tabletop planner (starter exercise, links, handoff, outputs), and the AI edition with a fake Claude runtime.
+- End-to-end tests: `test_e2e_mode` (default standalone, adoption, new scenario versus replace, pages following the bowtie, switching, scenario files, back to standalone untouched, hosting additions, drafts, start links, shared code copies in step), `test_e2e_sets` (every set's template, trees and exercise exist and agree; building blocks complete; every set builds a full exercise whose objectives are all exercised and whose player outputs never carry the ground truth) and `test_e2e_security` (tampered scenario list and mode, hostile names, hostile scenario files).
 - Security tests put hostile strings in every field, open malicious files, tamper with localStorage and confirm that no script runs and the CSP blocks network requests.
 - Run everything with `python tests/run_all.py`, or name tests: `python tests/run_all.py dtree_link security_xss`. Set `CHROME_PATH` to use a specific Chromium. See [tests/README.md](../tests/README.md).
 

@@ -360,6 +360,36 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 .aiopts{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0;font-size:13px;align-items:center}.aiopts label{display:flex;gap:6px;align-items:center}
 .airow{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}
 .aierr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fdecec;color:#9b1c1c;font-size:13px}
+/*RS-CSS-BEGIN*/
+/* Risk Studio scenario workspace bar (end-to-end mode). Source: shared/workspace.css, copied by tools/sync_shared.py */
+#bWsMode{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);font-size:12.5px;white-space:nowrap}
+#bWsMode.on{border-color:#7c3aed;color:#5b21b6;background:#f5f0ff;font-weight:600}
+.wsdot{width:9px;height:9px;border-radius:50%;background:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.18)}
+.wsdot.off{background:#a3a9b6;box-shadow:none}
+#wsbar{grid-column:1/3;display:flex;align-items:center;gap:10px;padding:0 12px;min-height:38px;background:#f5f0ff;border-bottom:1px solid #ddd0fb;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;font-size:12.5px;z-index:2}
+#wsbar[hidden]{display:none}
+body.ws-on{grid-template-rows:54px 38px 1fr}
+body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
+.wstag{background:#7c3aed;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;font-size:11.5px;letter-spacing:.02em;white-space:nowrap}
+.wsname{display:flex;align-items:center;gap:6px;color:#5b21b6;font-weight:600;white-space:nowrap}
+.wsname select{max-width:320px;font-weight:600;border:1px solid #c9b6f7;border-radius:7px;padding:3px 6px;background:#fff;color:var(--ink)}
+.wssteps{display:flex;align-items:center;gap:4px}
+.wsstep{display:flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:7px;border:1px solid transparent;color:var(--ink);text-decoration:none;white-space:nowrap}
+.wsstep b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#ddd0fb;color:#5b21b6;font-size:10.5px}
+.wsstep small{color:var(--muted);font-size:11px}
+.wsstep.ok b{background:#7c3aed;color:#fff}
+.wsstep:hover{border-color:#c9b6f7;background:#fff}
+.wsstep.on{background:#fff;border-color:#7c3aed;font-weight:600;box-shadow:0 1px 3px rgba(91,33,182,.15)}
+.wsarrow{color:#a78bfa;font-weight:700}
+.wsgrow{flex:1}
+.wsmenu button#wsMore{border:1px solid #c9b6f7;background:#fff;border-radius:7px;padding:4px 10px;white-space:nowrap}
+.wspop{min-width:230px}
+.wslbl{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.wsnote{background:#f5f0ff;border:1px solid #ddd0fb;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12.5px}
+.wsnote b{color:#5b21b6}
+@media (max-width:1500px){.wsstep small{display:none}}
+@media print{#wsbar{display:none}body.ws-on{grid-template-rows:auto}}
+/*RS-CSS-END*/
 </style>
 </head>
 <body>
@@ -369,6 +399,7 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
     <span class="brandname">Risk Studio</span>
   </div>
   <div class="seg tool" id="toolSeg"><a href="index.html" title="Switch to the bowtie diagrams">Bowtie</a><a class="on" href="decision-tree.html" title="Incident decision trees (this page)" aria-current="page"><span class="tl-long">Decision trees</span><span class="tl-short">Trees</span></a><a href="tabletop.html" title="Switch to the tabletop exercise planner">Tabletop</a></div>
+  <button id="bWsMode" title="Choose end-to-end or standalone mode"></button>
   <div class="sep"></div>
   <div class="seg" id="modeSeg"><button data-mode="diagram" title="The decision tree">Diagram</button><button data-mode="table" title="The action library as a table">Table</button><button data-mode="present" title="Walk through a tree step by step and record decisions">Walk through</button></div>
   <div class="seg" id="editSeg" title="View is read-only: filter and read details. Edit lets you change things."><button data-edit="0">View</button><button data-edit="1">Edit</button></div>
@@ -408,6 +439,7 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
   <input type="file" id="file" accept=".json,application/json" hidden>
   <input type="file" id="btFile" accept=".json,application/json" hidden>
 </header>
+<div id="wsbar" hidden></div>
 <main id="main">
   <svg id="stage" xmlns="http://www.w3.org/2000/svg"><g id="vp"></g></svg>
   <textarea id="inline"></textarea>
@@ -419,6 +451,269 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 <div id="walk" hidden></div>
 
 <script>
+/*RS-SHARED-BEGIN*/
+/* ============================== Risk Studio scenario workspace (end-to-end mode) ============================== */
+// Shared by index.html, decision-tree.html and tabletop.html. The source is shared/workspace.js; tools/sync_shared.py
+// copies it into the three pages between the RS-SHARED markers. Edit the source, then run the tool.
+//
+// Standalone mode (the default): each page keeps its own document in its own browser storage key, as before.
+// End-to-end mode: the Bowtie page is the entry point. Each scenario is a workspace that holds one bowtie, its decision
+// trees and its tabletop exercise, stored under riskstudio.ws.<id>.<kind>. All three pages open the same scenario, the
+// trees and the tabletop always follow that scenario's bowtie, and a bar under the header shows which scenario is open.
+// Nothing here trusts what it reads: every page still runs its own normalize() on the documents it loads.
+const RS = (() => {
+  const MODE_KEY = 'riskstudio.mode', LIST_KEY = 'riskstudio.workspaces';
+  const LEGACY = {bowtie:'bowtie-studio.v1', trees:'decision-trees.v1', tabletop:'tabletop.v1'};
+  const KINDS = ['bowtie', 'trees', 'tabletop'];
+  const PAGES = {bowtie:'index.html', trees:'decision-tree.html', tabletop:'tabletop.html'};
+  const NAMES = {bowtie:'Bowtie', trees:'Decision trees', tabletop:'Tabletop'};
+  const WS_RE = /^w[a-z0-9]{4,30}$/, SEED_RE = /^[a-z][a-z0-9_]{0,59}$/;
+  const MAX_WS = 30, MAX_FILE = 8e6;
+  const get = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch(e) { return false; } };
+  const del = k => { try { localStorage.removeItem(k); } catch(e) {} };
+  const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const e = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const newId = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const wsKey = (id, kind) => 'riskstudio.ws.' + id + '.' + kind;
+  let cfg = {page:'', openModal:null, closeModal:null, toast:null, onExternal:null, beforeLeave:null};
+
+  function readList(){
+    let raw = null; try { raw = JSON.parse(get(LIST_KEY)); } catch(err) {}
+    const list = [], seen = new Set();
+    for (const w of (raw && Array.isArray(raw.list) ? raw.list.slice(0, MAX_WS) : [])) {
+      if (!w || typeof w !== 'object' || typeof w.id !== 'string' || !WS_RE.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      list.push({id:w.id, name:txt(w.name, 120) || 'Untitled scenario', seed:typeof w.seed === 'string' && SEED_RE.test(w.seed) ? w.seed : '',
+        created:txt(w.created, 40), updated:txt(w.updated, 40)});
+    }
+    const active = raw && typeof raw.active === 'string' && seen.has(raw.active) ? raw.active : (list[0] ? list[0].id : '');
+    return {active, list};
+  }
+  const writeList = l => put(LIST_KEY, JSON.stringify(l));
+  const active = () => { const l = readList(); return l.list.find(w => w.id === l.active) || null; };
+  const isOn = () => get(MODE_KEY) === 'e2e' && !!active();
+  // The storage key a page reads and writes for a kind of document: the scenario's in end-to-end mode, else the old one.
+  const key = kind => { const w = isOn() ? active() : null; return w ? wsKey(w.id, kind) : LEGACY[kind]; };
+  const read = kind => { try { const v = JSON.parse(get(key(kind))); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch(err) { return null; } };
+  function touch(){
+    const l = readList(), w = l.list.find(x => x.id === l.active); if (!w) return;
+    w.updated = new Date().toISOString(); writeList(l);
+  }
+  // Save a page's document. In end-to-end mode, a full browser storage is reported once instead of failing silently.
+  function save(kind, json){
+    const ok = put(key(kind), json);
+    if (!ok && !save.warned && cfg.toast) { save.warned = true; cfg.toast('Browser storage is full: save this scenario to a file and delete old scenarios'); }
+    if (ok && isOn()) { clearTimeout(save.t); save.t = setTimeout(touch, 1500); }
+    return ok;
+  }
+  // Start a scenario from documents (raw JSON objects or null). Returns the new id, or '' when storage is full.
+  function create(name, docs, seed){
+    const l = readList();
+    if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
+    const id = newId(), now = new Date().toISOString();
+    for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
+    l.list.unshift({id, name:txt(name, 120) || 'Untitled scenario', seed:typeof seed === 'string' && SEED_RE.test(seed) ? seed : '', created:now, updated:now});
+    l.active = id; writeList(l); put(MODE_KEY, 'e2e');
+    return id;
+  }
+  function rename(id, name){ const l = readList(), w = l.list.find(x => x.id === id); if (!w) return; w.name = txt(name, 120).trim() || w.name; writeList(l); }
+  function remove(id){
+    const l = readList(); if (!l.list.some(x => x.id === id)) return;
+    for (const k of KINDS) del(wsKey(id, k));
+    l.list = l.list.filter(x => x.id !== id);
+    if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
+    writeList(l);
+    if (!l.list.length) put(MODE_KEY, 'standalone');
+  }
+  const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
+  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
+  // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
+  // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
+  function turnOn(){
+    leave();
+    if (!readList().list.length) {
+      let bt = null; try { bt = JSON.parse(get(LEGACY.bowtie)); } catch(err) {}
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      const top = s => String(s || '').trim().toLowerCase();
+      const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
+      const docs = {bowtie:bt};
+      try { const t = JSON.parse(get(LEGACY.trees)); if (t && t.btLink && top(t.btLink.title) && (top(t.btLink.title) === btTitle || top(t.btLink.title) === btTop)) docs.trees = t; } catch(err) {}
+      try { const x = JSON.parse(get(LEGACY.tabletop)); if (x && x.bowtie && btTop && top(x.bowtie.topEvent) === btTop) docs.tabletop = x; } catch(err) {}
+      if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '')) return;
+    }
+    put(MODE_KEY, 'e2e'); reload();
+  }
+  function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
+
+  /* ----- scenario files: one JSON file with all three documents ----- */
+  function bundle(){
+    const w = active(); if (!w) return null;
+    const out = {format:'risk-studio-scenario', version:1, name:w.name, seed:w.seed, saved:new Date().toISOString()};
+    for (const k of KINDS) { try { out[k] = JSON.parse(get(wsKey(w.id, k))); } catch(err) { out[k] = null; } }
+    return out;
+  }
+  const fileName = n => (String(n || 'scenario').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 70) || 'scenario') + '.scenario.json';
+  async function saveFile(){
+    const b = bundle(); if (!b) return;
+    const json = JSON.stringify(b, null, 1), name = fileName(b.name);
+    if (window.showSaveFilePicker) {
+      try { const h = await window.showSaveFilePicker({suggestedName:name, types:[{description:'Risk Studio scenario', accept:{'application/json':['.json']}}]}); const wr = await h.createWritable(); await wr.write(json); await wr.close(); if (cfg.toast) cfg.toast('Saved the scenario to ' + h.name); return; }
+      catch(err) { if (err && err.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], {type:'application/json'})); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    if (cfg.toast) cfg.toast('Downloaded ' + name);
+  }
+  const isBundle = v => !!v && typeof v === 'object' && v.format === 'risk-studio-scenario';
+  // Import a scenario file as a new scenario. Each document must look like its page's format; the pages normalize them on load.
+  function importBundle(v){
+    if (!isBundle(v)) return 'That is not a Risk Studio scenario file';
+    const docs = {}, ok = {bowtie:d => Array.isArray(d.threats) && Array.isArray(d.consequences), trees:d => Array.isArray(d.trees) && Array.isArray(d.actions), tabletop:d => d.format === 'tabletop' || Array.isArray(d.modules)};
+    for (const k of KINDS) { const d = v[k]; if (d == null) continue; if (typeof d !== 'object' || Array.isArray(d) || !ok[k](d)) return 'The scenario file has a damaged ' + NAMES[k].toLowerCase() + ' part'; docs[k] = d; }
+    if (!docs.bowtie) return 'The scenario file has no bowtie';
+    const name = txt(v.name, 120) || (typeof docs.bowtie.title === 'string' ? docs.bowtie.title : '') || 'Imported scenario';
+    return create(name, docs, typeof v.seed === 'string' ? v.seed : '') ? '' : 'Could not store the scenario';
+  }
+  function openFile(){
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; if (f.size > MAX_FILE) { cfg.toast && cfg.toast('That file is too large'); return; }
+      f.text().then(t => { let v = null; try { v = JSON.parse(t); } catch(err) {} const msg = importBundle(v); if (msg) { cfg.toast && cfg.toast(msg); return; } leave(); reload(); }); };
+    inp.click();
+  }
+
+  /* ----- the bar under the header ----- */
+  function summary(kind, id){
+    let d = null; try { d = JSON.parse(get(wsKey(id, kind))); } catch(err) {}
+    if (!d || typeof d !== 'object') return {ok:false, text:kind === 'bowtie' ? 'not started' : 'builds from the bowtie when you open it'};
+    if (kind === 'bowtie') { const n = Array.isArray(d.threats) ? d.threats.length : 0, c = Array.isArray(d.consequences) ? d.consequences.length : 0; return {ok:true, text:n + ' threats, ' + c + ' consequences'}; }
+    if (kind === 'trees') { const n = Array.isArray(d.trees) ? d.trees.length : 0; return {ok:n > 0, text:n + ' tree' + (n === 1 ? '' : 's')}; }
+    let n = 0; for (const m of Array.isArray(d.modules) ? d.modules : []) n += m && Array.isArray(m.items) ? m.items.length : 0;
+    return {ok:n > 0, text:n + ' timeline item' + (n === 1 ? '' : 's')};
+  }
+  function barHTML(){
+    const l = readList(), w = l.list.find(x => x.id === l.active);
+    if (!w) return '';
+    const steps = KINDS.map((k, i) => { const s = summary(k, w.id); return `<a class="wsstep${k === cfg.page ? ' on' : ''}${s.ok ? ' ok' : ''}" href="${PAGES[k]}" title="${e(NAMES[k] + ': ' + s.text)}"><b>${i + 1}</b> ${e(NAMES[k])}<small>${e(s.text)}</small></a>` + (i < 2 ? '<span class="wsarrow" aria-hidden="true">→</span>' : ''); }).join('');
+    return `<span class="wstag" title="End-to-end mode: the bowtie, its decision trees and the tabletop share one scenario">End-to-end</span>` +
+      `<label class="wsname">Scenario <select id="wsSel" title="Switch scenario (all three pages follow)">${l.list.map(x => `<option value="${e(x.id)}"${x.id === w.id ? ' selected' : ''}>${e(x.name)}</option>`).join('')}</select></label>` +
+      `<nav class="wssteps" aria-label="Scenario pages">${steps}</nav>` +
+      `<span class="wsgrow"></span><div class="wsmenu"><button id="wsMore" aria-haspopup="menu" title="Scenario actions">Scenario ▾</button><div class="fpop wspop" role="menu" hidden>` +
+      `<button data-ws="new" role="menuitem">New scenario…</button><button data-ws="rename" role="menuitem">Rename…</button><div class="fsep"></div>` +
+      `<button data-ws="save" role="menuitem">Save scenario file…</button><button data-ws="open" role="menuitem">Open scenario file…</button><div class="fsep"></div>` +
+      `<button data-ws="delete" role="menuitem">Delete this scenario…</button><button data-ws="off" role="menuitem">Switch to standalone mode</button></div></div>`;
+  }
+  function modeBtnHTML(){
+    return isOn() ? `<span class="wsdot" aria-hidden="true"></span><span class="w-md">End-to-end</span>`
+      : `<span class="wsdot off" aria-hidden="true"></span><span class="w-md">Standalone</span>`;
+  }
+  function renderBar(){
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    const on = isOn();
+    document.body.classList.toggle('ws-on', on);
+    if (mb) { mb.innerHTML = modeBtnHTML(); mb.title = on ? 'End-to-end mode: all pages share one scenario. Click to choose a mode.' : 'Standalone mode: each page has its own document. Click to choose a mode.'; mb.classList.toggle('on', on); }
+    if (bar) { bar.hidden = !on; bar.innerHTML = on ? barHTML() : ''; }
+  }
+  function ask(title, body, buttons){
+    if (!cfg.openModal) return;
+    cfg.openModal(title, body, buttons.map((b, i) => `<button data-wsb="${i}"${b.primary ? ' class="primary"' : ''}>${e(b.label)}</button>`).join(''));
+    const foot = document.getElementById('mFoot');
+    if (foot) foot.querySelectorAll('[data-wsb]').forEach(el => { el.onclick = () => { const b = buttons[+el.dataset.wsb]; if (cfg.closeModal) cfg.closeModal(); if (b.go) b.go(); }; });
+  }
+  function chooseMode(){
+    const on = isOn(), w = active();
+    ask('End-to-end or standalone?',
+      `<p><b>End-to-end</b>: the Bowtie page is where a scenario starts. Its decision trees and its tabletop exercise belong to the same scenario, and every page shows that scenario${w ? ` (now <b>${e(w.name)}</b>)` : ''}. A bar under the header names the scenario and links the three pages in order.</p>` +
+      `<p><b>Standalone</b>: each page keeps its own document, as before. Pages link to each other only when you link them by hand.</p>` +
+      `<p class="hint">Switching never deletes anything: standalone documents and scenarios are kept separately.${!on && !readList().list.length ? ' The first time, the bowtie open now becomes your first scenario, with its trees and tabletop when they are about the same bowtie.' : ''}</p>`,
+      [{label:'Cancel'}, {label:on ? 'Keep end-to-end' : 'Keep standalone'}, {label:on ? 'Switch to standalone' : 'Turn on end-to-end', primary:true, go:on ? turnOff : turnOn}]);
+  }
+  function onMenu(act){
+    const w = active(); if (!w) return;
+    if (act === 'new') { if (cfg.page === 'bowtie' && cfg.newScenario) cfg.newScenario(); else { leave(); location.href = PAGES.bowtie + '#scenario=new'; } return; }
+    if (act === 'rename') { ask('Rename scenario', `<label class="wslbl">Name<input type="text" id="wsNewName" maxlength="120" value="${e(w.name)}"></label>`, [{label:'Cancel'}, {label:'Rename', primary:true, go:() => {}}]);
+      const inp = document.getElementById('wsNewName'), btn = document.querySelector('#mFoot [data-wsb="1"]');
+      if (inp && btn) { inp.focus(); inp.select(); const go = () => { rename(w.id, inp.value); if (cfg.closeModal) cfg.closeModal(); renderBar(); }; btn.onclick = go; inp.onkeydown = ev => { if (ev.key === 'Enter') go(); }; }
+      return; }
+    if (act === 'save') { saveFile(); return; }
+    if (act === 'open') { openFile(); return; }
+    if (act === 'off') { turnOff(); return; }
+    if (act === 'delete') ask('Delete this scenario?', `<p>This deletes <b>${e(w.name)}</b> from this browser: its bowtie, decision trees and tabletop exercise.</p><p class="hint">Files you saved are not touched. Save a scenario file first if you may want it back.</p>`,
+      [{label:'Cancel'}, {label:'Save scenario file first', go:saveFile}, {label:'Delete', primary:true, go:() => { remove(w.id); reload(); }}]);
+  }
+  function init(c){
+    cfg = Object.assign(cfg, c);
+    renderBar();
+    const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
+    if (mb) mb.onclick = chooseMode;
+    if (bar) {
+      bar.addEventListener('change', ev => { if (ev.target.id === 'wsSel') switchTo(ev.target.value); });
+      bar.addEventListener('click', ev => {
+        const more = ev.target.closest('#wsMore'), item = ev.target.closest('[data-ws]'), pop = bar.querySelector('.wspop');
+        if (more && pop) { const r = more.getBoundingClientRect(); pop.hidden = !pop.hidden; pop.style.top = (r.bottom + 4) + 'px'; pop.style.left = Math.max(8, r.right - 230) + 'px'; return; }
+        if (item) { if (pop) pop.hidden = true; onMenu(item.dataset.ws); return; }
+        if (ev.target.closest('.wsstep')) leave();
+      });
+      document.addEventListener('click', ev => { const pop = bar.querySelector('.wspop'); if (pop && !pop.hidden && !ev.target.closest('.wsmenu')) pop.hidden = true; });
+    }
+    // Another tab changed the mode or the open scenario: follow it. Another page saved a document of this scenario: tell the page.
+    window.addEventListener('storage', ev => {
+      if (ev.key === MODE_KEY || (ev.key === LIST_KEY && (() => { try { return JSON.parse(ev.oldValue || '{}').active !== JSON.parse(ev.newValue || '{}').active; } catch(err) { return true; } })())) { location.reload(); return; }
+      if (ev.key === LIST_KEY) { renderBar(); return; }
+      const w = isOn() ? active() : null; if (!w || !ev.key) return;
+      for (const k of KINDS) if (k !== cfg.page && ev.key === wsKey(w.id, k)) { renderBar(); if (cfg.onExternal) cfg.onExternal(k); }
+    });
+    // Coming back with the browser's Back button can show a cached page: bring it up to date.
+    window.addEventListener('pageshow', ev => { if (ev.persisted) { renderBar(); if (isOn() && cfg.onExternal) KINDS.filter(k => k !== cfg.page).forEach(k => cfg.onExternal(k)); } });
+  }
+  // Built-in end-to-end sets: a bowtie template with its decision trees and a tabletop exercise.
+  // Keep in step with the bowtie TEMPLATES, the tree TEMPLATES and the tabletop EXERCISES (tests/test_e2e_sets.py checks).
+  const SETS = {
+    ransomware:{top:'Ransomware executes in the corporate network', area:'Cybersecurity', trees:['ransomware', 'priv']},
+    bec:{top:'Fraudulent payment instruction accepted', area:'Cybersecurity', trees:['bec']},
+    priv:{top:'Privileged account compromised', area:'Cybersecurity', trees:['priv', 'cloud']},
+    supply:{top:'Malicious code or access via a trusted supplier', area:'Cybersecurity', trees:['supply']},
+    ot:{top:'Compromise of ICS data historian server', area:'Cybersecurity', trees:['ot', 'scada_comms']},
+    ami_mdms_disconnect:{top:'Unauthorized remote disconnect commands sent from the MDMS', area:'AMI', trees:['ami_disconnect', 'mdms_contain', 'mdms_reconnect']},
+    ami_hes:{top:'Head-end system unavailable', area:'AMI', trees:['ami_hes', 'hes_ransom']},
+    ami_firmware:{top:'Defective firmware deployed to the meter population', area:'AMI', trees:['ami_firmware', 'fw_supply']},
+    ami_backhaul:{top:'Loss of backhaul between collectors and head-end', area:'AMI', trees:['ami_backhaul']},
+    ami_data:{top:'Inaccurate meter data reaches billing', area:'AMI', trees:['meter_data_integrity']},
+    di_app:{top:'Untrusted or faulty code executes on meters', area:'AMI 2.0', trees:['di_app']},
+    field_local:{top:'Unauthorized or erroneous local meter change', area:'AMI 2.0', trees:['field_tool']},
+    gm_derms:{top:'Unsafe or failed DER dispatch', area:'Grid modernization', trees:['derms_dispatch']},
+    grid_scada:{top:'Loss of SCADA communications', area:'Grid modernization', trees:['scada_comms', 'ot']},
+    grid_substation:{top:'Physical intrusion at a substation', area:'Grid modernization', trees:['grid_substation']},
+    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']}
+  };
+  // Help tab text, shown on all three pages.
+  const HELP = `
+<h4>Standalone or end-to-end</h4>
+<ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
+<h4>Working end to end</h4>
+<ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
+<li>The purple bar under the header names the scenario and links the three pages in order: <b>1 Bowtie → 2 Decision trees → 3 Tabletop</b>, each with a short summary. A filled number means that page has content.</li>
+<li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
+<li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
+<li>Where the bowtie says systems are hosted (from the guided builder) shapes the exercise: a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject.</li>
+<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0 and grid modernization scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
+<h4>Scenarios</h4>
+<ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
+<li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
+<li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
+  // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
+  function setOf(bowtie){
+    const top = String((bowtie && bowtie.topEvent && (bowtie.topEvent.label || bowtie.topEvent)) || '').trim().toLowerCase();
+    for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
+    const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
+  }
+  return {HELP, setOf, init, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+})();
+/*RS-SHARED-END*/
 'use strict';
 /* ============================== constants ============================== */
 const FONT = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif';
@@ -676,7 +971,9 @@ const SRC = {
   insider: '[CISA Insider Threat Mitigation Guide](https://www.cisa.gov/resources-tools/resources/insider-threat-mitigation-guide)',
   aws: '[AWS GuardDuty: remediating a potentially compromised S3 bucket](https://docs.aws.amazon.com/guardduty/latest/ug/compromised-s3.html)',
   ot: '[CISA, FBI, EPA and DOE: Primary Mitigations to Reduce Cyber Threats to OT](https://www.cisa.gov/resources-tools/resources/primary-mitigations-reduce-cyber-threats-operational-technology)',
-  eop: '[NERC EOP-004-4 Event Reporting](https://www.nerc.com/pa/Stand/Reliability%20Standards/EOP-004-4.pdf)'
+  eop: '[NERC EOP-004-4 Event Reporting](https://www.nerc.com/pa/Stand/Reliability%20Standards/EOP-004-4.pdf)',
+  ctep: '[CISA Tabletop Exercise Packages (CTEP)](https://www.cisa.gov/cisa-tabletop-exercises-packages)',
+  gridex: '[NERC GridEx VII Lessons Learned Report](https://www.nerc.com/pa/CI/ESISAC/GridEx/GridEx%20VII%20Report.pdf)'
 };
 const LIB = {
   brief:      ['Brief leadership and open an incident bridge', 'notify', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'lead', 'full', 'RS.MA-01 · RS.CO', 'Start incident management: name an incident lead, open an out-of-band bridge (phone, not the possibly compromised email or chat) and brief leadership.\n\nSource: ' + SRC.r],
@@ -774,7 +1071,29 @@ const LIB = {
   deenergize:   ['Isolate or de-energize damaged equipment', 'contain', 'physical', '4', 'm15', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RS.MI-01', 'Open breakers to isolate damaged equipment (for example a leaking transformer) and make the site safe.'],
   load_transfer:['Transfer load to neighboring substations', 'recover', 'physical', '2', 'h1', 'instant', 'none', 'low', 'M', 'manager', 'partial', 'RC.RP-02', 'Switch feeders to adjacent substations to restore customers while the damaged site is out of service.'],
   eop_report:   ['Report to NERC and others within 24 hours (EOP-004-4)', 'notify', 'communications', '1', 'd1', 'instant', 'none', 'low', 'S', 'exec_reg', 'full', 'EOP-004-4 R2', 'Damage or physical threats to a facility are reportable to the ERO within 24 hours of recognition (or by the end of the next business day). Submit DOE OE-417 too if it is required.\n\nSource: ' + SRC.eop],
-  spare_eq:     ['Deploy spare equipment or a mobile substation', 'recover', 'physical', '2', 'd1p', 'effort', 'none', 'low', 'L', 'exec', 'full', 'RC.RP-02', 'Bring in spare transformers or a mobile substation to restore full capacity.']
+  spare_eq:     ['Deploy spare equipment or a mobile substation', 'recover', 'physical', '2', 'd1p', 'effort', 'none', 'low', 'L', 'exec', 'full', 'RC.RP-02', 'Bring in spare transformers or a mobile substation to restore full capacity.'],
+  // AMI, AMI 2.0 and grid modernization actions for the end-to-end sets (common utility practice; NIST SP 800-61r3 phases)
+  fw_inventory: ['Find which meters run the suspect firmware image', 'investigate', 'application', '1', 'h4', 'instant', 'none', 'low', 'M', 'responder', 'full', 'ID.AM-02 · RS.AN-03', 'Query the head-end and the asset registry for every meter and network card that received the suspect image, by version and date. This list scopes everything that follows.'],
+  fw_verify:    ['Verify firmware signatures and hashes against the vendor\'s known-good list', 'investigate', 'application', '1', 'h4', 'instant', 'none', 'med', 'M', 'responder', 'full', 'PR.PS-02 · ID.RA-09', 'Check that the image on meters and in the deployment tool matches the hash and signature the vendor publishes through a separate, trusted channel.\n\nSource: ' + SRC.supply],
+  fw_quarantine:['Quarantine the image and block it in the deployment tool', 'contain', 'application', '1', 'm15', 'instant', 'none', 'low', 'S', 'manager', 'full', 'RS.MI-01', 'Remove the suspect image from every staging location and block its hash so no scheduled job can push it.'],
+  carrier_check:['Check carrier status and open a priority carrier ticket', 'investigate', 'communications', '1', 'm15', 'instant', 'none', 'low', 'S', 'responder', 'full', 'DE.CM-01', 'Look at the carrier\'s status page and network operations center, give them the affected cell sites or collectors, and ask for an estimated restoration time.'],
+  collector_dispatch:['Dispatch a crew to the collectors (power, antenna, SIM)', 'recover', 'physical', '1', 'h4', 'instant', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-02', 'Send a crew to check collector power, batteries, antennas and SIM cards when the problem is on the utility side.'],
+  backfill:     ['Backfill missed reads when the link returns', 'recover', 'data', '1', 'd1', 'instant', 'none', 'low', 'S', 'manager', 'full', 'RC.RP-03', 'Once communications return, request the stored interval data from meters before their memory wraps, and track the backfill to completion.'],
+  bill_hold:    ['Hold affected bills', 'contain', 'data', '2', 'h1', 'instant', 'none', 'low', 'S', 'manager', 'full', 'RS.MI-01', 'Stop bills that use suspect reads from going out. Customers are billed late but not wrongly.'],
+  meter_config_audit:['Audit meter programs and multipliers against the program library', 'investigate', 'application', '1', 'd1', 'instant', 'none', 'low', 'M', 'responder', 'full', 'ID.AM-08', 'Read back meter programs, multipliers and clock settings and compare them with the approved program library.'],
+  data_reconcile:['Reconcile reads between the head-end, MDMS and billing', 'recover', 'data', '1', 'd1', 'instant', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-03', 'Compare read counts and values system by system to find where data was lost or changed, then correct it at the source.'],
+  rebill:       ['Correct and re-issue affected bills', 'recover', 'data', '1', 'd1p', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-05', 'Recalculate affected bills from validated reads, credit customers where needed, and record the corrections for the regulator.'],
+  app_kill:     ['Stop the app fleet-wide from the app manager', 'contain', 'application', '3', 'm15', 'effort', 'none', 'high', 'S', 'exec', 'full', 'RS.MI-01', 'Use the app manager\'s stop or kill command for the app on every meter. Other apps and metrology keep running.'],
+  app_revoke:   ['Revoke the app\'s signing certificate and marketplace listing', 'contain', 'application', '2', 'h1', 'no', 'none', 'high', 'M', 'exec', 'full', 'RS.MI-01', 'Fallback when the stop command does not work: have the platform vendor revoke the app\'s signing certificate so meters refuse to run it, and pull it from the marketplace.'],
+  app_uninstall:['Uninstall the app and verify meter integrity', 'eradicate', 'application', '2', 'd1', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RS.MI-02', 'Remove the app, then check a sample of meters for leftover changes to configuration, firmware or disconnect settings.'],
+  field_lock:   ['Lock out the field tool or credential used', 'contain', 'identity', '2', 'm15', 'instant', 'none', 'med', 'S', 'lead', 'full', 'RS.MI-01', 'Disable the handheld, laptop or field credential seen in the meter logs, and recover the device if it is lost.'],
+  optical_rotate:['Rotate optical-port passwords for the affected meters', 'eradicate', 'identity', '2', 'd1', 'no', 'none', 'high', 'M', 'manager', 'full', 'PR.AA-01', 'Change the optical-port passwords for the affected meter group and give the new ones only to authorized field tools.'],
+  readback_fix: ['Re-program and read back the correct program', 'recover', 'physical', '1', 'h4', 'effort', 'none', 'low', 'M', 'manager', 'full', 'RC.RP-02', 'Load the approved program and confirm it by reading it back from the meter before the crew leaves.'],
+  der_suspend:  ['Suspend DERMS dispatch and hold DER at autonomous settings', 'contain', 'application', '3', 'm15', 'instant', 'none', 'med', 'S', 'exec', 'full', 'RS.MI-01', 'Stop new dispatch from the DERMS. Inverters fall back to their IEEE 1547 autonomous settings, which keep them grid-safe without central control.'],
+  agg_disconnect:['Disconnect the aggregator or OEM cloud interface', 'contain', 'network', '3', 'm15', 'effort', 'none', 'high', 'S', 'exec', 'full', 'RS.MI-01', 'Cut the interface the aggregator or device-maker cloud uses to send setpoints. Enrolled devices stop taking part in programs until it is restored.'],
+  der_settings_check:['Verify inverter settings against the interconnection record', 'investigate', 'application', '1', 'd1', 'instant', 'none', 'low', 'M', 'responder', 'full', 'ID.AM-08', 'Read back trip, ride-through and volt/VAR settings from a sample of inverters and compare them with the approved interconnection settings.'],
+  dr_alt_path:  ['Dispatch through the alternate path (direct load control, AMI or a second vendor)', 'recover', 'application', '2', 'h1', 'instant', 'none', 'low', 'M', 'manager', 'partial', 'RC.RP-02', 'Send the event by a path that does not depend on the failed platform. It usually reaches fewer devices.'],
+  emergency_dr: ['Ask the system operator for emergency measures', 'recover', 'communications', '3', 'h1', 'instant', 'none', 'low', 'S', 'exec_reg', 'partial', 'RC.CO-03', 'Coordinate emergency measures with the system or market operator: voltage reduction, interruptible tariffs, a public conservation appeal.']
 };
 // Bowtie library keys and labels (from index.html), so trees and actions can link to bowtie items
 // even before a bowtie file is linked. A key stays the same every time a bowtie template is loaded.
@@ -798,7 +1117,11 @@ const LIB_LINKS = {
   field_reconnect:['u_rapid_reconnect', 'u_mvc_outreach'], reconcile_status:['u_hes_mdms_recon'],
   cmd_audit:['logging'], suspend_cmd_user:['u_cmd_anomaly'], grid_coord:['u_grid_coord'], bulk_reconnect:['u_rapid_reconnect'], medical_first:['u_customer_comms'],
   fw_halt:['u_fw_halt'], fw_rollback:['u_fw_rollback'], field_exchange:['u_field_surge'],
-  security_dispatch:['u_intrusion_detect'], load_transfer:['u_manual_switching'], eop_report:['u_reg_report'], spare_eq:['u_spare_transformer']
+  security_dispatch:['u_intrusion_detect'], load_transfer:['u_manual_switching'], eop_report:['u_reg_report'], spare_eq:['u_spare_transformer'],
+  fw_inventory:['u_asset_registry'], fw_verify:['u_fw_signing'], fw_quarantine:['u_fw_halt'], carrier_check:['u_carrier_sla', 'u_backhaul_monitor'], collector_dispatch:['u_spares'], backfill:['u_backfill', 'u_meter_storage'],
+  bill_hold:['u_billing_hold'], meter_config_audit:['u_config_audit'], data_reconcile:['u_hes_mdms_recon'], rebill:['u_revenue_recovery'],
+  app_kill:['u_di_kill'], app_revoke:['u_di_signed_deploy'], app_uninstall:['u_di_rollback'], field_lock:['u_field_creds'], optical_rotate:['u_optical_pw_rotation'], readback_fix:['u_readback'],
+  der_suspend:['u_gm_der_curtail', 'u_gm_der_fallback_settings'], agg_disconnect:['u_gm_aggregator_reqs'], der_settings_check:['u_gm_settings_verify'], dr_alt_path:['u_gm_multi_path'], emergency_dr:['u_gm_emergency_ops']
 };
 function libAction(key){
   const v = LIB[key]; const a = mkAction(v[0]);
@@ -954,7 +1277,67 @@ const TEMPLATES = [
     spec:TRG('Intrusion alarm, gunfire or damage reported at a substation',
       A('security_dispatch', A('notify_ops', Q('Is equipment damaged?',
         ans('Yes', A('deenergize', A('load_transfer', A('scene', A('eop_report', A('spare_eq', O('Restored: harden the site')))))))),
-        ans('No', A('scene', A('eop_report', O('Monitor the site and review physical security')))))))}
+        ans('No', A('scene', A('eop_report', O('Monitor the site and review physical security')))))))}  ,
+  // End-to-end set trees (see RS.SETS): AMI, AMI 2.0 and grid modernization. Common utility practice, NIST SP 800-61r3 phases.
+  {id:'hes_ransom', cat:'Electric Utility', name:'Ransomware reaches the AMI back office', side:'prevention', domain:'cyber', rootKey:'u_ami_ransomware', rto:'8 hours', mtd:'3 days (billing window)',
+    src:'CISA #StopRansomware; common utility practice',
+    desc:'Keep the meters safe and collecting first: meters store reads for days, so the back office can be rebuilt cleanly instead of in a hurry.\n\nSource: ' + SRC.r,
+    spec:TRG('Ransom note or mass file encryption on head-end or MDMS servers',
+      A('brief', A('isolate_hes', A('hold_rd', A('image', Q('Is there a clean standby or DR head-end?',
+        ans('Yes, isolated and clean', A('failover', A('report_le', O('Recovered on the standby: rebuild the primary before failing back')))),
+        ans('No, or it may be infected too', A('activate_cp', A('manual_reads', A('rebuild', A('restore', A('report_le', A('cust_comms', O('Recovered: pass the return-to-operations gates before commands come back'))))))))))))))},
+  {id:'fw_supply', cat:'Electric Utility', name:'Tampered meter firmware image', side:'prevention', domain:'cyber', rootKey:'u_fw_supply',
+    src:'CISA and NIST software supply chain guidance; common utility practice',
+    desc:'Stop the push, scope who received the image, and trust only images verified through a separate channel.\n\nSource: ' + SRC.supply,
+    spec:TRG('Vendor advisory or threat intel: a meter firmware image may be tampered with',
+      A('vendor_advisory', A('fw_halt', Q('Did the suspect image reach meters?',
+        ans('Yes', A('fw_inventory', A('fw_verify', A('fw_rollback', fb(A('field_exchange')), A('hunt', A('report_le', O('Contained: re-baseline firmware and rotate signing keys if needed'))))))),
+        ans('No', A('fw_quarantine', A('fw_verify', O('Blocked: confirm a clean image before the next rollout'))))))))},
+  {id:'ami_backhaul', cat:'Electric Utility', name:'Collector backhaul outage', side:'mitigation', domain:'outage', rootKey:'u_missed_reads', rto:'4 hours (outage visibility)', mtd:'Meter memory window (often 30 to 45 days of interval data)',
+    src:'Common utility practice',
+    desc:'Meters keep storing reads, so the clock that matters is meter memory and outage visibility, not the link itself.',
+    spec:TRG('Collectors in one area stop reporting to the head-end',
+      A('carrier_check', Q('Is it a carrier outage?',
+        ans('Yes', A('backup_comms', A('notify_ops', Q('Will it outlast meter memory?',
+          ans('Yes', A('manual_reads', A('cust_comms', O('Recovered: backfill what meters still hold')))),
+          ans('No', A('backfill', O('Recovered: review the carrier contract and dual-carrier coverage'))))))),
+        ans('No, our equipment', A('collector_dispatch', A('backfill', O('Recovered: fix the root cause (power, SIM, certificates)')))))))},
+  {id:'meter_data_integrity', cat:'Electric Utility', name:'Suspect meter data reaches billing', side:'mitigation', domain:'outage', rootKey:'u_billing_errors',
+    src:'Common utility practice (VEE)',
+    desc:'Hold bills first, find where the data went wrong, then correct at the source and re-bill.',
+    spec:TRG('Validation flags unusual consumption across many meters',
+      A('bill_hold', Q('Where does the data go wrong?',
+        ans('At the meter', A('meter_config_audit', A('readback_fix', A('rebill', O('Corrected: fix the program library and its checks'))))),
+        ans('In transit or integration', A('data_reconcile', A('rebill', O('Corrected: add reconciliation alarms')))),
+        ans('Changed on purpose', A('brief', A('image', A('data_reconcile', A('report_le', A('rebill', A('cust_comms', O('Corrected: treat as a security incident and review access')))))))))))},
+  {id:'di_app', cat:'Electric Utility', name:'Malicious or faulty meter app', side:'mitigation', domain:'cyber', rootKey:'u_fleet_compromise',
+    src:'Common practice for distributed intelligence platforms; NIST SP 800-61r3',
+    desc:'Stop the app everywhere, then check whether it touched metrology or the disconnect switch before trusting meters again.\n\nSource: ' + SRC.nist,
+    spec:TRG('Meters running a third-party app show unusual traffic, load or commands',
+      A('brief', A('app_kill', fb(A('app_revoke')), A('vendor_advisory', Q('Did the app reach metrology or disconnect functions?',
+        ans('Yes', A('hold_rd', A('bill_hold', A('app_uninstall', A('report_le', A('cust_comms', O('Contained: re-vet the app and the marketplace process'))))))),
+        ans('No', A('app_uninstall', O('Contained: re-vet the app before it returns'))))))))},
+  {id:'field_tool', cat:'Electric Utility', name:'Unauthorized local meter change', side:'mitigation', domain:'cyber', rootKey:'u_meter_unauth_change',
+    src:'Common utility practice',
+    desc:'Lock the tool or credential first; tell honest mistakes from misuse before deciding who else to involve.',
+    spec:TRG('Optical-port alarms or program changes on meters with no work order',
+      A('field_lock', A('optical_rotate', Q('Was it an authorized crew loading the wrong program?',
+        ans('Yes', A('readback_fix', O('Corrected: fix the work order and program checks'))),
+        ans('No', A('security_dispatch', A('meter_config_audit', A('insider_team', A('report_le', A('readback_fix', O('Corrected: review field tool and credential controls')))))))))))},
+  {id:'derms_dispatch', cat:'Electric Utility', name:'Unsafe DER dispatch', side:'mitigation', domain:'cyber', rootKey:'u_gm_der_trip',
+    src:'IEEE 1547-2018 autonomous settings; common utility practice',
+    desc:'Grid safety first: stop central dispatch and let inverters ride on their autonomous settings while the source is found.',
+    spec:TRG('DER output changes unexpectedly or DERMS dispatch does not match the plan',
+      A('notify_ops', A('der_suspend', fb(A('manual_ops')), Q('Did the commands come through an aggregator or device-maker cloud?',
+        ans('Yes', A('agg_disconnect', A('vendor', A('der_settings_check', A('report_le', O('Contained: restore dispatch by program, smallest first')))))),
+        ans('No, from our DERMS', A('isolate_ot', A('cip_report', A('der_settings_check', A('image', O('Contained: rebuild trust in the DERMS before dispatch returns'))))))))))},
+  {id:'dr_event', cat:'Electric Utility', name:'Demand response platform fails before a peak', side:'mitigation', domain:'outage', rootKey:'u_gm_peak_shortfall',
+    src:'Common utility practice',
+    desc:'The deadline is the peak itself: find a path that still reaches devices, or line up emergency measures early.',
+    spec:TRG('DR platform is unavailable or an event under-delivers ahead of a forecast peak',
+      A('vendor', Q('Is there another way to dispatch the event?',
+        ans('Yes', A('dr_alt_path', A('notify_ops', O('Peak managed: review platform resilience')))),
+        ans('No', A('notify_ops', A('emergency_dr', A('cust_comms', O('Peak managed with emergency measures: review the DR portfolio'))))))))}
 ];
 // Adds a template's tree to file d, reusing library actions it already has (matched by key). Returns the new tree.
 function addTemplate(d, tpl){
@@ -1018,14 +1401,15 @@ let selAction = null;  // selected library action id (table mode)
 let view = {x:0, y:0, k:1};
 const undoStack = [], redoStack = [];
 function loadInitial(){
-  try { const s = localStorage.getItem(STORE_KEY); if (s) return normalize(JSON.parse(s)); } catch(e) {}
+  try { const s = localStorage.getItem(RS.key('trees')); if (s) return normalize(JSON.parse(s)); } catch(e) {}
+  if (RS.isOn()) return scenarioTrees();
   return templateFile('ransomware');
 }
-function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(D)); } catch(e) {} if (window.FILELINK) FILELINK.changed(); }
+function persist(){ RS.save('trees', JSON.stringify(D)); if (window.FILELINK) FILELINK.changed(); }
 function snapshot(){ return JSON.stringify(D); }
 function pushUndo(s){ undoStack.push(s); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updateButtons(); }
 function mutate(fn){ pushUndo(snapshot()); fn(); commit(); }
-function commit(){ render(); renderPanel(); persist(); updateButtons(); }
+function commit(){ e2eLink(); render(); renderPanel(); persist(); updateButtons(); }
 function restore(s){ D = normalize(JSON.parse(s)); if (!findNode(sel)) sel = null; if (selAction && !actionById(selAction)) selAction = null; commit(); }
 function undo(){ if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
 function redo(){ if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
@@ -1404,9 +1788,9 @@ function treePanel(){
   b += fText('Owner', t.id, 'owner', t.owner);
   b += fMd(t.id, t.desc, 5);
   h += sec('tree', 'This tree', b);
-  let bl = D.btLink ? `<div class="hint">Linked to <b>${esc(D.btLink.title)}</b>: ${D.btLink.threats.length} threats, ${D.btLink.consequences.length} consequences. Barrier choices come from it first.</div>`
+  let bl = RS.isOn() ? `<div class="wsnote"><b>End-to-end:</b> these trees belong to the scenario <b>${esc((RS.active() || {}).name || '')}</b> and always use its bowtie${D.btLink ? ` (<b>${esc(D.btLink.title)}</b>: ${D.btLink.threats.length} threats, ${D.btLink.consequences.length} consequences)` : ''}. Change the bowtie on the Bowtie page.</div><div class="actions"><a class="btn" href="index.html">Open the Bowtie page</a></div>` : D.btLink ? `<div class="hint">Linked to <b>${esc(D.btLink.title)}</b>: ${D.btLink.threats.length} threats, ${D.btLink.consequences.length} consequences. Barrier choices come from it first.</div>`
     : `<div class="hint">No bowtie linked. Threats, consequences and barriers come from the Bowtie library, so links still work with any bowtie built from it.</div>`;
-  bl += `<div class="actions"><button data-act="bt-store">Use the bowtie open on the Bowtie page</button><button data-act="bt-file">Link a bowtie file…</button>${D.btLink ? '<button data-act="bt-unlink">Unlink</button>' : ''}</div>`;
+  if (!RS.isOn()) bl += `<div class="actions"><button data-act="bt-store">Use the bowtie open on the Bowtie page</button><button data-act="bt-file">Link a bowtie file…</button>${D.btLink ? '<button data-act="bt-unlink">Unlink</button>' : ''}</div>`;
   bl += fText('Bowtie diagram note (file or title)', t.id, 'bowtie', t.bowtie);
   bl += `<div class="hint">On the Bowtie page, select a barrier, threat or consequence and click <b>Open in Decision trees</b> to see the actions and trees linked to it.</div>`;
   h += sec('btlink', 'Bowtie link', bl, D.btLink ? '<span class="cnt">linked</span>' : '');
@@ -1829,7 +2213,8 @@ const HELP = {
 <ul><li>Use it in a live incident or a tabletop exercise. Each card shows the current question or action with its ratings and guidance.</li>
 <li>Answer the question, or mark an action <b>Done</b> or <b>Not possible</b>. Add a note to record who decided and why.</li>
 <li>The decision log on the right records each step with the time. <b>Export log</b> saves it as a Markdown file for the after-action review.</li>
-<li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`}
+<li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`},
+  'end-to-end':{title:'Standalone and end-to-end scenarios', body:RS.HELP}
 };
 const AI_HELP = `<h4>Draft a tree with AI (experimental)</h4><ul><li><b>File ▸ Draft a tree with AI…</b> writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI. This page never contacts the AI itself.</li><li>Copy the prompt, paste it into your AI, then paste its whole answer back and click <b>Add tree</b>. The answer is checked like an opened file and added as a new tree. Starter actions it names are reused from the library. Undo removes it.</li><li>Only paste what your organization allows in that AI tool.</li></ul>`;
 const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search every tree in this file (questions, answers, outcomes and notes), the action library, the starter actions and the starter trees.</li><li>Results are grouped: <b>In this file</b>, <b>Starter library</b>, <b>Starter trees</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a step opens its tree and flashes it. An action goes to where it is used, or to its Table row if no tree uses it. A starter action is added to this file's library. A starter tree opens the dialog at that card.</li></ul>`;
@@ -2028,7 +2413,7 @@ function linkBowtie(raw, from){
 function doAct(act){
   if (act === 'bt-file') { $('#btFile').click(); return; }
   if (act === 'bt-unlink') { mutate(() => { D.btLink = null; }); toast('Bowtie unlinked (library links stay)'); return; }
-  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem('bowtie-studio.v1')); } catch(e) {} if (!raw) { toast('No bowtie is open on the Bowtie page in this browser'); return; } linkBowtie(raw, 'from the Bowtie page'); return; }
+  if (act === 'bt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem(RS.key('bowtie'))); } catch(e) {} if (!raw) { toast('No bowtie is open on the Bowtie page in this browser'); return; } linkBowtie(raw, 'from the Bowtie page'); return; }
   const f = findNode(sel);
   if (act === 'add-tree') { const t = blankTree(); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); requestAnimationFrame(fit); return; }
   if (act === 'dup-tree') { const t0 = tree(); const t = JSON.parse(JSON.stringify(t0)); t.id = uid(); t.key = newTreeKey(); t.name = t0.name + ' (copy)'; t.node = cloneNode(t0.node); mutate(() => { D.trees.push(t); D.cur = t.id; sel = null; }); return; }
@@ -2238,7 +2623,8 @@ $('#btFile').addEventListener('change', e => {
 // Load a file of trees from text; true when it worked.
 function openText(txt, fname){
   const file = {name:fname};
-  try { const raw = JSON.parse(txt); if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Open it on the Bowtie page.'); const d = normalize(raw); mutate(() => { D = d; sel = null; selAction = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); return true; }
+  try { const raw = JSON.parse(txt); if (RS.isBundle(raw)) { const msg = RS.importBundle(raw); if (msg) throw new Error(msg); location.href = 'decision-tree.html'; return false; }
+    if (raw && raw.format === 'bowtie-studio') throw new Error('this is a bowtie file. Open it on the Bowtie page.'); const d = normalize(raw); mutate(() => { D = d; sel = null; selAction = null; }); setTimeout(fit, 0); toast('Opened ' + file.name); return true; }
   catch (err) { toast('Could not open: ' + err.message); return false; }
 }
 $('#file').addEventListener('change', e => {
@@ -2353,7 +2739,36 @@ $('#bFile').addEventListener('click', () => FILELINK.show());
 FILELINK.show();
 
 /* ============================== boot ============================== */
+/* ============================== end-to-end scenarios ============================== */
+// In end-to-end mode (see RS in the shared block) the trees belong to the open scenario and always link its bowtie.
+// A scenario's first visit builds its trees: the end-to-end set's trees when the bowtie came from a set template,
+// else the starter trees whose root is a threat or consequence in the bowtie, else one blank tree.
+function scenarioTrees(){
+  const bt = RS.read('bowtie'), w = RS.active() || {};
+  const d = {title:'Decision trees: ' + String((bt && bt.title) || w.name || 'scenario').slice(0, 150), settings:defaultSettings(), actions:[], trees:[], cur:''};
+  const set = RS.SETS[RS.setOf(bt)];
+  let ids = set ? set.trees.filter(id => TEMPLATES.some(t => t.id === id)) : [];
+  if (!ids.length && bt) {
+    const keys = new Set([...(Array.isArray(bt.threats) ? bt.threats : []), ...(Array.isArray(bt.consequences) ? bt.consequences : [])].map(r => r && r.key).filter(Boolean));
+    ids = TEMPLATES.filter(t => keys.has(t.rootKey)).map(t => t.id).slice(0, 4);
+  }
+  for (const id of ids) addTemplate(d, TEMPLATES.find(t => t.id === id));
+  if (!d.trees.length) { const t = blankTree(); d.trees.push(t); d.cur = t.id; }
+  if (!d.cur) d.cur = d.trees[0].id;
+  return normalize(d);
+}
+// Keep D.btLink on the scenario's bowtie. Cheap: only re-snapshots when the stored bowtie text changed.
+function e2eLink(){
+  if (!RS.isOn() || !D) return;
+  let s = null; try { s = localStorage.getItem(RS.key('bowtie')); } catch(e) {}
+  if (s === e2eLink.last && D.btLink) return;
+  e2eLink.last = s;
+  let raw = null; try { raw = JSON.parse(s); } catch(e) {}
+  D.btLink = raw ? bowtieSnapshot(raw) : null;
+}
 D = loadInitial();
+e2eLink(); if (RS.isOn()) persist();
+RS.init({page:'trees', openModal, closeModal, toast, onExternal:k => { if (k === 'bowtie') { e2eLink(); render(); renderPanel(); persist(); } }});
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setArea(b.dataset.mode));
 document.querySelectorAll('#editSeg button').forEach(b => b.onclick = () => setEditing(b.dataset.edit === '1'));
 $('#bPanel').onclick = () => togglePanel();
