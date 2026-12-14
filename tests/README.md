@@ -18,6 +18,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | ai_edition | Builds ai-edition/ and drives both AI pages with a fake Claude runtime: Ask Claude shown only when sampling is offered, new and changed bowties and trees go through the file checks (hostile text stays text, ids kept, descriptions restored, Undo), bad answers change nothing, exports use downloads, desktop install, prompt sizes |
 | e2e_mode | End-to-end mode: standalone by default, turning it on adopts the open bowtie, new scenario versus replace, trees and tabletop follow the bowtie, switching, scenario files, back to standalone leaves standalone documents untouched, hosting shapes the exercise, drafts for other bowties, shared code copies in step |
 | e2e_fresh_start | Turning end-to-end on in a fresh browser, from each page: the bowtie on screen becomes the first scenario, the bar and a toast show, the trees and the tabletop follow it |
+| e2e_menus_clickable | With the scenario bar showing, every File menu item and Scenario menu item is on top and clickable on all three pages |
 | e2e_sets | The sixteen end-to-end sets: templates, trees and exercises exist and agree, building blocks complete, every set builds a full exercise with player outputs free of facilitator-only text |
 | e2e_security | Tampered scenario list and mode keys, hostile scenario names and scenario files; no script runs on any page |
 | security_xss | Opens a diagram with 400+ hostile strings in every field and walks every mode; no script may run |
