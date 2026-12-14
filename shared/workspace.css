@@ -26,3 +26,6 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
 .wsnote b{color:#5b21b6}
 @media (max-width:1500px){.wsstep small{display:none}}
 @media print{#wsbar{display:none}body.ws-on{grid-template-rows:auto}}
+
+#wsbar.wsflash{animation:wsflash 2.4s ease-out}
+@keyframes wsflash{0%,40%{box-shadow:inset 0 0 0 3px #a855f7;background:#ede4ff}100%{box-shadow:none}}
