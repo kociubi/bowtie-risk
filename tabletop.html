@@ -475,6 +475,9 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
 .wsnote b{color:#5b21b6}
 @media (max-width:1500px){.wsstep small{display:none}}
 @media print{#wsbar{display:none}body.ws-on{grid-template-rows:auto}}
+
+#wsbar.wsflash{animation:wsflash 2.4s ease-out}
+@keyframes wsflash{0%,40%{box-shadow:inset 0 0 0 3px #a855f7;background:#ede4ff}100%{box-shadow:none}}
 /*RS-CSS-END*/
 </style>
 </head>
@@ -550,7 +553,7 @@ const RS = (() => {
   const e = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const newId = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const wsKey = (id, kind) => 'riskstudio.ws.' + id + '.' + kind;
-  let cfg = {page:'', openModal:null, closeModal:null, toast:null, onExternal:null, beforeLeave:null};
+  let cfg = {page:'', openModal:null, closeModal:null, toast:null, onExternal:null, beforeLeave:null, current:null};
 
   function readList(){
     let raw = null; try { raw = JSON.parse(get(LIST_KEY)); } catch(err) {}
@@ -609,7 +612,9 @@ const RS = (() => {
     leave();
     if (!readList().list.length) {
       let bt = null; try { bt = JSON.parse(get(LEGACY.bowtie)); } catch(err) {}
-      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      // The Bowtie page may show a diagram it has not saved yet (a fresh browser): use the one on screen.
+      if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); } catch(err) { bt = null; } }
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); location.href = PAGES.bowtie + '#scenario=new'; return; }
       const top = s => String(s || '').trim().toLowerCase();
       const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
       const docs = {bowtie:bt};
@@ -617,7 +622,25 @@ const RS = (() => {
       try { const x = JSON.parse(get(LEGACY.tabletop)); if (x && x.bowtie && btTop && top(x.bowtie.topEvent) === btTop) docs.tabletop = x; } catch(err) {}
       if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', docs, '')) return;
     }
-    put(MODE_KEY, 'e2e'); reload();
+    put(MODE_KEY, 'e2e'); flag(); reload();
+  }
+  // After the page reloads, say what changed, so turning the mode on never looks like nothing happened.
+  const flag = () => { try { sessionStorage.setItem('riskstudio.justOn', '1'); } catch(err) {} };
+  function announce(){
+    let f = null; try { f = sessionStorage.getItem('riskstudio.justOn'); sessionStorage.removeItem('riskstudio.justOn'); } catch(err) {}
+    const w = isOn() ? active() : null;
+    if (!f || !w || !cfg.toast) return;
+    cfg.toast('End-to-end is on. Scenario: ' + w.name + '. Decision trees and Tabletop now follow this bowtie (see the purple bar).');
+    const bar = document.getElementById('wsbar'); if (bar) { bar.classList.add('wsflash'); setTimeout(() => bar.classList.remove('wsflash'), 2600); }
+  }
+  // The Bowtie page in end-to-end mode with no scenario yet (the templates were closed without a pick): the bowtie on
+  // screen becomes the first scenario, so the mode is never on without a scenario to show.
+  function adoptCurrent(){
+    if (get(MODE_KEY) !== 'e2e' || active() || !cfg.current) return false;
+    let bt = null; try { bt = cfg.current(); } catch(err) {}
+    if (!bt || typeof bt !== 'object') return false;
+    if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '')) return false;
+    flag(); reload(); return true;
   }
   function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
 
@@ -718,7 +741,7 @@ const RS = (() => {
   }
   function init(c){
     cfg = Object.assign(cfg, c);
-    renderBar();
+    renderBar(); announce();
     const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
     if (mb) mb.onclick = chooseMode;
     if (bar) {
@@ -784,7 +807,7 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, init, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, init, adoptCurrent, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();
 /*RS-SHARED-END*/
 "use strict";
