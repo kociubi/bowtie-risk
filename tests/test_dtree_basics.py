@@ -24,15 +24,20 @@ async def main():
         await pg.click('[data-act=add-decision]'); await pg.wait_for_timeout(100)
         await pg.click('[data-act=add-answer-yn]'); await pg.wait_for_timeout(100)
         await pg.click('[data-act=add-fallback]'); await pg.wait_for_timeout(100)
-        st = await pg.evaluate("() => { const k = D.trees[0].node.children.at(-1); return [k.type, k.children.map(c => c.answer), k.children[0].children[0].via]; }")
-        print('edit', st); assert st == ['decision', ['Yes', 'No'], 'fallback'], st
+        # the decision is inserted right after the trigger; the steps that followed become its first answer(s)
+        st = await pg.evaluate("() => { const r = D.trees[0].node, k = r.children[0]; return [r.children.length, k.type, k.children.slice(-2).map(c => c.answer), k.children.at(-2).children[0].via, k.children.length > 2]; }")
+        print('edit', st); assert st == [1, 'decision', ['Yes', 'No'], 'fallback', True], st
         await pg.keyboard.press('Escape')
+        # deleting the decision removes its answers too
         cnt = await pg.evaluate("() => D.trees[0].node.children.length")
         await pg.evaluate("() => __dtree.select(D.trees[0].node.children.at(-1).id)"); await pg.keyboard.press('Delete'); await pg.wait_for_timeout(100)
         after = await pg.evaluate("() => D.trees[0].node.children.length")
         await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(100)
         undone = await pg.evaluate("() => D.trees[0].node.children.length")
         print('delete/undo', cnt, after, undone); assert after == cnt - 1 and undone == cnt
+        # undo the fallback, the Yes/No answers and the inserted decision: the tree is back to how it started
+        for _ in range(3): await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(80)
+        assert await pg.evaluate("() => D.trees[0].node.children[0].type") == 'action'
         # inline edit of an action renames the shared library action
         aid = await pg.evaluate("() => D.trees[0].node.children[0].id")
         await pg.dblclick(f'#vp [data-id="{aid}"]'); await pg.keyboard.press('Control+a'); await pg.keyboard.type('Renamed brief'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(100)

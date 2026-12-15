@@ -1803,11 +1803,11 @@ function renderPanel(){
   let h = `<h2><span class="dot" style="background:${info.color}"></span>${info.title}</h2>`;
   if (f.parent) h += `<div class="crumbs">after “${esc(ellipsize(nodeLabel(f.parent), 240, 12, 400))}”</div>`;
   h += `<div class="actions addrow">`;
-  if (n.type === 'decision') h += `<button class="add-e" data-act="add-answer">+ Answer</button><button class="add-b" data-act="add-answer-yn">+ Yes / No</button>`;
-  else if (n.type !== 'outcome') h += `<button class="add-b" data-act="add-action">+ Next action</button><button class="add-e" data-act="add-decision">+ Decision</button><button class="add-c" data-act="add-outcome">+ Outcome</button>`;
+  if (n.type === 'decision') h += `<button class="add-e" data-act="add-answer">+ Answer</button><button class="add-b" data-act="add-answer-yn">+ Yes / No</button><button class="add-e" data-act="add-answer-decision" title="An answer that leads straight to another question">+ Answer → decision</button>`;
+  else if (n.type !== 'outcome') h += `<button class="add-b" data-act="add-action" title="Insert the next step right after this box; what came next moves after the new step">+ Next action</button><button class="add-e" data-act="add-decision" title="Insert a question right after this box; what came next becomes its first answer">+ Decision</button><button class="add-c" data-act="add-outcome">+ Outcome</button>`;
   h += `</div>`;
-  if (n.type === 'action') h += `<div class="actions addrow"><button class="add-e" data-act="add-fallback" title="A more drastic or slower option if this one cannot be done">+ If not possible…</button><button class="add-t" data-act="add-parallel">+ In parallel</button></div>`;
-  if (f.parent) h += `<div class="actions editrow"><button class="act-mv" data-act="up">↑ Move</button><button class="act-mv" data-act="down">↓ Move</button><button class="act-dup" data-act="dup">Duplicate</button><button data-act="del" class="danger">Delete</button></div>`;
+  if (n.type === 'action') h += `<div class="actions addrow"><button class="add-e" data-act="add-fallback" title="A more drastic or slower option if this one cannot be done">+ If not possible…</button><button class="add-t" data-act="add-parallel" title="A new branch after this box that runs at the same time as the next steps">+ Parallel action</button></div>`;
+  if (f.parent) h += `<div class="actions editrow">${canMoveLeft(f) ? '<button class="act-mv" data-act="left" title="Swap with the step before">← Move</button>' : ''}${canMoveRight(f) ? '<button class="act-mv" data-act="right" title="Swap with the step after">Move →</button>' : ''}${f.parent.children.length > 1 ? '<button class="act-mv" data-act="up">↑ Move</button><button class="act-mv" data-act="down">↓ Move</button>' : ''}<button class="act-dup" data-act="dup">Duplicate</button><button data-act="del" class="danger">Delete</button></div>`;
   if (f.parent) {
     const viaOpts = f.parent.type === 'decision' ? [['answer', 'Answer'], ['fallback', 'If not possible']] : opts(VIA).filter(([v]) => v !== 'answer');
     h += `<div class="attrgrid"><div>${fSelect('Reached by', n.id, 'via', n.via, viaOpts)}</div>` + (n.via === 'answer' ? `<div>${fText('Answer', n.id, 'answer', n.answer)}</div>` : '<div></div>') + `</div>`;
@@ -2240,6 +2240,10 @@ const HELP = {
 <ul><li><b>File ▸ Add a starter tree…</b> adds a starter tree built from CISA, NIST and NERC guidance. <b>+ Tree</b> adds a blank one. A file can hold many trees that share one action library; switch between them with the drop-down in the toolbar.</li>
 <li><b>Your own starter trees:</b> <b>File ▸ Save tree as template…</b> saves the tree shown, with its actions, as a reusable starter tree. In the Starter trees list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose; <b>Import template files…</b> works in any browser.</li>
 <li>Select a box and use the buttons at the top of the panel to add the next action, a decision, an outcome, an answer, or an <b>if not possible</b> fallback.</li>
+<li><b>+ Next action</b> and <b>+ Decision</b> insert right after the selected box, and the steps that came next move along after the new one (after a new decision they become its first answer). <b>+ Parallel action</b> starts a new branch after the selected box that runs at the same time as the next steps.</li>
+<li>On a decision, <b>+ Answer → decision</b> adds an answer that leads straight to another question.</li>
+<li><b>← Move</b> and <b>Move →</b> swap an action with the step before or after it in a sequence; each keeps its own fallbacks. <b>↑ Move</b> / <b>↓ Move</b> reorder branches that start from the same box.</li>
+<li>Deleting an action keeps the steps after it (they join the step before). Deleting a decision removes its answers too; <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back.</li>
 <li>Action steps point to the <b>action library</b>. Rate each action once; every tree that uses it shows the same ratings. <b>Make a copy</b> splits a step off when it needs different ratings.</li></ul>
 <h4>Keyboard</h4>
 <ul><li><kbd>Tab</kbd> adds a next step (an answer on a decision) · <kbd>Enter</kbd> edit text · <kbd>Del</kbd> delete · <kbd>Esc</kbd> deselect · <kbd>F</kbd> fit · <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
@@ -2461,11 +2465,36 @@ function select(id, focusLabel){
 }
 function addChild(type, via, opt = {}){
   const f = findNode(sel); if (!f) return;
+  const p = f.node;
   const n = mkNode(type, opt.label || (type === 'decision' ? 'New question?' : type === 'outcome' ? 'New outcome' : ''), via);
   if (opt.answer) n.answer = opt.answer;
-  if (type === 'action') { const a = mkAction(); n.actionId = a.id; mutate(() => { D.actions.push(a); f.node.children.push(n); sel = n.id; }); }
-  else mutate(() => { f.node.children.push(n); sel = n.id; });
+  const a = type === 'action' ? mkAction() : null; if (a) n.actionId = a.id;
+  mutate(() => {
+    if (a) D.actions.push(a);
+    if (opt.insert) {
+      // insert in sequence: the new step takes over what came next ("then" steps); fallbacks and parallel branches stay with the selected box
+      const next = p.children.filter(c => c.via === 'then');
+      p.children = p.children.filter(c => c.via !== 'then');
+      p.children.unshift(n);
+      if (type === 'decision') next.forEach(c => { c.via = 'answer'; if (!c.answer) c.answer = 'Yes'; });
+      n.children = next;
+    } else p.children.push(n);
+    sel = n.id;
+  });
   select(n.id, true);
+}
+// can a step swap places with the one before it in a sequence? (actions only, joined by a plain "then")
+function canMoveLeft(f){ return !!(f && f.parent && f.node.type === 'action' && f.node.via === 'then' && f.parent.type === 'action' && f.parent.children.filter(c => c.via === 'then').length === 1); }
+function nextInSeq(n){ const t = n.children.filter(c => c.via === 'then'); return t.length === 1 ? t[0] : null; }
+function canMoveRight(f){ const c = f && nextInSeq(f.node); return !!(c && canMoveLeft(findNode(c.id))); }
+function swapWithPrev(f){
+  // P -> N becomes N -> P. Each step keeps its own fallbacks and parallel branches; what followed N now follows P.
+  const N = f.node, P = f.parent;
+  const pExtra = P.children.filter(c => c !== N && c.via !== 'then');
+  const nThen = N.children.filter(c => c.via === 'then'), nExtra = N.children.filter(c => c.via !== 'then');
+  for (const k of ['id', 'type', 'label', 'desc', 'actionId', 'timebox']) { const t = P[k]; P[k] = N[k]; N[k] = t; }
+  P.children = [N, ...nExtra];
+  N.children = [...nThen, ...pExtra];
 }
 function cloneNode(n){ const c = JSON.parse(JSON.stringify(n)); walkNodes(c, x => { x.id = uid(); }); return c; }
 function linkBowtie(raw, from){
@@ -2484,9 +2513,10 @@ function doAct(act){
   if (act === 'del-tree') { if (D.trees.length < 2) return; const id = D.cur; mutate(() => { D.trees = D.trees.filter(t => t.id !== id); D.cur = D.trees[0].id; sel = null; }); toast('Deleted tree (Undo to restore)'); requestAnimationFrame(fit); return; }
   if (!f) return;
   const n = f.node;
-  if (act === 'add-action') return addChild('action', n.type === 'decision' ? 'answer' : 'then', n.type === 'decision' ? {answer:'Answer'} : {});
-  if (act === 'add-decision') return addChild('decision', 'then');
+  if (act === 'add-action') return n.type === 'decision' ? addChild('action', 'answer', {answer:'Answer'}) : addChild('action', 'then', {insert:true});
+  if (act === 'add-decision') return addChild('decision', 'then', {insert:true});
   if (act === 'add-outcome') return addChild('outcome', 'then');
+  if (act === 'add-answer-decision') return addChild('decision', 'answer', {answer:'Answer'});
   if (act === 'add-fallback') return addChild('action', 'fallback');
   if (act === 'add-parallel') return addChild('action', 'parallel');
   if (act === 'add-answer') return addChild('action', 'answer', {answer:'Answer'});
@@ -2499,7 +2529,14 @@ function doAct(act){
   if (act === 'copy-action') { const a0 = actionById(n.actionId); if (!a0) return; const a = Object.assign({}, a0, {id:uid(), key:'', name:a0.name + ' (copy)'}); mutate(() => { D.actions.push(a); n.actionId = a.id; }); return; }
   if (!f.parent) return;
   const list = f.parent.children, i = list.indexOf(n);
-  if (act === 'del') { mutate(() => { list.splice(i, 1); sel = f.parent.id; }); return; }
+  if (act === 'del') {
+    // deleting a step in a sequence keeps what came after it; deleting a decision removes its answers too
+    const keep = n.type === 'decision' ? [] : n.children.filter(c => c.via === 'then');
+    if (keep.length) { keep[0].via = n.via; if (n.via === 'answer') keep[0].answer = n.answer; }
+    mutate(() => { list.splice(i, 1, ...keep); sel = keep.length ? keep[0].id : f.parent.id; }); return;
+  }
+  if (act === 'left' && canMoveLeft(f)) { mutate(() => swapWithPrev(f)); return; }
+  if (act === 'right' && canMoveRight(f)) { mutate(() => swapWithPrev(findNode(nextInSeq(n).id))); return; }
   if (act === 'dup') { const c = cloneNode(n); mutate(() => { list.splice(i + 1, 0, c); sel = c.id; }); return; }
   if (act === 'up' && i > 0) mutate(() => { list.splice(i, 1); list.splice(i - 1, 0, n); });
   if (act === 'down' && i < list.length - 1) mutate(() => { list.splice(i, 1); list.splice(i + 1, 0, n); });
@@ -3255,10 +3292,11 @@ function dtreeCtx(id){
         {label:'Reversibility', sub:ctxPick(REV, a.reversible, v => set('reversible', v))}, {sep:true});
     }
   }
-  if (n.type === 'decision') out.push({label:'+ Answer', run:act('add-answer')}, {label:'+ Yes / No', run:act('add-answer-yn')});
+  if (n.type === 'decision') out.push({label:'+ Answer', run:act('add-answer')}, {label:'+ Yes / No', run:act('add-answer-yn')}, {label:'+ Answer → decision', run:act('add-answer-decision')});
   else if (n.type !== 'outcome') out.push({label:'+ Next action', run:act('add-action')}, {label:'+ Decision', run:act('add-decision')}, {label:'+ Outcome', run:act('add-outcome')});
-  if (n.type === 'action') out.push({label:'+ If not possible…', run:act('add-fallback')}, {label:'+ In parallel', run:act('add-parallel')});
-  if (f.parent) out.push({sep:true}, {label:'Move up', run:act('up')}, {label:'Move down', run:act('down')}, {label:'Duplicate', run:act('dup')}, {label:'Delete', danger:true, hint:'Del', run:act('del')});
+  if (n.type === 'action') out.push({label:'+ If not possible…', run:act('add-fallback')}, {label:'+ Parallel action', run:act('add-parallel')});
+  if (f.parent) out.push({sep:true}, ...(canMoveLeft(f) ? [{label:'Move left', run:act('left')}] : []), ...(canMoveRight(f) ? [{label:'Move right', run:act('right')}] : []),
+    ...(f.parent.children.length > 1 ? [{label:'Move up', run:act('up')}, {label:'Move down', run:act('down')}] : []), {label:'Duplicate', run:act('dup')}, {label:'Delete', danger:true, hint:'Del', run:act('del')});
   out.push({sep:true}, {label:'Edit text', hint:'Enter', run:() => startInline(id)});
   return out;
 }
