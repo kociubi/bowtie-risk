@@ -2883,7 +2883,7 @@ const HELP = {
 <li><b>Outputs</b>: the package. See Present.</li></ol>
 <h4>Files</h4>
 <ul><li><b>File ▸ Starter exercises</b> starts from a complete example: an attacker takes over the MDMS and sends remote disconnects, first by hand and then in bulk. It matches the bowtie template "MDMS compromise: bulk remote disconnects" and the decision trees "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".</li>
-<li>Your work autosaves in this browser. <b>Save</b> (the disk icon, Ctrl+S) writes a <code>.tabletop.json</code> file. In Chrome and Edge it saves back to the same file; other browsers download a copy.</li>
+<li>Your work autosaves in this browser. <b>Save</b> (the disk icon, Ctrl+S) writes a <code>.tabletop.json</code> file. In Chrome and Edge it saves back to the same file; other browsers download a copy. In Firefox, turn on <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b> to choose where each copy goes.</li>
 <li><b>File ▸ Draft an exercise with AI…</b> (experimental) writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI, with the linked bowtie's threat path and the linked trees' actions. This page never contacts the AI itself. Paste the AI's whole answer back and click <b>Build exercise</b>: it is checked like an opened file and replaces the plan, keeping the linked bowtie and trees. Tick <i>Change the exercise open now</i> to ask for changes instead. Undo brings back what you had. Only paste what your organization allows in that AI tool.</li>
 <li>Linked bowties and trees are copied into the exercise, so it still prints when they are not open. Links use stable keys, so re-linking an updated file keeps decision points connected. The planner never changes bowtie or tree files.</li></ul>`},
   table:{title:'The MSEL table', body:`<ul><li>One row per inject, decision point and branch, sorted by module and time. Injects inside a branch track show the track name.</li><li>In Edit, change times, titles, delivery, player text and expected actions here; options, audience and links are edited in the Plan steps.</li><li><b>Export to Excel</b> downloads the same rows as an .xlsx workbook.</li></ul>`},
@@ -2938,6 +2938,8 @@ function makeFileLink(c){
         : 'Save (Ctrl+S)\nNot saved to a file yet; your work is kept in this browser.';
       b.setAttribute('aria-label', name ? 'File: ' + name + (dirty ? ' (unsaved changes)' : '') : 'Not saved to a file yet');
     }
+    const sa = document.getElementById('bSaveAs');
+    if (sa && !can() && !sa.dataset.dl) { sa.dataset.dl = '1'; sa.firstChild.textContent = 'Download a copy…'; sa.title = "This browser can't choose a file to save to, so it downloads a copy (Chrome and Edge can save back to a file)"; }
     const cb = document.getElementById('fAuto');
     if (cb) { cb.checked = auto; cb.disabled = !can(); cb.closest('label').title = can() ? 'Every 5 minutes, save changes to the file you opened or saved' : 'Auto-save needs Chrome or Edge, which can write to the file directly'; }
   }
@@ -2947,9 +2949,20 @@ function makeFileLink(c){
     }
     const w = await h.createWritable(); await w.write(c.serialize()); await w.close();
   }
+  // Browsers without the save dialog (Firefox, Safari): explain once per session why a copy was downloaded.
+  function explainDownload(){
+    if (window.claude || window.top !== window) return;   // the AI edition (inside Claude) saves through Claude, not the browser
+    try { if (sessionStorage.getItem('risk-studio.dlNote')) return; sessionStorage.setItem('risk-studio.dlNote', '1'); } catch(e) {}
+    const ff = /firefox/i.test(navigator.userAgent);
+    openModal('Saved as a download', `<p>This browser can't open a save dialog that writes back to a file, so <b>${esc(name)}</b> was downloaded as a copy. Each Save downloads a new copy.</p>` +
+      (ff ? `<p>To choose where each copy goes, turn on Firefox's <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b>.</p>` : '') +
+      `<p>To save back to the same file and use auto-save, open this page in Chrome or Edge.</p><p class="hint">Your work is also kept in this browser automatically.</p>`,
+      `<button class="primary" id="dlNoteOk">Got it</button>`);
+    const ok = document.getElementById('dlNoteOk'); if (ok) ok.onclick = closeModal;
+  }
   const done = (msg) => { saved = new Date(); dirty = false; show(); toast(msg + ' ' + name); };
   async function saveAs(){
-    if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); return; }
+    if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); explainDownload(); return; }
     let h;
     try { h = await window.showSaveFilePicker({suggestedName:name || c.suggest(), types}); }
     catch (e) { if (!e || e.name !== 'AbortError') toast('Save failed: ' + (e && e.message)); return; }

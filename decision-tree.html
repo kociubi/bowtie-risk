@@ -2246,7 +2246,7 @@ const HELP = {
 <li><b>Right-click</b> a step (long press on a touch screen, or <kbd>Shift</kbd>+<kbd>F10</kbd> for the selected step) for a quick menu: an action's disruption, approval level, phase, time and reversibility, plus add, move, duplicate, delete and edit text.</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead.</li>
+<ul><li>Your work saves automatically in this browser. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead. In Firefox, turn on <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b> to choose where each copy goes.</li>
 <li>The <b>Bowtie / Decision trees / Tabletop</b> switch at the top left moves between the three tools. <b>Tabletop</b> plans an exercise from a bowtie and these trees, and links decision points to a tree by its key.</li></ul>
 <h4>Link to the bowtie</h4>
 <ul><li>Each tree starts from a bowtie <b>threat</b> (prevention) or <b>consequence</b> (mitigation). Pick it in the tree panel.</li>
@@ -2750,6 +2750,8 @@ function makeFileLink(c){
         : 'Save (Ctrl+S)\nNot saved to a file yet; your work is kept in this browser.';
       b.setAttribute('aria-label', name ? 'File: ' + name + (dirty ? ' (unsaved changes)' : '') : 'Not saved to a file yet');
     }
+    const sa = document.getElementById('bSaveAs');
+    if (sa && !can() && !sa.dataset.dl) { sa.dataset.dl = '1'; sa.firstChild.textContent = 'Download a copy…'; sa.title = "This browser can't choose a file to save to, so it downloads a copy (Chrome and Edge can save back to a file)"; }
     const cb = document.getElementById('fAuto');
     if (cb) { cb.checked = auto; cb.disabled = !can(); cb.closest('label').title = can() ? 'Every 5 minutes, save changes to the file you opened or saved' : 'Auto-save needs Chrome or Edge, which can write to the file directly'; }
   }
@@ -2759,9 +2761,20 @@ function makeFileLink(c){
     }
     const w = await h.createWritable(); await w.write(c.serialize()); await w.close();
   }
+  // Browsers without the save dialog (Firefox, Safari): explain once per session why a copy was downloaded.
+  function explainDownload(){
+    if (window.claude || window.top !== window) return;   // the AI edition (inside Claude) saves through Claude, not the browser
+    try { if (sessionStorage.getItem('risk-studio.dlNote')) return; sessionStorage.setItem('risk-studio.dlNote', '1'); } catch(e) {}
+    const ff = /firefox/i.test(navigator.userAgent);
+    openModal('Saved as a download', `<p>This browser can't open a save dialog that writes back to a file, so <b>${esc(name)}</b> was downloaded as a copy. Each Save downloads a new copy.</p>` +
+      (ff ? `<p>To choose where each copy goes, turn on Firefox's <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b>.</p>` : '') +
+      `<p>To save back to the same file and use auto-save, open this page in Chrome or Edge.</p><p class="hint">Your work is also kept in this browser automatically.</p>`,
+      `<button class="primary" id="dlNoteOk">Got it</button>`);
+    const ok = document.getElementById('dlNoteOk'); if (ok) ok.onclick = closeModal;
+  }
   const done = (msg) => { saved = new Date(); dirty = false; show(); toast(msg + ' ' + name); };
   async function saveAs(){
-    if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); return; }
+    if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); explainDownload(); return; }
     let h;
     try { h = await window.showSaveFilePicker({suggestedName:name || c.suggest(), types}); }
     catch (e) { if (!e || e.name !== 'AbortError') toast('Save failed: ' + (e && e.message)); return; }
