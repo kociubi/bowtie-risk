@@ -43,6 +43,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | ai_draft | Experimental copy-paste AI drafting on both pages: prompt content, replies with no or bad JSON, fenced replies, size caps, improve mode keeps settings and ratings, hostile replies stay text, Undo |
 | context_menu | Right-click menu on both pages: only in Diagram Edit, submenus set status/effectiveness/owner/likelihood and disruption/approval, add/delete with Undo, Shift+F10 and arrow keys, long press, hostile owner names stay text |
 | zoom_and_desc_toggle | Both pages: View / Edit keeps the zoom (Table fits again); the description Edit / Preview switch, remembered, double-click to edit, hostile Markdown stays inert |
+| download_fallback | Browsers without the save dialog (Firefox): "Download a copy…" label, a one-time note with the Firefox "Always ask" tip, on all three pages; Chrome keeps "Save As…" |
 | page_numbers | Page numbers on every PDF page and PowerPoint slide; a long barrier register splits into numbered pages with no overflow sheets |
 | template_descriptions / stale_descriptions | Every template box gets a description; old files get descriptions filled |
 | app_tags / applications_list / app_hosting / hosting_options_consistent | App tags, the Applications list, per-app hosting, the hosting filter, and one consistent hosting list for every app |
