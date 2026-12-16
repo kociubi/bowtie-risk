@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
+**Date:** 2026-12-16 (section 7: one document per page and cross-page hand-overs) · earlier: 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -93,3 +93,25 @@ Design points checked by hand:
 |---|---|
 | test_e2e_security | A tampered scenario list (hostile names and seeds, bad and duplicate ids, `__proto__`), hostile documents in a scenario's storage, a hostile rename, and a scenario file with hostile strings in every document opened on each page (all seven tabletop steps walked): **0 scripts executed**; bad ids dropped; a junk mode value falls back to standalone; malformed scenario files and prototype tricks refused; no network requests. **Pass.** |
 | test_e2e_mode, test_e2e_sets | Behavior tests; the sets test also confirms that no set's participant handout or deck contains the facilitator-only ground truth. **Pass.** |
+
+## 7. One document per page, cross-page hand-overs (2026-12-16)
+
+Blank start, the Cancel / Save first / Replace guard (`RS.guard()`), the "unsaved" mark in storage, starter trees that start a new file, and the new links from the tabletop planner to the Decision trees page (Open tree ↗, Open in Decision trees) and from a bowtie item to a starter tree. Rescan of all three pages with the same tools:
+
+| Page | Before | After | Notes |
+|---|---|---|---|
+| index.html | 336 | 336 | No new findings. |
+| decision-tree.html | 104 | 104 | No new findings. The new dialogs go through `openModal()`; every value in them is escaped (`esc()`) or a constant from the starter library. |
+| tabletop.html | 106 | 106 | No new findings. |
+
+Design points checked by hand:
+
+- **New link parameters** on the Decision trees page (`#open=tabletop&tree=&node=&n=&tpl=&label=`): `tree` and `node` are cut in length and only compared with keys and ids already in the file; `n` must be one to four digits; `tpl` ids are only looked up in the page's own starter list; `label` is cut to 200 characters and only used as a file title, which is escaped wherever it is shown. A link cannot inject markup or reach object prototypes.
+- **The trees hand-over** (`tabletop.handoff.trees`) is removed as soon as it is read. A file in it goes through the page's `normalize()` like any opened file; anything that is not an object is ignored. The planner's copy of a linked trees file (`trees.file`) is never rendered in the planner and is dropped in end-to-end mode.
+- **The "unsaved" mark** (`<document key>.unsaved`) is only compared with `'1'`; a tampered value just changes whether the page asks before replacing.
+- **Replace guard** text: the document name is escaped (`RS` escaping helper). No new network access; the CSP is unchanged.
+
+| Test | Result |
+|---|---|
+| test_tabletop_open_tree | A hand-over file with hostile strings in its title, actions, links and tree, a `__proto__` current tree and a non-object hand-over: **0 scripts executed**, the file is cleaned and the step is selected by id. **Pass.** |
+| test_blank_and_replace | Behavior test for blank start and the replace guard on all three pages. **Pass.** |

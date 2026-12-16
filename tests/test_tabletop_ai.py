@@ -1,5 +1,5 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import NO_FS_API, TABLETOP_URL, CHROME, ROOT, out
+from _common import NO_FS_API, TABLETOP_URL, CHROME, ROOT, out, SAMPLE
 import asyncio, json, subprocess
 from playwright.async_api import async_playwright
 # Tabletop planner AI: offline "Draft an exercise with AI" (copy and paste) and the AI edition's Ask Claude with a fake
@@ -26,7 +26,7 @@ def answer(tag=''):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME); errs = []
-        ctx = await b.new_context(viewport={'width':1400, 'height':950}); await ctx.add_init_script(NO_FS_API + "window.__hits = []; window.__pwn = x => window.__hits.push(x);")
+        ctx = await b.new_context(viewport={'width':1400, 'height':950}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API + "window.__hits = []; window.__pwn = x => window.__hits.push(x);")
         pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(400)
         # ---- offline: prompt

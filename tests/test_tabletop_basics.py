@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, CHROME, out, SAMPLE
 import asyncio, json, zipfile, xml.dom.minidom
 from playwright.async_api import async_playwright
 import docx, pptx, openpyxl
@@ -15,7 +15,7 @@ def zip_ok(path):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True, viewport={'width':1500, 'height':950}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(accept_downloads=True, viewport={'width':1500, 'height':950}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(300)
         # first visit opens the baseline starter

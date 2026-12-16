@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 # A new blank scenario starts empty everywhere: from File > New on the Bowtie page and from Scenario > New scenario >
@@ -19,7 +19,7 @@ async def check_blank(pg, how):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(viewport={'width':1400, 'height':850}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(viewport={'width':1400, 'height':850}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.click('#bWsMode'); await pg.click('#mFoot [data-wsb="2"]'); await pg.wait_for_timeout(1200)
@@ -37,7 +37,7 @@ async def main():
             await pg.click('[data-tpl="__blank"]'); await pg.wait_for_timeout(500)
             n = await check_blank(pg, 'Scenario>New from ' + url.split('/')[-1]); assert n == 2 + i, n
         # An edited sample scenario is the person's work: it stays when a new scenario starts
-        ctx2 = await b.new_context(viewport={'width':1400, 'height':850}); await ctx2.add_init_script(NO_FS_API); p2 = await ctx2.new_page()
+        ctx2 = await b.new_context(viewport={'width':1400, 'height':850}); await ctx2.add_init_script(SAMPLE); await ctx2.add_init_script(NO_FS_API); p2 = await ctx2.new_page()
         await p2.goto(APP_URL); await p2.wait_for_timeout(300)
         await p2.click('#bWsMode'); await p2.click('#mFoot [data-wsb="2"]'); await p2.wait_for_timeout(1200)
         await p2.evaluate("() => mutate(() => { D.title = 'My ransomware review'; })")

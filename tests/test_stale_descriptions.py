@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out, SAMPLE
 import asyncio, json
 from playwright.async_api import async_playwright
 CNT = """d => { let tot=0, empty=0, emp=[]; const f = (it)=>{tot++; if(!it.desc||it.desc.length<20){empty++; emp.push(it.label)}};
@@ -10,7 +10,7 @@ CNT = """d => { let tot=0, empty=0, emp=[]; const f = (it)=>{tot++; if(!it.desc|
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(); pg = await ctx.new_page()
+        ctx = await b.new_context(); await ctx.add_init_script(SAMPLE); pg = await ctx.new_page()
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL)
         r = await pg.evaluate("() => { const cnt = "+CNT+"; const out={}; for (const t of TEMPLATES) out[t.id]=cnt(buildFromSpec(t)); return out; }")

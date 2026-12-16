@@ -1,11 +1,11 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, DTREE_URL, APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, DTREE_URL, APP_URL, CHROME, out, SAMPLE
 import asyncio, json, tempfile, xml.dom.minidom
 from playwright.async_api import async_playwright
 # Decision tree page: templates, editing, undo, filters, table mode, walk-through with fallbacks, save/open, exports.
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True, viewport={'width':1600, 'height':950}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(accept_downloads=True, viewport={'width':1600, 'height':950}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(400)
         print('boot', await pg.evaluate("() => [D.trees.length, D.trees[0].name, D.actions.length, document.querySelectorAll('#vp .node').length]"))

@@ -498,7 +498,7 @@ const RS = (() => {
   // Such a scenario goes away when a real one starts, unless it was edited first (edited() below).
   function create(name, docs, seed, opts){
     const l = readList();
-    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) del(wsKey(w.id, k)); l.list = l.list.filter(x => x !== w); }
+    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) { del(wsKey(w.id, k)); del(wsKey(w.id, k) + '.unsaved'); } l.list = l.list.filter(x => x !== w); }
     if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
     const id = newId(), now = new Date().toISOString();
     for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
@@ -511,14 +511,17 @@ const RS = (() => {
   function edited(){ if (!isOn()) return; const l = readList(), w = l.list.find(x => x.id === l.active); if (w && w.demo) { delete w.demo; writeList(l); } }
   function remove(id){
     const l = readList(); if (!l.list.some(x => x.id === id)) return;
-    for (const k of KINDS) del(wsKey(id, k));
+    for (const k of KINDS) { del(wsKey(id, k)); del(wsKey(id, k) + '.unsaved'); }
     l.list = l.list.filter(x => x.id !== id);
     if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
     writeList(l);
     if (!l.list.length) put(MODE_KEY, 'standalone');
   }
   const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
-  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  // Navigate a moment after the storage writes that come just before: a browser can drop a write made in the same instant
+  // the page navigates away (seen in Chromium on file:// pages, where the next page then missed the new mode or scenario).
+  const go = url => { setTimeout(() => { location.href = url; }, 120); };
+  const reload = (page) => { leave(); go(page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]); };
   function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
   // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
   // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
@@ -529,7 +532,7 @@ const RS = (() => {
       // The Bowtie page may show a diagram it has not saved yet (a fresh browser): use the one on screen.
       let demo = false;
       if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); demo = !!bt; } catch(err) { bt = null; } }
-      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); go(PAGES.bowtie + '#scenario=new'); return; }
       const top = s => String(s || '').trim().toLowerCase();
       const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
       const docs = {bowtie:bt};
@@ -557,6 +560,7 @@ const RS = (() => {
     if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '', {demo:!get(LEGACY.bowtie)})) return false;
     flag(); reload(); return true;
   }
+  const markOn = () => { if (get(MODE_KEY) !== 'e2e') put(MODE_KEY, 'e2e'); };
   function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
 
   /* ----- scenario files: one JSON file with all three documents ----- */
@@ -703,6 +707,7 @@ const RS = (() => {
   const HELP = `
 <h4>Standalone or end-to-end</h4>
 <ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Each page shows one document at a time. In a fresh browser every page opens blank; after that it reopens what you were working on. <b>New</b>, a template or starter, and <b>Open…</b> replace that page's document, and ask first (Cancel, Save first or Replace) when it has changes that are not saved to a file.</li>
 <li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
 <h4>Working end to end</h4>
 <ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, <b>File ▸ New blank scenario</b> (a blank bowtie with empty trees and tabletop), a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
@@ -715,6 +720,20 @@ const RS = (() => {
 <ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
 <li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
 <li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // A page opens blank when nothing is saved in this browser. localStorage riskstudio.start = 'sample' opens the samples
+  // instead (the ransomware bowtie and tree, the MDMS exercise): the tests use it, and so can a demo browser.
+  const sample = () => get('riskstudio.start') === 'sample';
+  // Before New, a template, a starter or Open replaces the document on screen: if it has changes that are not saved to a
+  // file, ask Cancel / Save first / Replace (the choice Ben made for the planner's Open in Bowtie). o: {what, name,
+  // unsaved, save: async () => true when saved, go}. Nothing to lose (blank, just opened, just saved): go straight on.
+  function guard(o){
+    if (!o.unsaved || !cfg.openModal) { o.go(); return; }
+    ask('Replace the open ' + o.what + '?',
+      `<p>The ${e(o.what)} open now${o.name ? `, <b>${e(o.name)}</b>,` : ''} has changes that are not saved to a file.</p>` +
+      `<p class="hint"><b>Replace</b> keeps it in Undo until you close the page, but nowhere else. <b>Save first</b> saves it to a file, then replaces it.</p>`,
+      [{label:'Cancel'}, {label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) o.go(); else if (cfg.toast) cfg.toast('Not saved, so the open ' + o.what + ' was kept'); }},
+       {label:'Replace', primary:true, go:o.go}]);
+  }
   // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
   // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
   function setOf(bowtie){
@@ -722,7 +741,7 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, sample, guard, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();
 /*RS-SHARED-END*/
 'use strict';
@@ -2556,7 +2575,8 @@ const undoStack = [], redoStack = [];
 function loadInitial(){
   loadCustomApps();
   try { const s = localStorage.getItem(RS.key('bowtie')); if (s) { const d = normalize(JSON.parse(s)); fillDescriptions(d); tagApps(d); mergeDiagramOwners(d); return d; } } catch(e) {}
-  return buildFromSpec(TEMPLATES[0]);
+  // Nothing saved in this browser: start blank (File ▸ New from template… for a standard bowtie). See RS.sample().
+  return RS.sample() ? buildFromSpec(TEMPLATES[0]) : blankDiagram();
 }
 function persist(){ D.customApps = diagramCustomApps(D); RS.save('bowtie', JSON.stringify(D)); if (window.FILELINK) FILELINK.changed(); }
 function snapshot(){ return JSON.stringify(D); }
@@ -3314,7 +3334,13 @@ function openModal(title, body, foot){ $('#mTitle').textContent = title; $('#mBo
 function closeModal(){ modal.hidden = true; wantNewScenario = false; }
 $('#mClose').onclick = closeModal;
 modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(); });
-function loadDiagram(d, tplId){ e2eGate(d, tplId, () => { if (GSHL) gsHighlight(null); mutate(() => { D = d; sel = null; }); if (window.FILELINK) FILELINK.detach(); closeModal(); requestAnimationFrame(fit); }); }
+// Replacing the bowtie on screen (New, a template, the builder, Open): in standalone mode, ask first when it has changes
+// that are not saved to a file (RS.guard). End-to-end mode asks in e2eGate() instead, where a new scenario keeps the old one.
+function guardReplace(go){
+  if (RS.isOn()) { go(); return; }
+  RS.guard({what:'bowtie', name:D.title, unsaved:FILELINK.state.dirty, save:async () => { await FILELINK.save(); return !FILELINK.state.dirty; }, go});
+}
+function loadDiagram(d, tplId, sure){ if (!sure) { guardReplace(() => loadDiagram(d, tplId, true)); return; } e2eGate(d, tplId, () => { if (GSHL) gsHighlight(null); mutate(() => { D = d; sel = null; }); if (window.FILELINK) FILELINK.detach(); closeModal(); requestAnimationFrame(fit); }); }
 
 /* ============================== custom templates ============================== */
 // User-made templates, added next to the built-in ones. In Chrome and Edge you connect a templates folder once
@@ -4464,7 +4490,7 @@ const HELP = {
 <li>Switching between <b>View</b> and <b>Edit</b> keeps your zoom and position. Coming back from Table fits the diagram to the screen (or press <kbd>F</kbd> any time).</li>
 <li>Descriptions use Markdown. The <b>Edit</b> / <b>Preview</b> switch above the description box shows the formatted text instead of the editor, and it remembers your choice. Double-click the preview to edit again.</li><li>The <b>Bowtie / Decision trees / Tabletop</b> switch at the top left moves between the three tools. <b>Open in Bowtie</b> in the tabletop planner opens the exercise's bowtie here; if a different bowtie is open, you are asked first: Cancel, Save first or Replace.</li></ul>
 <h4>Build the diagram</h4>
-<ul><li><b>Start fast:</b> open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li>
+<ul><li><b>Start fast:</b> the page opens with a blank bowtie (or the one you were working on). Open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li><li><b>One bowtie at a time:</b> New, a template, the builder and <b>Open…</b> replace the bowtie on screen (Undo brings it back). If it has changes that are not saved to a file, you are asked first: <b>Cancel</b>, <b>Save first</b> or <b>Replace</b>. Nothing is asked when there is nothing to lose: a blank bowtie, or one unchanged since you opened or saved it.</li>
 <li><b>Your own templates:</b> <b>File ▸ Save as template…</b> saves the diagram as a reusable template. In the Templates list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose, such as the <code>custom-templates</code> folder in the repo or a shared team folder; <b>Import template files…</b> works in any browser. Built-in templates stay as they are.</li>
 <li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box and the colored buttons at the top of the panel add a barrier (green), an escalation factor (amber), or another threat (blue) or consequence (red), and move, duplicate or delete it. The panel scrolls back to the top each time you pick a different box.</li>
 <li><b>Edit text:</b> double-click a box, or select it and press <kbd>Enter</kbd>. Every other field (description, likelihood, severity, type, owner, effectiveness, status, apps) is in the side panel.</li>
@@ -4819,11 +4845,11 @@ $('#file').addEventListener('change', e => {
 /* toolbar */
 // In end-to-end mode, File > New starts a new blank scenario (its trees and tabletop start empty too); the current
 // scenario is kept and stays in the scenario list.
-$('#bNew').onclick = () => { const d = blankDiagram(); if (RS.isOn()) { startScenario(d, ''); return; } e2eGate(d, '', () => { mutate(() => { D = d; sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); }); };
+$('#bNew').onclick = () => { const d = blankDiagram(); if (RS.isOn()) { startScenario(d, ''); return; } guardReplace(() => { mutate(() => { D = d; sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); }); };
 $('#bTemplates').onclick = openTemplates;
 $('#bSaveTpl').onclick = openSaveTemplate;
 $('#bBuilder').onclick = openBuilder;
-$('#bOpen').onclick = () => FILELINK.open();
+$('#bOpen').onclick = () => guardReplace(() => FILELINK.open());
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
 $('#bAddThreat').onclick = () => addRow('threat');
@@ -4861,6 +4887,10 @@ function makeFileLink(c){
   const can = () => typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function';
   let handle = null, name = '', dirty = false, saved = null, auto = false;
   try { auto = localStorage.getItem(c.autoKey) === '1'; } catch(e) {}
+  // "Changed since the last save, open or new" is kept in the browser too, so it survives a reload (the file link does not).
+  // RS.guard() reads it before New, a template or Open replaces the document.
+  const mark = v => { dirty = v; try { localStorage.setItem(c.dirtyKey(), v ? '1' : '0'); } catch(e) {} };
+  try { dirty = localStorage.getItem(c.dirtyKey()) === '1'; } catch(e) {}
   const types = [{description:c.label, accept:{'application/json':['.json']}}];
   const time = d => d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
   function show(){
@@ -4894,7 +4924,7 @@ function makeFileLink(c){
       `<button class="primary" id="dlNoteOk">Got it</button>`);
     const ok = document.getElementById('dlNoteOk'); if (ok) ok.onclick = closeModal;
   }
-  const done = (msg) => { saved = new Date(); dirty = false; show(); toast(msg + ' ' + name); };
+  const done = (msg) => { saved = new Date(); mark(false); show(); toast(msg + ' ' + name); };
   async function saveAs(){
     if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); explainDownload(); return; }
     let h;
@@ -4911,7 +4941,7 @@ function makeFileLink(c){
     let h;
     try { [h] = await window.showOpenFilePicker({types, multiple:false}); }
     catch (e) { if (!e || e.name !== 'AbortError') toast('Open failed: ' + (e && e.message)); return; }
-    try { const f = await h.getFile(); if (c.open(await f.text(), f.name)) { handle = h; name = f.name; saved = null; dirty = false; show(); } }
+    try { const f = await h.getFile(); if (c.open(await f.text(), f.name)) { handle = h; name = f.name; saved = null; mark(false); show(); } }
     catch (e) { toast('Could not open: ' + e.message); }
   }
   // auto-save: only to a linked file, only when something changed, and only if writing is already allowed (no prompts)
@@ -4922,14 +4952,14 @@ function makeFileLink(c){
   setInterval(tick, 5 * 60 * 1000);
   return {
     save, saveAs, open, tick, show,
-    opened(n){ handle = null; name = n; saved = null; dirty = false; show(); },   // opened through the upload fallback
-    changed(){ if (!dirty) { dirty = true; if (name) show(); } },
-    detach(){ handle = null; name = ''; saved = null; dirty = false; show(); },  // new content: Save must not overwrite the old file
+    opened(n){ handle = null; name = n; saved = null; mark(false); show(); },   // opened through the upload fallback
+    changed(){ if (!dirty) { mark(true); if (name) show(); } },
+    detach(){ handle = null; name = ''; saved = null; mark(false); show(); },  // new content: Save must not overwrite the old file
     setAuto(on){ auto = !!on; try { localStorage.setItem(c.autoKey, auto ? '1' : '0'); } catch(e) {} show(); },
     get state(){ return {name, dirty, linked:!!handle, auto}; }
   };
 }
-window.FILELINK = makeFileLink({label:'Bowtie diagram', autoKey:'bowtie-studio.autosave', suggest:() => fileBase() + '.bowtie.json', upload:() => $('#file').click(), open:openText,
+window.FILELINK = makeFileLink({label:'Bowtie diagram', autoKey:'bowtie-studio.autosave', dirtyKey:() => RS.key('bowtie') + '.unsaved', suggest:() => fileBase() + '.bowtie.json', upload:() => $('#file').click(), open:openText,
   serialize:() => { D.customApps = diagramCustomApps(D); return JSON.stringify(Object.assign({format:'bowtie-studio', version:1}, D), null, 2); }});
 $('#fAuto').addEventListener('change', e => FILELINK.setAuto(e.target.checked));
 $('#bFileName').onclick = () => FILELINK.save();
@@ -4996,6 +5026,9 @@ RS.init({page:'bowtie', openModal, closeModal, toast, current:() => { D.customAp
 // End-to-end mode is on but there is no scenario yet (turned on from another page in a fresh browser): the bowtie on
 // screen becomes the first scenario. Scenario ▾ > New scenario then starts others from the templates.
 (() => {
+  // #scenario=new only comes from turning end-to-end on (or its New scenario): say so again here, because a browser can
+  // drop a storage write made just before the page it came from navigated away.
+  if (location.hash === '#scenario=new') RS.markOn();
   if (!/^#start=/.test(location.hash) && RS.adoptCurrent()) return;
   const m = /^#(scenario=new|start=([a-z][a-z0-9_]{0,59}))$/.exec(location.hash); if (!m) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
@@ -5022,11 +5055,13 @@ function takeHandoff(){
   const top = x => String((x.topEvent && x.topEvent.label) || '').trim().toLowerCase();
   if (top(D) === top(d)) { toast('This bowtie is already open: ' + (D.title || d.title)); return; }
   const fs = FILELINK.state, name = fs.name ? ' (' + fs.name + ')' : '';
+  // nothing to lose (blank, or unchanged since it was opened or saved): open it straight away
+  if (!fs.dirty) { loadDiagram(d, '', true); toast('Opened ' + (d.title || 'the bowtie') + ' from the tabletop planner (Undo to get the old one back)'); return; }
   openModal('Replace the open bowtie?', `<p>The tabletop planner wants to open <b>${esc(d.title || 'a bowtie')}</b>.</p><p>The Bowtie page has <b>${esc(D.title || 'Untitled bowtie')}</b>${esc(name)} open, which is a different scenario${fs.dirty || !fs.name ? ' and is not saved to a file' : ''}.</p><p class="hint">Replace keeps your current bowtie in Undo, but it is not kept anywhere else unless you save it first.</p>`,
     `<button id="hoCancel">Cancel</button><button id="hoSave">Save first</button><button class="primary" id="hoGo">Replace</button>`);
   $('#hoCancel').onclick = () => { closeModal(); toast('Kept the bowtie that was open'); };
-  $('#hoGo').onclick = () => { loadDiagram(d); toast('Opened ' + (d.title || 'the bowtie') + ' from the tabletop planner (Undo to get the old one back)'); };
-  $('#hoSave').onclick = async () => { closeModal(); await FILELINK.save(); const st = FILELINK.state; if (!st.name || st.dirty) { toast('Not saved, so the open bowtie was kept'); return; } loadDiagram(d); toast('Saved, then opened ' + (d.title || 'the bowtie') + ' from the tabletop planner'); };
+  $('#hoGo').onclick = () => { loadDiagram(d, '', true); toast('Opened ' + (d.title || 'the bowtie') + ' from the tabletop planner (Undo to get the old one back)'); };
+  $('#hoSave').onclick = async () => { closeModal(); await FILELINK.save(); const st = FILELINK.state; if (!st.name || st.dirty) { toast('Not saved, so the open bowtie was kept'); return; } loadDiagram(d, '', true); toast('Saved, then opened ' + (d.title || 'the bowtie') + ' from the tabletop planner'); };
 }
 takeHandoff();
 /* ============================== global search (experimental) ============================== */

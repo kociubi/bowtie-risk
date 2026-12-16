@@ -7,7 +7,7 @@ EVIL = '<img src=x onerror=__pwn("gs")>'
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME); errs = []
-        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(NO_FS_API + "window.__hits = []; window.__pwn = x => window.__hits.push(x);")
+        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API + "window.__hits = []; window.__pwn = x => window.__hits.push(x);")
         pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         # ---- bowtie
         await pg.goto(APP_URL); await pg.wait_for_timeout(500)

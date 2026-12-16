@@ -25,3 +25,7 @@ def out(name):
 # Turn off the File System Access API so Save falls back to a download that Playwright can catch
 # (Chromium has the API; its native file pickers cannot be driven in headless tests).
 NO_FS_API = "window.showSaveFilePicker = undefined; window.showOpenFilePicker = undefined; try { sessionStorage.setItem('risk-studio.dlNote', '1'); } catch (e) {}"  # skip the one-time download note
+
+# The pages open blank when nothing is saved. Tests that expect the samples (the ransomware bowtie and tree, the MDMS
+# exercise) add this init script, which sets localStorage riskstudio.start = 'sample' unless the test set it already.
+SAMPLE = "try { if (!localStorage.getItem('riskstudio.start')) localStorage.setItem('riskstudio.start', 'sample'); } catch (e) {}"

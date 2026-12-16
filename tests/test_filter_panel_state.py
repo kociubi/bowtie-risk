@@ -1,10 +1,10 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out, SAMPLE
 # View mode: the Filter section stays open or closed as the user left it while clicking from box to box.
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(**CHROME); pg = await b.new_page(viewport={'width':1500,'height':900}); e=[]
+        b = await p.chromium.launch(**CHROME); pg = await b.new_page(viewport={'width':1500,'height':900}); await pg.add_init_script(SAMPLE); e=[]
         pg.on('pageerror', lambda x: e.append(str(x)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("() => { render.fltOpen = undefined; __bowtie.setMode('view'); }"); await pg.wait_for_timeout(200)

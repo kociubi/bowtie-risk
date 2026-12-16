@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 # Turning end-to-end on in a fresh browser (nothing saved yet) must visibly turn it on from every page: the bowtie on
@@ -7,7 +7,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
         for start in (APP_URL, DTREE_URL, TABLETOP_URL):
-            ctx = await b.new_context(viewport={'width':1400, 'height':850}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+            ctx = await b.new_context(viewport={'width':1400, 'height':850}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(start); await pg.wait_for_timeout(300)
             assert await pg.evaluate("() => localStorage.getItem('bowtie-studio.v1')") is None
