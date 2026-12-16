@@ -1,10 +1,10 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, CHROME, out, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        pg = await b.new_page(viewport={'width':1600,'height':1000})
+        pg = await b.new_page(viewport={'width':1600,'height':1000}); await pg.add_init_script(SAMPLE)
         errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL)
         for i,expr in enumerate(["D.consequences[0].id","D.threats[0].id","D.threats[0].barriers[0].id","D.threats[0].barriers[3].escalations[0].id"]):

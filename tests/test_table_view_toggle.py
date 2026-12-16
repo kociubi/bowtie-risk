@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, DTREE_URL, CHROME, out, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 # Diagram | Table | Present with a View / Edit switch. Table in View is read-only (no inputs, selects or row buttons);
@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        pg = await b.new_page(viewport={'width':1600, 'height':1000}); errs = []
+        pg = await b.new_page(viewport={'width':1600, 'height':1000}); await pg.add_init_script(SAMPLE); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)

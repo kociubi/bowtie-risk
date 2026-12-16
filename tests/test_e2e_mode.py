@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out, SAMPLE
 import asyncio, json, subprocess, pathlib
 from playwright.async_api import async_playwright
 # End-to-end mode: standalone stays the default; turning end-to-end on adopts the open bowtie (and its matching trees);
@@ -11,7 +11,7 @@ async def main():
     print('shared copies', r.stdout.strip()); assert r.returncode == 0, r.stdout
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True, viewport={'width':1600, 'height':900}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(accept_downloads=True, viewport={'width':1600, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         # 1. standalone is the default: no bar, gray mode button, old storage keys
         for url in (APP_URL, DTREE_URL, TABLETOP_URL):

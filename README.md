@@ -36,10 +36,11 @@ The exercises adapt to where the bowtie says systems are hosted (set in the guid
 
 1. Download or clone this repository.
 2. Open `index.html` in Chrome, Edge or Firefox.
-3. Pick a template from **File ▸ New from template…** or use the guided builder, then use the **Bowtie / Decision trees / Tabletop** switch at the top left to move between the pages.
+3. Every page opens blank. Pick a template from **File ▸ New from template…** or use the guided builder, then use the **Bowtie / Decision trees / Tabletop** switch at the top left to move between the pages.
+   Each page shows one document at a time: New, a template and Open replace it, and ask first (Cancel, Save first or Replace) if it has changes that are not saved to a file.
 4. To keep all three pages on one scenario, click the mode button (Standalone) and turn on **End-to-end**, or pick **Start end-to-end →** on a template marked End-to-end set.
 
-Work autosaves in the browser. Use **File ▸ Save** to keep a JSON copy. `examples/` has sample screenshots and a sample presentation PDF.
+Work autosaves in the browser. Use **File ▸ Save** to keep a JSON copy. `examples/` has sample screenshots and a sample presentation PDF. The key user journeys, with diagrams, are in [docs/USER-JOURNEYS.md](docs/USER-JOURNEYS.md).
 
 ## Bowtie
 

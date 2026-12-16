@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, APP_URL, CHROME, out, SAMPLE
 import asyncio, json, tempfile
 from playwright.async_api import async_playwright
 # Bowtie page <-> decision trees: stable bowtie keys, linking a bowtie, barrier links on actions, tree roots,
@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(viewport={'width':1600, 'height':950}); errs = []
+        ctx = await b.new_context(viewport={'width':1600, 'height':950}); await ctx.add_init_script(SAMPLE); errs = []
         bt = await ctx.new_page(); bt.on('pageerror', lambda e: errs.append('bowtie: ' + str(e)))
         await bt.goto(APP_URL); await bt.wait_for_timeout(500); await bt.evaluate("persist()")
         # every library barrier, threat and consequence in the default template carries its stable key

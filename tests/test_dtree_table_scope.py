@@ -1,15 +1,15 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import DTREE_URL, CHROME, out, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 # Decision tree Table: the tree picker stays in the toolbar, the table shows the actions used by that tree by default,
 # "Whole library" shows every action, the choice is remembered, and + Action switches to the whole library.
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(**CHROME); pg = await b.new_page(viewport={'width':1500, 'height':900}); errs = []
+        b = await p.chromium.launch(**CHROME); pg = await b.new_page(viewport={'width':1500, 'height':900}); await pg.add_init_script(SAMPLE); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(300); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
         # two trees with different actions
-        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.wait_for_timeout(300)
+        await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.wait_for_timeout(300); await pg.check('#tplAdd')
         await pg.click('[data-tpl]:not([data-tpl="' + await pg.evaluate("__dtree.TEMPLATES[0].id") + '"])'); await pg.wait_for_timeout(300)
         await pg.click('#modeSeg [data-mode=table]'); await pg.wait_for_timeout(200)
         assert await pg.is_visible('#treeSel')

@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import APP_URL, DTREE_URL, CHROME, out, SAMPLE
 import asyncio, json
 from playwright.async_api import async_playwright
 # Custom templates next to the built-in ones. A fake templates folder stands in for showDirectoryPicker (headless tests
@@ -17,7 +17,7 @@ window.showDirectoryPicker = async () => dirH;
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(FAKE); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(FAKE); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         hits = []; pg.on('dialog', lambda d: (hits.append(d.message), asyncio.ensure_future(d.dismiss())))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
@@ -54,7 +54,7 @@ async def main():
         print('errors', errs, 'dialogs', hits); assert not errs and not hits
         await ctx.close()
         # no folder support: import into browser storage, use, remove
-        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script("window.showDirectoryPicker = undefined;"); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script("window.showDirectoryPicker = undefined;"); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
         tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'custom-templates', 'example-ami-backhaul.bowtie-template.json')
@@ -71,7 +71,7 @@ async def main():
         print('errors', errs); assert not errs
         await ctx.close()
         # decision tree page: save the tree shown as a template, then add it to another file; actions are merged by key
-        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(FAKE); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(FAKE); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(300); await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
         n_nodes = await pg.evaluate("(() => { let n = 0; walkNodes(tree().node, () => n++); return n; })()")
@@ -79,17 +79,19 @@ async def main():
         files = await pg.evaluate("Object.keys(window.__dir)"); print('dtree folder', files); assert files == ['team-ransomware.dtree-template.json']
         saved = json.loads(await pg.evaluate("window.__dir['team-ransomware.dtree-template.json']"))
         assert saved['format'] == 'decision-trees' and len(saved['trees']) == 1 and saved['actions']
-        # new blank file, add the custom template: the tree arrives with its actions
+        # new blank file, then the custom template: a file with nothing in it is replaced, so the tree arrives with its actions
+        # and no blank tree is left behind
         await pg.click('#bFile'); await pg.click('#bNew'); await pg.wait_for_timeout(200)
+        if await pg.is_visible('#modal'): await pg.click('#mFoot [data-wsb="2"]'); await pg.wait_for_timeout(200)  # the sample was edited by Save as template? replace it
         before = await pg.evaluate("[D.trees.length, D.actions.length]")
         await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.wait_for_timeout(300)
         await pg.click('.card.ctpl:has-text("Team ransomware")'); await pg.wait_for_timeout(300)
         after = await pg.evaluate("[D.trees.length, D.actions.length, tree().name, (() => { let n = 0, ok = true; walkNodes(tree().node, x => { n++; if (x.actionId && !D.actions.some(a => a.id === x.actionId)) ok = false; }); return [n, ok]; })()]")
         print('dtree before', before, 'after', after)
-        assert after[0] == before[0] + 1 and after[1] == before[1] + len(saved['actions']) and after[3] == [n_nodes, True]
-        # adding it again reuses the library actions (same keys), so the library does not grow
+        assert before == [1, 0] and after[0] == 1 and after[1] == len(saved['actions']) and after[3] == [n_nodes, True]
+        # adding it again to the open file ("Add the tree to the open file") reuses the library actions (same keys)
         await pg.click('#bFile'); await pg.click('#bTemplates'); await pg.wait_for_timeout(300)
-        await pg.click('.card.ctpl:has-text("Team ransomware")'); await pg.wait_for_timeout(300)
+        await pg.check('#tplAdd'); await pg.click('.card.ctpl:has-text("Team ransomware")'); await pg.wait_for_timeout(300)
         again = await pg.evaluate("[D.trees.length, D.actions.length]"); print('again', again)
         keyed = sum(1 for a in saved['actions'] if a.get('key'))
         assert again[0] == after[0] + 1 and again[1] == after[1] + (len(saved['actions']) - keyed)

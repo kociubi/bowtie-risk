@@ -11,6 +11,7 @@ python tests/run_all.py table_mode security_xss   # just these
 ```
 
 A test fails if it raises, exits non-zero, reports page errors, or (XSS test) any injected script runs.
+The pages open blank when nothing is saved. Tests that expect the samples (the ransomware bowtie and tree, the MDMS exercise) add `SAMPLE` from `_common.py` as an init script; it sets `localStorage riskstudio.start = 'sample'`.
 Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` (or `DTREE_APP` for the decision tree page, `TABLETOP_APP` for the tabletop planner) to test another copy of the app.
 
 | Test | What it covers |
@@ -61,3 +62,5 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | tabletop_handoff | Open in Bowtie: asks before replacing a different bowtie (Cancel keeps it, Save first downloads it, Replace with Undo), no question when the same scenario is open, the planner asks before linking a bowtie about a different top event, hostile handed-over files are cleaned |
 | tabletop_ai | Tabletop planner AI: offline Draft an exercise with AI (prompt carries the bowtie path and tree actions; answers mapped by role, target, tree and track names; bad and hostile replies; change mode round-trips the plan; Undo) and the AI edition's Ask Claude with a fake Claude runtime |
 | tabletop_security | Tabletop planner: 600+ hostile strings, hostile ids, keys and paths, tampered storage, junk and hostile files, hostile linked bowtie and trees; no script runs, the handout and deck carry no facilitator-only text, exports keep hostile text as text, CSP blocks network access |
+| blank_and_replace | Every page opens blank in a fresh browser; New, templates, starters and Open replace the document without a question when nothing would be lost and ask Cancel / Save first / Replace when it has unsaved changes (also after a reload); a starter tree starts a new file (New blank file then a starter leaves only the starter) unless Add to the open file is ticked |
+| tabletop_open_tree | Tabletop Open tree ↗ and Open in Decision trees land on the decision point's tree and starting step (starter trees by link, a linked file through storage), ask before replacing a changed trees file, just show a tree the open file has, re-linking different trees asks first, a hostile handed-over file is cleaned, a bowtie item with no tree offers its starter tree, end-to-end links |

@@ -59,7 +59,7 @@ const RS = (() => {
   // Such a scenario goes away when a real one starts, unless it was edited first (edited() below).
   function create(name, docs, seed, opts){
     const l = readList();
-    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) del(wsKey(w.id, k)); l.list = l.list.filter(x => x !== w); }
+    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) { del(wsKey(w.id, k)); del(wsKey(w.id, k) + '.unsaved'); } l.list = l.list.filter(x => x !== w); }
     if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
     const id = newId(), now = new Date().toISOString();
     for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
@@ -72,14 +72,17 @@ const RS = (() => {
   function edited(){ if (!isOn()) return; const l = readList(), w = l.list.find(x => x.id === l.active); if (w && w.demo) { delete w.demo; writeList(l); } }
   function remove(id){
     const l = readList(); if (!l.list.some(x => x.id === id)) return;
-    for (const k of KINDS) del(wsKey(id, k));
+    for (const k of KINDS) { del(wsKey(id, k)); del(wsKey(id, k) + '.unsaved'); }
     l.list = l.list.filter(x => x.id !== id);
     if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
     writeList(l);
     if (!l.list.length) put(MODE_KEY, 'standalone');
   }
   const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
-  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  // Navigate a moment after the storage writes that come just before: a browser can drop a write made in the same instant
+  // the page navigates away (seen in Chromium on file:// pages, where the next page then missed the new mode or scenario).
+  const go = url => { setTimeout(() => { location.href = url; }, 120); };
+  const reload = (page) => { leave(); go(page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]); };
   function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
   // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
   // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
@@ -90,7 +93,7 @@ const RS = (() => {
       // The Bowtie page may show a diagram it has not saved yet (a fresh browser): use the one on screen.
       let demo = false;
       if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); demo = !!bt; } catch(err) { bt = null; } }
-      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); go(PAGES.bowtie + '#scenario=new'); return; }
       const top = s => String(s || '').trim().toLowerCase();
       const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
       const docs = {bowtie:bt};
@@ -118,6 +121,7 @@ const RS = (() => {
     if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '', {demo:!get(LEGACY.bowtie)})) return false;
     flag(); reload(); return true;
   }
+  const markOn = () => { if (get(MODE_KEY) !== 'e2e') put(MODE_KEY, 'e2e'); };
   function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
 
   /* ----- scenario files: one JSON file with all three documents ----- */
@@ -264,6 +268,7 @@ const RS = (() => {
   const HELP = `
 <h4>Standalone or end-to-end</h4>
 <ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Each page shows one document at a time. In a fresh browser every page opens blank; after that it reopens what you were working on. <b>New</b>, a template or starter, and <b>Open…</b> replace that page's document, and ask first (Cancel, Save first or Replace) when it has changes that are not saved to a file.</li>
 <li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
 <h4>Working end to end</h4>
 <ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, <b>File ▸ New blank scenario</b> (a blank bowtie with empty trees and tabletop), a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
@@ -276,6 +281,20 @@ const RS = (() => {
 <ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
 <li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
 <li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // A page opens blank when nothing is saved in this browser. localStorage riskstudio.start = 'sample' opens the samples
+  // instead (the ransomware bowtie and tree, the MDMS exercise): the tests use it, and so can a demo browser.
+  const sample = () => get('riskstudio.start') === 'sample';
+  // Before New, a template, a starter or Open replaces the document on screen: if it has changes that are not saved to a
+  // file, ask Cancel / Save first / Replace (the choice Ben made for the planner's Open in Bowtie). o: {what, name,
+  // unsaved, save: async () => true when saved, go}. Nothing to lose (blank, just opened, just saved): go straight on.
+  function guard(o){
+    if (!o.unsaved || !cfg.openModal) { o.go(); return; }
+    ask('Replace the open ' + o.what + '?',
+      `<p>The ${e(o.what)} open now${o.name ? `, <b>${e(o.name)}</b>,` : ''} has changes that are not saved to a file.</p>` +
+      `<p class="hint"><b>Replace</b> keeps it in Undo until you close the page, but nowhere else. <b>Save first</b> saves it to a file, then replaces it.</p>`,
+      [{label:'Cancel'}, {label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) o.go(); else if (cfg.toast) cfg.toast('Not saved, so the open ' + o.what + ' was kept'); }},
+       {label:'Replace', primary:true, go:o.go}]);
+  }
   // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
   // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
   function setOf(bowtie){
@@ -283,5 +302,5 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, sample, guard, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();

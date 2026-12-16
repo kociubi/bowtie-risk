@@ -8,7 +8,7 @@ decision tree page adds and changes trees and actions; prompts stay well under t
 """
 import json, subprocess, sys
 from playwright.sync_api import sync_playwright
-from _common import ROOT, CHROME
+from _common import ROOT, CHROME, SAMPLE
 
 subprocess.run([sys.executable, str(ROOT / 'ai-edition' / 'build.py')], check=True)
 DIST = ROOT / 'ai-edition' / 'dist'
@@ -41,7 +41,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(**CHROME)
 
     # --- no Claude runtime: page works, no Ask Claude button
-    pg = b.new_page(); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg = b.new_page(); pg.add_init_script(SAMPLE); pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.goto(BT); pg.wait_for_timeout(500)
     print('no runtime: Ask Claude hidden', pg.is_hidden('#bAsk'))
     pg.click('#editSeg button[data-edit="1"]'); pg.click('#bFile'); pg.click('#bAskMenu'); print('no runtime menu item:', pg.inner_text('#toast'))
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     assert pg.is_hidden('#bAsk'); pg.close()
 
     # --- bowtie page with the fake runtime
-    pg = b.new_page(viewport={'width':1400, 'height':900}); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg = b.new_page(viewport={'width':1400, 'height':900}); pg.add_init_script(SAMPLE); pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.add_init_script(FAKE); pg.goto(BT); pg.wait_for_timeout(400)
     pg.click('#editSeg button[data-edit="1"]')
     assert pg.is_visible('#bAsk'), 'Ask Claude button visible in Edit'
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     pg.close()
 
     # --- decision tree page
-    pg = b.new_page(viewport={'width':1400, 'height':900}); pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg = b.new_page(viewport={'width':1400, 'height':900}); pg.add_init_script(SAMPLE); pg.on('pageerror', lambda e: errors.append(str(e)))
     pg.add_init_script(FAKE); pg.goto(DT); pg.wait_for_timeout(400)
     pg.click('#editSeg button[data-edit="1"]')
     n_trees, n_acts = pg.evaluate('D.trees.length'), pg.evaluate('D.actions.length')

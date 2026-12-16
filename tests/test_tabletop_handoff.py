@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, CHROME, out, SAMPLE
 import asyncio, json
 from playwright.async_api import async_playwright
 # Tabletop planner <-> Bowtie page: "Open in Bowtie" asks before replacing a different bowtie (Cancel, Save first,
@@ -7,12 +7,20 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True, viewport={'width':1400, 'height':900}); await ctx.add_init_script(NO_FS_API)
+        ctx = await b.new_context(accept_downloads=True, viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API)
         await ctx.add_init_script("window.__hits=[]; window.__pwn=t=>window.__hits.push(t);")
         pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         first = await pg.evaluate("__bowtie.data.topEvent.label"); print('Bowtie page opens on', first)
+        # an unchanged bowtie (just opened, or the sample) is replaced without a question: nothing would be lost
+        await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(250)
+        await pg.evaluate("__tabletop.setStep('scenario')"); await pg.click('[data-act="bt-open"]')
+        await pg.wait_for_url('**/index.html*'); await pg.wait_for_timeout(350)
+        q = await pg.evaluate("() => [document.getElementById('modal').hidden, __bowtie.data.topEvent.label]"); print('unchanged bowtie ->', q)
+        assert q[0] and q[1].startswith('Unauthorized remote disconnect'), q
+        await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(100); assert await pg.evaluate("__bowtie.data.topEvent.label") == first
+        # from here on the open bowtie has changes that are not saved to a file (the Undo above is a change)
         top = lambda: pg.evaluate("__bowtie.data.topEvent.label")
         async def open_from_planner():
             await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(250)

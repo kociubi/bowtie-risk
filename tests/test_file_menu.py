@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, APP_URL, DTREE_URL, CHROME, out, SAMPLE
 import asyncio
 from playwright.async_api import async_playwright
 # File menu on both pages: New / templates / builder / Open / Save live in a dropdown under File. It opens and closes
@@ -8,10 +8,10 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
-        ctx = await b.new_context(accept_downloads=True, viewport={'width':1280, 'height':900}); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
+        ctx = await b.new_context(accept_downloads=True, viewport={'width':1280, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         for url, items in [(APP_URL, ['New blank diagram', 'New from template…', 'Guided builder…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save as template…', 'Draft with AI…']),
-                           (DTREE_URL, ['New blank file', 'Add a starter tree…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save tree as template…', 'Draft a tree with AI…'])]:
+                           (DTREE_URL, ['New blank file', 'New from starter tree…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save tree as template…', 'Draft a tree with AI…'])]:
             await pg.goto(url); await pg.wait_for_timeout(300)
             await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
             shown = lambda: pg.evaluate("!document.querySelector('#fileMenu .fpop').hidden")

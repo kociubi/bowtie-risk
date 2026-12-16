@@ -1,6 +1,6 @@
 # Risk Studio architecture
 
-How Risk Studio is built: the pages, the patterns they share, how data is stored and linked, how exports work, how the pages are kept safe, how the AI edition is built and how everything is tested.
+How Risk Studio is built: the pages, the patterns they share, how data is stored and linked, how exports work, how the pages are kept safe, how the AI edition is built and how everything is tested. The person's side of it, with diagrams of the key journeys (starting and replacing a document, bowtie to decision trees to tabletop in both modes), is in [USER-JOURNEYS.md](USER-JOURNEYS.md).
 
 ## 1. The big picture
 
@@ -181,7 +181,9 @@ sequenceDiagram
 
 A link shows one of three states: found in the linked bowtie, in the Bowtie library only, or not found.
 
-The tabletop planner links the same way. **Use the bowtie / trees open in…** reads `bowtie-studio.v1` or `decision-trees.v1` and keeps a trimmed copy in the exercise; decision points keep their tree by the tree's stable `key`. **Open in Bowtie** writes the exercise's bowtie to `tabletop.handoff` and opens `index.html#open=tabletop`; the Bowtie page removes the handoff once read, runs it through `normalize()` and asks before it replaces a different bowtie. The planner never writes to the other pages' storage or files.
+The tabletop planner links the same way. **Use the bowtie / trees open in…** reads `bowtie-studio.v1` or `decision-trees.v1` and keeps a trimmed copy in the exercise; decision points keep their tree by the tree's stable `key`. **Open in Bowtie** writes the exercise's bowtie to `tabletop.handoff` and opens `index.html#open=tabletop`; the Bowtie page removes the handoff once read, runs it through `normalize()` and asks before it replaces a different bowtie. **Open tree ↗** (on each decision point) and **Open in Decision trees** do the same for trees: in standalone mode they open `decision-tree.html#open=tabletop&tree=KEY&node=ID&n=POS`, with the exercise's starter tree ids in the link (`tpl=`) or, for a linked file, the whole file (kept in the exercise as `trees.file`) in `tabletop.handoff.trees`. The tree page shows the tree if its open file already has it; otherwise it replaces the file, asking first if it has unsaved changes (`takeHandoff()`, `focusTree()`). `n` is the step's position in reading order, which still matches when starter trees are rebuilt with new node ids. In end-to-end mode the link alone is enough. A `#root=` link for a bowtie item with no tree offers the starter tree that starts from it (`offerStarter()`). The planner never writes to the other pages' storage or files.
+
+Pages wait about 120 ms after writing a hand-over or a mode change to storage before they navigate (`goTo()` in the planner, `go()` in `RS`): Chromium on `file://` pages was seen to drop a write made in the same instant the page navigated away.
 
 ### Standalone and end-to-end modes
 
@@ -239,6 +241,8 @@ flowchart TB
 ```
 
 In end-to-end mode the documents are stored under `riskstudio.ws.<id>.bowtie`, `.trees` and `.tabletop` instead of the three keys above, with the scenario list in `riskstudio.workspaces` and the mode in `riskstudio.mode`.
+
+**One document per page, nothing lost silently.** With nothing saved, every page opens blank (`loadInitial()`; `localStorage riskstudio.start = 'sample'` opens the samples instead, which the tests use). New, templates and starters, the builder and Open replace the page's document. Before they do, `RS.guard()` asks Cancel / Save first / Replace when the file link says the document has changes not saved to a file. That "unsaved" mark is kept under `<document key>.unsaved` (for example `bowtie-studio.v1.unsaved`), so it survives a reload, although the file link does not. On the tree page a starter tree starts a new file unless **Add the tree to the open file** is ticked (`useStarter()`).
 
 Other things kept in localStorage: View or Edit mode, panel state, collapsed sections, table options, the owner list (`bowtie-studio.owners`), custom applications (`bowtie-studio.apps`) and the last hosting choices (`bowtie-studio.hosting`).
 

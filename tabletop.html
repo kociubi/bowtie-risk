@@ -446,6 +446,8 @@ td.gsflash{animation:gsflashtd 1.8s ease-out}
 .ro{white-space:pre-wrap}
 body.view-mode .work-edit{display:none}
 .sethead{margin:14px 0 2px;font-size:14px}a.card{text-decoration:none;color:inherit;display:block}
+.linkb{border:0;background:none;padding:0 0 0 6px;color:var(--accent,#3b6cf6);font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.linkb:hover{color:#1d4ed8}
 /*RS-CSS-BEGIN*/
 /* Risk Studio scenario workspace bar (end-to-end mode). Source: shared/workspace.css, copied by tools/sync_shared.py */
 #bWsMode{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel);font-size:12.5px;white-space:nowrap}
@@ -498,7 +500,7 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
   <div class="fmenu" id="fileMenu"><button id="bFile" aria-haspopup="menu" aria-expanded="false" title="New, starter exercises, open and save">File ▾</button>
     <div class="fpop" role="menu" hidden>
       <button id="bNew" class="edit-only" role="menuitem" title="New blank exercise">New blank exercise</button>
-      <button id="bTemplates" class="edit-only" role="menuitem" title="Start from a starter exercise">Starter exercises…</button>
+      <button id="bTemplates" class="edit-only" role="menuitem" title="Start a new exercise from a starter exercise">New from starter exercise…</button>
       <div class="fsep edit-only"></div>
       <button id="bOpen" role="menuitem" title="Open a .tabletop.json file">Open…</button>
       <button id="bSaveAs" role="menuitem" title="Save to a new file">Save As…<span class="fkey">Ctrl+Shift+S</span></button>
@@ -591,7 +593,7 @@ const RS = (() => {
   // Such a scenario goes away when a real one starts, unless it was edited first (edited() below).
   function create(name, docs, seed, opts){
     const l = readList();
-    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) del(wsKey(w.id, k)); l.list = l.list.filter(x => x !== w); }
+    if (!(opts && opts.demo)) for (const w of l.list.filter(x => x.demo)) { for (const k of KINDS) { del(wsKey(w.id, k)); del(wsKey(w.id, k) + '.unsaved'); } l.list = l.list.filter(x => x !== w); }
     if (l.list.length >= MAX_WS) { if (cfg.toast) cfg.toast('You have ' + MAX_WS + ' scenarios. Delete one first.'); return ''; }
     const id = newId(), now = new Date().toISOString();
     for (const k of KINDS) if (docs && docs[k]) { if (!put(wsKey(id, k), typeof docs[k] === 'string' ? docs[k] : JSON.stringify(docs[k]))) { for (const k2 of KINDS) del(wsKey(id, k2)); if (cfg.toast) cfg.toast('Browser storage is full: delete a scenario first'); return ''; } }
@@ -604,14 +606,17 @@ const RS = (() => {
   function edited(){ if (!isOn()) return; const l = readList(), w = l.list.find(x => x.id === l.active); if (w && w.demo) { delete w.demo; writeList(l); } }
   function remove(id){
     const l = readList(); if (!l.list.some(x => x.id === id)) return;
-    for (const k of KINDS) del(wsKey(id, k));
+    for (const k of KINDS) { del(wsKey(id, k)); del(wsKey(id, k) + '.unsaved'); }
     l.list = l.list.filter(x => x.id !== id);
     if (l.active === id) l.active = l.list[0] ? l.list[0].id : '';
     writeList(l);
     if (!l.list.length) put(MODE_KEY, 'standalone');
   }
   const leave = () => { if (cfg.beforeLeave) try { cfg.beforeLeave(); } catch(err) {} };
-  const reload = (page) => { leave(); location.href = page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]; };
+  // Navigate a moment after the storage writes that come just before: a browser can drop a write made in the same instant
+  // the page navigates away (seen in Chromium on file:// pages, where the next page then missed the new mode or scenario).
+  const go = url => { setTimeout(() => { location.href = url; }, 120); };
+  const reload = (page) => { leave(); go(page ? PAGES[page] : location.pathname.split('/').pop() || PAGES[cfg.page]); };
   function switchTo(id){ const l = readList(); if (!l.list.some(x => x.id === id)) return; l.active = id; writeList(l); put(MODE_KEY, 'e2e'); reload(); }
   // Turn end-to-end mode on. The first time, the bowtie open in standalone mode becomes the first scenario; its trees and
   // tabletop come along only when they are about the same bowtie. Standalone documents are copied, never moved.
@@ -622,7 +627,7 @@ const RS = (() => {
       // The Bowtie page may show a diagram it has not saved yet (a fresh browser): use the one on screen.
       let demo = false;
       if ((!bt || typeof bt !== 'object') && cfg.current) { try { bt = cfg.current(); demo = !!bt; } catch(err) { bt = null; } }
-      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); location.href = PAGES.bowtie + '#scenario=new'; return; }
+      if (!bt || typeof bt !== 'object') { put(MODE_KEY, 'e2e'); flag(); leave(); go(PAGES.bowtie + '#scenario=new'); return; }
       const top = s => String(s || '').trim().toLowerCase();
       const btTop = top(bt.topEvent && bt.topEvent.label), btTitle = top(bt.title);
       const docs = {bowtie:bt};
@@ -650,6 +655,7 @@ const RS = (() => {
     if (!create(bt.title || (bt.topEvent && bt.topEvent.label) || 'First scenario', {bowtie:bt}, '', {demo:!get(LEGACY.bowtie)})) return false;
     flag(); reload(); return true;
   }
+  const markOn = () => { if (get(MODE_KEY) !== 'e2e') put(MODE_KEY, 'e2e'); };
   function turnOff(){ leave(); put(MODE_KEY, 'standalone'); reload(); }
 
   /* ----- scenario files: one JSON file with all three documents ----- */
@@ -796,6 +802,7 @@ const RS = (() => {
   const HELP = `
 <h4>Standalone or end-to-end</h4>
 <ul><li>The round button next to the page switch shows the mode. <b>Standalone</b> (gray): each page keeps its own document, as before, and links to the other pages only when you link them by hand. <b>End-to-end</b> (purple): the bowtie, its decision trees and the tabletop exercise belong to one <b>scenario</b>, and every page shows that scenario.</li>
+<li>Each page shows one document at a time. In a fresh browser every page opens blank; after that it reopens what you were working on. <b>New</b>, a template or starter, and <b>Open…</b> replace that page's document, and ask first (Cancel, Save first or Replace) when it has changes that are not saved to a file.</li>
 <li>Switching modes never deletes anything. Standalone documents and scenarios are stored separately. The first time you turn end-to-end on, the bowtie open on the Bowtie page becomes your first scenario, with its trees and tabletop when they are about the same bowtie.</li></ul>
 <h4>Working end to end</h4>
 <ul><li><b>The bowtie is the entry point.</b> Start a scenario on the Bowtie page: <b>Scenario ▾ ▸ New scenario…</b>, <b>File ▸ New blank scenario</b> (a blank bowtie with empty trees and tabletop), a template, the guided builder, or opening a bowtie file. A bowtie about another top event asks whether to start a new scenario or replace this scenario's bowtie.</li>
@@ -808,6 +815,20 @@ const RS = (() => {
 <ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
 <li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
 <li>Scenarios live in this browser's storage. Save scenario files to keep or share them.</li></ul>`;
+  // A page opens blank when nothing is saved in this browser. localStorage riskstudio.start = 'sample' opens the samples
+  // instead (the ransomware bowtie and tree, the MDMS exercise): the tests use it, and so can a demo browser.
+  const sample = () => get('riskstudio.start') === 'sample';
+  // Before New, a template, a starter or Open replaces the document on screen: if it has changes that are not saved to a
+  // file, ask Cancel / Save first / Replace (the choice Ben made for the planner's Open in Bowtie). o: {what, name,
+  // unsaved, save: async () => true when saved, go}. Nothing to lose (blank, just opened, just saved): go straight on.
+  function guard(o){
+    if (!o.unsaved || !cfg.openModal) { o.go(); return; }
+    ask('Replace the open ' + o.what + '?',
+      `<p>The ${e(o.what)} open now${o.name ? `, <b>${e(o.name)}</b>,` : ''} has changes that are not saved to a file.</p>` +
+      `<p class="hint"><b>Replace</b> keeps it in Undo until you close the page, but nowhere else. <b>Save first</b> saves it to a file, then replaces it.</p>`,
+      [{label:'Cancel'}, {label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) o.go(); else if (cfg.toast) cfg.toast('Not saved, so the open ' + o.what + ' was kept'); }},
+       {label:'Replace', primary:true, go:o.go}]);
+  }
   // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
   // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
   function setOf(bowtie){
@@ -815,7 +836,7 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, sample, guard, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();
 /*RS-SHARED-END*/
 "use strict";
@@ -954,7 +975,7 @@ function snapTrees(raw, label){
     walk(t.node, 0);
     trees.push({key:okKey(t.key), id:okId(t.id), name:str(t.name, 200) || 'Untitled tree', rootKey:okKey(t.rootKey), root:str(t.root, 300), rto:str(t.rto, 60), mtd:str(t.mtd, 60), nodes});
   }
-  return trees.length ? {label:str(label || raw.title, 200) || 'Linked decision trees', list:trees} : null;
+  return trees.length ? {label:str(label || raw.title, 200) || 'Linked decision trees', list:trees, file:docFile(raw)} : null;
 }
 function normTreesSnap(v){
   if (!v || typeof v !== 'object') return null;
@@ -964,7 +985,7 @@ function normTreesSnap(v){
       via:pick({then:1, answer:1, fallback:1, parallel:1}, n.via, 'then'), answer:str(n.answer, 80), label:str(n.label, 300), actionKey:okKey(n.actionKey), time:pick(TIME_MIN, n.time), rev:pick(REV_LABEL, n.rev), disr:pick(DISR_LABEL, n.disr), approval:str(n.approval, 20)} : null).filter(Boolean);
     return {key:okKey(t.key), id:okId(t.id), name:str(t.name, 200) || 'Untitled tree', rootKey:okKey(t.rootKey), root:str(t.root, 300), rto:str(t.rto, 60), mtd:str(t.mtd, 60), nodes};
   }).filter(Boolean);
-  return list.length ? {label:str(v.label, 200) || 'Linked decision trees', list} : null;
+  return list.length ? {label:str(v.label, 200) || 'Linked decision trees', list, file:docFile(v.file)} : null;
 }
 function normBowtieSnap(v){
   if (!v || typeof v !== 'object') return null;
@@ -983,6 +1004,8 @@ function bowtieFile(v){
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   try { return JSON.stringify(v).length < 3e6 ? JSON.parse(JSON.stringify(v)) : null; } catch(e) { return null; }
 }
+// The same for the whole decision trees file: kept only to open it again on the Decision trees page (Open tree).
+const docFile = bowtieFile;
 
 /* ----- normalize: the only way data gets into the page ----- */
 let normN = 0;
@@ -1099,7 +1122,8 @@ const undoStack = [], redoStack = [];
 function loadInitial(){
   try { const s = localStorage.getItem(RS.key('tabletop')); if (s) return normalize(JSON.parse(s)); } catch(e) {}
   if (RS.isOn()) return scenarioExercise();
-  return starterExercise('mdms');
+  // Nothing saved in this browser: start with a blank exercise (File ▸ New from starter exercise… for the MDMS one). See RS.sample().
+  return RS.sample() ? starterExercise('mdms') : blankExercise();
 }
 function persist(){ RS.save('tabletop', JSON.stringify(X)); if (window.FILELINK) window.FILELINK.changed(); }
 const snapshot = () => JSON.stringify(X);
@@ -1331,7 +1355,7 @@ function decisionBody(it, base){
   const nodeMap = t ? Object.fromEntries(t.nodes.filter(n => n.type !== 'action').map(n => [n.id, '·'.repeat(n.depth) + ' ' + (n.answer ? '[' + n.answer + '] ' : '') + n.label])) : {};
   const at = parseAt(it.at);
   let h = `<div class="f2 grid3"><div><label>Authority (who decides)</label>${sel(P(base, 'authority'), it.authority, roleMap(), '— not set —')}</div>
-    <div><label>Decision tree</label>${X.trees ? sel(P(base, 'tree', 'key'), it.tree.key, treeMap, '— none —') : '<div class="hint">Link decision trees in step 4.</div>'}</div>
+    <div><label>Decision tree${t ? ` <button class="linkb" data-act="tree-open" data-a="${esc(base)}" title="Show this tree, at the step it starts from, on the Decision trees page">Open tree ↗</button>` : ''}</label>${X.trees ? sel(P(base, 'tree', 'key'), it.tree.key, treeMap, '— none —') : '<div class="hint">Link decision trees above, at the top of this step.</div>'}</div>
     <div><label>Start at</label>${t ? sel(P(base, 'tree', 'nodeId'), it.tree.nodeId, nodeMap, 'The whole tree') : '<div class="hint">—</div>'}</div></div>`;
   // factors: recovery targets that bear on the choice
   h += `<div class="f2"><label>Recovery targets that bear on it</label>` + (X.targets.length ? X.targets.map(tg => ['rto', 'rpo', 'mtd'].filter(w => tg[w]).map(w => {
@@ -1363,7 +1387,7 @@ function treeExcerptHTML(t, nodeId){
 }
 function decisionsHTML(){
   const e2e = RS.isOn();
-  let h = `<div class="tlwrap"><svg id="tlsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="tlfar" class="hint"></div></div><div class="card2"><h2>Decision trees<span class="r">${e2e ? '<a class="btn mini primary" href="decision-tree.html">Open Decision trees</a>' : btn('dt-store', 'Use the trees open in Decision trees') + btn('dt-file', 'Link a decision trees file…') + (X.trees ? btn('dt-unlink', 'Unlink') : '')}</span></h2>` +
+  let h = `<div class="tlwrap"><svg id="tlsvg" xmlns="http://www.w3.org/2000/svg"></svg><div id="tlfar" class="hint"></div></div><div class="card2"><h2>Decision trees<span class="r">${e2e ? '<a class="btn mini primary" href="decision-tree.html">Open Decision trees</a>' : (X.trees ? `<button class="mini primary" data-act="tree-open" title="Show these trees on the Decision trees page">Open in Decision trees</button>` : '') + btn('dt-store', 'Use the trees open in Decision trees') + btn('dt-file', 'Link a decision trees file…') + (X.trees ? btn('dt-unlink', 'Unlink') : '')}</span></h2>` +
     (e2e ? `<div class="wsnote"><b>End-to-end:</b> these are the decision trees of the scenario <b>${esc((RS.active() || {}).name || '')}</b>. Edit them on the Decision trees page; decision points follow by tree key.</div>` : '') +
     (X.trees ? `<div><b>${esc(X.trees.label)}</b> · ${X.trees.list.map(t => esc(t.name)).join(' · ')}</div><div class="hint">A copy is kept in this exercise. Decision points link to a tree by its key, so re-linking an updated trees file keeps the links.</div>` : '<p class="hint">No decision trees linked yet.</p>') + `</div>`;
   const ds = allItems().filter(e => e.it.kind === 'decision');
@@ -2605,6 +2629,7 @@ function scenarioSnaps(){
   const bt = RS.read('bowtie'), tr = RS.read('trees');
   const bs = bt ? snapBowtie(bt, str(bt.title, 200) || 'Scenario bowtie') : null, ts = tr ? snapTrees(tr, str(tr.title, 200) || 'Scenario decision trees') : null;
   if (bs) bs.file = null;
+  if (ts) ts.file = null;
   return {bs, ts};
 }
 function scenarioExercise(){
@@ -2625,7 +2650,7 @@ function e2eSync(){
   if (st !== e2eSync.t || X.trees !== e2eSync.to) {
     let raw = null; try { raw = JSON.parse(st); } catch(e) {}
     const s = raw ? snapTrees(raw, str(raw.title, 200) || 'Scenario decision trees') : null;
-    if (s) setTrees(s);
+    if (s) { s.file = null; setTrees(s); }
     e2eSync.t = st; e2eSync.to = X.trees;
   }
 }
@@ -2676,10 +2701,18 @@ function setBowtie(s){
   X.path.threats = X.path.threats.filter(r => have('threats').has(r)); X.path.consequences = X.path.consequences.filter(r => have('consequences').has(r));
   if (!X.path.threats.length && !X.path.consequences.length) { X.path.threats = s.threats.slice(0, 2).map(refOf); X.path.consequences = s.consequences.slice(0, 2).map(refOf); }
 }
-function linkTrees(raw, from){
+function linkTrees(raw, from, sure){
   if (raw && raw.format === 'bowtie-studio') { toast('That is a bowtie file. Link it in step 2.'); return; }
   const s = snapTrees(raw, raw && raw.title ? str(raw.title, 200) + ' (' + from + ')' : from);
   if (!s) { toast('That does not look like a decision trees file'); return; }
+  // trees that share no tree with the ones linked now would quietly drop the decision points' tree links: ask first
+  if (!sure && X.trees && !s.list.some(t => t.key && X.trees.list.some(o => o.key === t.key))) {
+    const names = l => l.slice(0, 4).map(t => t.name).join(', ') + (l.length > 4 ? '…' : '');
+    openModal('Replace the exercise\'s decision trees?', `<p>The exercise uses <b>${esc(X.trees.label)}</b>: ${esc(names(X.trees.list))}.</p><p>The trees ${esc(from)} are different ones: <b>${esc(names(s.list))}</b>. Decision points lose the links to their old trees.</p><p class="hint">To look at the exercise's own trees, use <b>Open in Decision trees</b> instead. Undo brings the old trees back.</p>`,
+      `<button id="rtCancel">Cancel</button><button class="primary" id="rtGo">Replace</button>`);
+    $('#rtCancel').onclick = closeModal; $('#rtGo').onclick = () => { closeModal(); linkTrees(raw, from, true); };
+    return;
+  }
   mutate(() => setTrees(s));
   const miss = s.list.filter(t => !t.key).length;
   toast('Linked ' + s.list.length + ' decision tree' + (s.list.length > 1 ? 's' : '') + (miss ? `; ${miss} without a key (open and save them in Decision trees)` : ''));
@@ -2770,20 +2803,50 @@ function doAct(act, a){
   if (act === 'bt-open') { openInStudio(); return; }
   if (act === 'dt-store') { let raw = null; try { raw = JSON.parse(localStorage.getItem(RS.key('trees'))); } catch(e) {} if (!raw) { toast('No decision trees are open in this browser'); return; } linkTrees(raw, 'from Decision trees'); return; }
   if (act === 'dt-file') { $('#dtFile').click(); return; }
+  if (act === 'tree-open') { openTreeInDT(a); return; }
   if (act === 'out-sel') { if (OUTS.some(o => o[0] === a)) { outSel = a; renderWork(); } return; }
   if (act === 'export') { exportOut(a); return; }
-  if (act === 'starter' && a === '__scenario') { mutate(() => { X = scenarioExercise(); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Rebuilt the exercise from this scenario (Undo to get the old one back)'); return; }
-  if (act === 'starter') { const s = STARTERS.find(s => s.id === a); if (!s) return; mutate(() => { X = normalize(JSON.parse(JSON.stringify(s.data))); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Started from "' + s.name + '" (Undo to get the old one back)'); return; }
+  if (act === 'starter' && a === '__scenario') { guardX(() => { mutate(() => { X = scenarioExercise(); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Rebuilt the exercise from this scenario (Undo to get the old one back)'); }); return; }
+  if (act === 'starter') { const s = STARTERS.find(s => s.id === a); if (!s) return; guardX(() => { mutate(() => { X = normalize(JSON.parse(JSON.stringify(s.data))); selItem = null; }); FILELINK.detach(); closeModal(); setStep('setup'); toast('Started from "' + s.name + '" (Undo to get the old one back)'); }); return; }
   if (own(ACT, act)) mutate(ACT[act]);
 }
 function nextAt(m){ const ts = m.items.map(i => parseAt(i.at)).filter(v => v != null); return fmtAt(ts.length ? Math.max(...ts) + 15 : (parseAt(m.start) || 0)); }
 
+// Replacing the exercise (New, a starter, Open): ask first when it has changes that are not saved to a file (RS.guard).
+function guardX(go){
+  RS.guard({what:'exercise', name:X.title, unsaved:FILELINK.state.dirty, save:async () => { await FILELINK.save(); return !FILELINK.state.dirty; }, go});
+}
+// Show the exercise's decision trees on the Decision trees page: at a decision point's tree and starting step when `a`
+// is its path, else the first tree. End-to-end: that page already has the scenario's trees, so a link is enough.
+// Standalone: the trees go along in tabletop.handoff.trees (the whole trees file when the exercise keeps one, else the
+// starter tree ids), and the Decision trees page shows the tree if its open file has it, or asks before replacing it.
+function openTreeInDT(a){
+  const it = a ? objAt(a) : null, dec = it && it.kind === 'decision' ? it : null;
+  const t = dec ? treeByKey(dec.tree.key) : X.trees && X.trees.list[0];
+  if (!X.trees || !t) { toast('Link decision trees first'); return; }
+  const node = dec ? dec.tree.nodeId : '', pos = node ? t.nodes.findIndex(n => n.id === node) : -1;
+  const q = new URLSearchParams();
+  if (!RS.isOn()) {
+    q.set('open', 'tabletop');
+    // starter trees go in the link itself; a whole file goes through browser storage
+    if (X.trees.file) {
+      try { localStorage.setItem('tabletop.handoff.trees', JSON.stringify({file:X.trees.file, label:X.trees.label})); } catch(e) { toast('These trees are too large to hand over; open their file on the Decision trees page instead'); return; }
+    } else { q.set('tpl', X.trees.list.map(x => x.key).filter(Boolean).slice(0, 40).join(',')); q.set('label', String(X.trees.label || '').slice(0, 120)); }
+  }
+  if (t.key) q.set('tree', t.key);
+  if (node) q.set('node', node);
+  if (pos >= 0) q.set('n', String(pos));
+  goTo('decision-tree.html#' + q.toString());
+}
+// Leave for another page a moment after writing a hand-over to browser storage: a browser can drop a storage write made
+// in the same instant the page navigates away (seen in Chromium on file:// pages).
+function goTo(url){ setTimeout(() => { location.href = url; }, 120); }
 // Open the exercise's bowtie on the Bowtie page. The Bowtie page asks before it replaces the bowtie open there.
 function openInStudio(){
   const b = X.bowtie; if (!b || !(b.template || b.file)) return;
   try { localStorage.setItem('tabletop.handoff', JSON.stringify(b.template ? {template:b.template, label:b.label} : {file:b.file, label:b.label})); }
   catch (e) { toast('This bowtie is too large to hand over; open its file on the Bowtie page instead'); return; }
-  location.href = 'index.html#open=tabletop';
+  goTo('index.html#open=tabletop');
 }
 
 /* ============================== events ============================== */
@@ -2877,12 +2940,13 @@ const HELP = {
 <ol><li><b>Setup</b>: objectives (tag each with a NIST CSF function), scope, roles, ground rules, agenda, and the <b>recovery targets</b>: RTO (time to restore), RPO (data you can afford to lose) and MTD (when the outage itself causes serious harm). Write durations as 30m, 4h or 3d, measured from the start of the incident (T+0).</li>
 <li><b>Scenario</b>: link a bowtie (the one open on the Bowtie page, or a saved file), tick the threats and consequences to play, and set each barrier on the path to <i>holds</i>, <i>degraded</i>, <i>fails</i> or <i>let players decide</i>. <b>Draft injects from the path</b> writes a first set of injects you then reword. <b>Open in Bowtie</b> shows the exercise's bowtie there; the Bowtie page asks before it replaces a different bowtie (Cancel, Save first or Replace). Linking a bowtie about a different top event also asks first. The ground truth is for the facilitator only and never goes into player outputs.</li>
 <li><b>Timeline</b>: modules of injects with an exercise time (T+0:20, or D2 T+3:00 for day 2), discussion questions, decision points and <b>branches</b>. A branch forks on a decision, or on a recovery target passing ("if HES is not restored by its MTD, play the escalation track"). The drawing shows every item on one clock with a dashed line at each RTO and MTD.</li>
-<li><b>Decision points</b>: link decision trees, then give each decision point its tree and starting node, the recovery targets that bear on it (with the time left at that moment) and its options. An option can name the tree action it stands for, and warns when that action's time to implement would pass a target. An option can lead to a branch track.</li>
+<li><b>Decision points</b>: link decision trees, then give each decision point its tree and starting node (<b>Open tree ↗</b> shows that tree, at that step, on the Decision trees page; <b>Open in Decision trees</b> shows all the linked trees there. If that page has other trees open with changes not saved to a file, it asks first: Cancel, Save first or Replace. <b>Use the trees open in Decision trees</b> goes the other way and asks before it swaps in different trees), the recovery targets that bear on it (with the time left at that moment) and its options. An option can name the tree action it stands for, and warns when that action's time to implement would pass a target. An option can lead to a branch track.</li>
 <li><b>Return to operations</b>: stages with steps (owner, prerequisite, how you know it worked, rollback) and a <b>gate</b> between stages: entry criteria, who approves, what happens if it fails. The <b>re-enable ladder</b> brings back functions switched off during containment one rung at a time.</li>
 <li><b>Evaluation</b>: what "performed" looks like for each objective, where the evidence comes from, timing milestones, and when the after-action report and improvement plan are due.</li>
 <li><b>Outputs</b>: the package. See Present.</li></ol>
 <h4>Files</h4>
-<ul><li><b>File ▸ Starter exercises</b> starts from a complete example: an attacker takes over the MDMS and sends remote disconnects, first by hand and then in bulk. It matches the bowtie template "MDMS compromise: bulk remote disconnects" and the decision trees "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".</li>
+<ul><li>The page opens with a blank exercise. <b>File ▸ New from starter exercise…</b> starts from a complete example: an attacker takes over the MDMS and sends remote disconnects, first by hand and then in bulk. It matches the bowtie template "MDMS compromise: bulk remote disconnects" and the decision trees "Contain a compromised MDMS" and "Reconnect wrongly disconnected customers".</li>
+<li><b>New</b>, a starter exercise and <b>Open…</b> replace the exercise open now. If it has changes that are not saved to a file, you are asked first: Cancel, Save first or Replace.</li>
 <li>Your work autosaves in this browser. <b>Save</b> (the disk icon, Ctrl+S) writes a <code>.tabletop.json</code> file. In Chrome and Edge it saves back to the same file; other browsers download a copy. In Firefox, turn on <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b> to choose where each copy goes.</li>
 <li><b>File ▸ Draft an exercise with AI…</b> (experimental) writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI, with the linked bowtie's threat path and the linked trees' actions. This page never contacts the AI itself. Paste the AI's whole answer back and click <b>Build exercise</b>: it is checked like an opened file and replaces the plan, keeping the linked bowtie and trees. Tick <i>Change the exercise open now</i> to ask for changes instead. Undo brings back what you had. Only paste what your organization allows in that AI tool.</li>
 <li>Linked bowties and trees are copied into the exercise, so it still prints when they are not open. Links use stable keys, so re-linking an updated file keeps decision points connected. The planner never changes bowtie or tree files.</li></ul>`},
@@ -2927,6 +2991,10 @@ function makeFileLink(c){
   const can = () => typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function';
   let handle = null, name = '', dirty = false, saved = null, auto = false;
   try { auto = localStorage.getItem(c.autoKey) === '1'; } catch(e) {}
+  // "Changed since the last save, open or new" is kept in the browser too, so it survives a reload (the file link does not).
+  // RS.guard() reads it before New, a template or Open replaces the document.
+  const mark = v => { dirty = v; try { localStorage.setItem(c.dirtyKey(), v ? '1' : '0'); } catch(e) {} };
+  try { dirty = localStorage.getItem(c.dirtyKey()) === '1'; } catch(e) {}
   const types = [{description:c.label, accept:{'application/json':['.json']}}];
   const time = d => d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
   function show(){
@@ -2960,7 +3028,7 @@ function makeFileLink(c){
       `<button class="primary" id="dlNoteOk">Got it</button>`);
     const ok = document.getElementById('dlNoteOk'); if (ok) ok.onclick = closeModal;
   }
-  const done = (msg) => { saved = new Date(); dirty = false; show(); toast(msg + ' ' + name); };
+  const done = (msg) => { saved = new Date(); mark(false); show(); toast(msg + ' ' + name); };
   async function saveAs(){
     if (!can()) { name = name || c.suggest(); download(new Blob([c.serialize()], {type:'application/json'}), name); done('Downloaded'); explainDownload(); return; }
     let h;
@@ -2977,7 +3045,7 @@ function makeFileLink(c){
     let h;
     try { [h] = await window.showOpenFilePicker({types, multiple:false}); }
     catch (e) { if (!e || e.name !== 'AbortError') toast('Open failed: ' + (e && e.message)); return; }
-    try { const f = await h.getFile(); if (c.open(await f.text(), f.name)) { handle = h; name = f.name; saved = null; dirty = false; show(); } }
+    try { const f = await h.getFile(); if (c.open(await f.text(), f.name)) { handle = h; name = f.name; saved = null; mark(false); show(); } }
     catch (e) { toast('Could not open: ' + e.message); }
   }
   // auto-save: only to a linked file, only when something changed, and only if writing is already allowed (no prompts)
@@ -2988,14 +3056,14 @@ function makeFileLink(c){
   setInterval(tick, 5 * 60 * 1000);
   return {
     save, saveAs, open, tick, show,
-    opened(n){ handle = null; name = n; saved = null; dirty = false; show(); },   // opened through the upload fallback
-    changed(){ if (!dirty) { dirty = true; if (name) show(); } },
-    detach(){ handle = null; name = ''; saved = null; dirty = false; show(); },  // new content: Save must not overwrite the old file
+    opened(n){ handle = null; name = n; saved = null; mark(false); show(); },   // opened through the upload fallback
+    changed(){ if (!dirty) { mark(true); if (name) show(); } },
+    detach(){ handle = null; name = ''; saved = null; mark(false); show(); },  // new content: Save must not overwrite the old file
     setAuto(on){ auto = !!on; try { localStorage.setItem(c.autoKey, auto ? '1' : '0'); } catch(e) {} show(); },
     get state(){ return {name, dirty, linked:!!handle, auto}; }
   };
 }
-window.FILELINK = makeFileLink({label:'Tabletop exercise', autoKey:'tabletop.autosave', suggest:() => fileBase() + '.tabletop.json', upload:() => $('#file').click(), open:openText,
+window.FILELINK = makeFileLink({label:'Tabletop exercise', autoKey:'tabletop.autosave', dirtyKey:() => RS.key('tabletop') + '.unsaved', suggest:() => fileBase() + '.tabletop.json', upload:() => $('#file').click(), open:openText,
   serialize:() => JSON.stringify(Object.assign({format:'tabletop', version:1}, X), null, 2)});
 $('#fAuto').addEventListener('change', e => FILELINK.setAuto(e.target.checked));
 $('#bFileName').onclick = () => FILELINK.save();
@@ -3023,9 +3091,9 @@ readPicked($('#btFile'), (t, n) => { let raw; try { raw = JSON.parse(t); } catch
 readPicked($('#dtFile'), (t, n) => { let raw; try { raw = JSON.parse(t); } catch(e) { toast('Could not read ' + n); return; } linkTrees(raw, 'from ' + n); });
 
 /* ============================== toolbar ============================== */
-$('#bNew').onclick = () => { mutate(() => { X = blankExercise(); selItem = null; }); FILELINK.detach(); setStep('setup'); toast('New exercise (Undo to get the old one back)'); };
+$('#bNew').onclick = () => guardX(() => { mutate(() => { X = blankExercise(); selItem = null; }); FILELINK.detach(); setStep('setup'); toast('New exercise (Undo to get the old one back)'); });
 $('#bTemplates').onclick = openStarters;
-$('#bOpen').onclick = () => FILELINK.open();
+$('#bOpen').onclick = () => guardX(() => FILELINK.open());
 $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 $('#bDocx').onclick = () => exportOut('guide');
 $('#bPptx').onclick = () => exportOut('deck');
@@ -3055,7 +3123,7 @@ function applyHash(){
 
 /* ============================== boot ============================== */
 X = loadInitial();
-e2eSync(); if (RS.isOn()) persist();
+e2eSync(); if (RS.isOn()) { const u = FILELINK.state.dirty; persist(); if (!u) FILELINK.detach(); }  // building the scenario's exercise is not an edit
 RS.init({page:'tabletop', openModal, closeModal, toast, onExternal:() => { e2eSync(); persist(); renderAll(); }});
 syncModeBar();
 try { if (localStorage.getItem('tabletop.panel') === 'collapsed') togglePanel(true); } catch(e) {}
