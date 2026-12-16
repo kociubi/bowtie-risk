@@ -1175,6 +1175,7 @@ function renderWork(){
   else w.innerHTML = stepHTML();
   w.scrollTop = y;
   if (mode === 'plan' && (step === 'timeline' || step === 'decisions')) drawTimeline();
+  if (mode === 'plan' && step === 'scenario') fitPath();
 }
 function head(i){
   const s = STEPS[i];
@@ -1239,33 +1240,92 @@ function scenarioHTML(){
     <label>Ground truth: what is really going on (facilitator only, never in player outputs)</label>${ta('groundTruth', X.groundTruth, 4)}</div>`;
   return h;
 }
-function pathSVG(){
+// Text in the drawings is measured and wrapped, never cut at a character count, and each drawing is laid out at the
+// width it is shown at (so the text is drawn at its real size instead of being scaled down with the drawing).
+const SVG_FONT = 'Inter, Segoe UI, system-ui, sans-serif';
+const mctx = document.createElement('canvas').getContext('2d');
+function textW(t, size, weight){ mctx.font = `${weight || 400} ${size}px ${SVG_FONT}`; return mctx.measureText(t).width; }
+// Wrap into lines no wider than maxW; past maxLines the last line ends with an ellipsis (the full text is in the tooltip).
+function wrapText(text, maxW, size, weight, maxLines = 4){
+  const words = String(text || '').split(/\s+/).filter(Boolean), out = [];
+  let line = '';
+  for (let w of words) {
+    while (textW(w, size, weight) > maxW && w.length > 1) {   // a word wider than the box breaks with a hyphen
+      let k = w.length - 1; while (k > 1 && textW(w.slice(0, k) + '-', size, weight) > maxW) k--;
+      if (line) { out.push(line); line = ''; }
+      out.push(w.slice(0, k) + '-'); w = w.slice(k);
+    }
+    const t = line ? line + ' ' + w : w;
+    if (!line || textW(t, size, weight) <= maxW) line = t; else { out.push(line); line = w; }
+  }
+  if (line) out.push(line);
+  if (out.length > maxLines) {
+    const keep = out.slice(0, maxLines); let last = keep[maxLines - 1] + ' ' + out.slice(maxLines).join(' ');
+    while (last.length > 1 && textW(last + '…', size, weight) > maxW) last = last.slice(0, -1);
+    keep[maxLines - 1] = last.trimEnd() + '…'; return keep;
+  }
+  return out.length ? out : [''];
+}
+const svgLines = (lines, x, y, lh, attrs) => `<text x="${x}" y="${y}" ${attrs}>` + lines.map((l, i) => `<tspan x="${x}" dy="${i ? lh : 0}">${esc(l)}</tspan>`).join('') + `</text>`;
+// The width a drawing gets: the card or box it sits in, within sensible limits.
+function drawW(el, min = 720, max = 1500){
+  let w = el ? el.clientWidth : 0;
+  if (w) { const cs = getComputedStyle(el); w -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0); }
+  return Math.round(Math.max(min, Math.min(max, w || 1100)));
+}
+// The Path view is first drawn with a guess at its width; once it is on the page, draw it again at the card's real width.
+function fitPath(){ const ps = $('#pathsvg'); if (ps && X.bowtie) ps.outerHTML = pathSVG(drawW(ps.parentNode, 600, 1600)); }
+function pathSVG(width){
   const b = X.bowtie, ths = b.threats.filter(r => X.path.threats.includes(refOf(r))), cons = b.consequences.filter(r => X.path.consequences.includes(refOf(r)));
-  const W = 1100, rowH = 30, lines = Math.max(ths.reduce((s, r) => s + 1 + r.barriers.length, 0), cons.reduce((s, r) => s + 1 + r.barriers.length, 0), 3);
-  const H = lines * rowH + 40, cx = W / 2, cy = H / 2;
+  const W = width || drawW($('#work'), 600, 1600) - 60;
   const col = {holds:'#2fb170', degraded:'#e0a100', fails:'#c4262e', open:'#9aa3b5'};
-  const trim = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
-  let y = 24, out = '';
-  const side = (rows, x0, anchor, kind) => {
-    y = 24;
+  const topW = Math.min(220, Math.max(160, W * 0.17)), bw = Math.min(380, Math.floor((W - topW - 120) / 2)), ind = 18, gap = 6, pad = 8;
+  const stTxt = st => PLAY[st] === 'Let players decide' ? '?' : PLAY[st].toUpperCase();
+  // lay each side out top to bottom: a row box, then its barriers indented toward the middle
+  const layout = (rows, kind) => {
+    const boxes = []; let y = 12;
     for (const r of rows) {
-      out += `<rect x="${anchor === 'start' ? x0 : x0 - 300}" y="${y - 15}" width="300" height="24" rx="6" fill="${kind === 'threat' ? '#eaf1ff' : '#ffeeee'}" stroke="${kind === 'threat' ? '#3b6cf6' : '#e0474c'}"/>` +
-        `<text x="${anchor === 'start' ? x0 + 8 : x0 - 8}" y="${y + 2}" font-size="12" font-weight="600" text-anchor="${anchor}" fill="#1d2433">${esc(trim(r.label, 46))}</text>`;
-      out += `<path d="M${anchor === 'start' ? x0 + 300 : x0 - 300} ${y - 3} L${anchor === 'start' ? cx - 90 : cx + 90} ${cy}" stroke="#cfd4de" fill="none"/>`;
-      y += rowH;
+      const lines = wrapText(r.label, bw - pad * 2, 12, 600, 3), h = lines.length * 15 + 10;
+      boxes.push({kind, row:true, label:r.label, lines, y, h}); y += h + gap;
       for (const br of r.barriers) {
-        const st = playOf(br);
-        out += `<rect x="${anchor === 'start' ? x0 + 20 : x0 - 300}" y="${y - 14}" width="280" height="22" rx="5" fill="#fff" stroke="${col[st]}" stroke-width="${st === 'fails' ? 2 : 1.2}"${st === 'fails' ? ' stroke-dasharray="5 3"' : ''}/>` +
-          `<text x="${anchor === 'start' ? x0 + 28 : x0 - 292}" y="${y + 1}" font-size="11" fill="#1d2433">${esc(trim(br.label, 40))}</text>` +
-          `<text x="${anchor === 'start' ? x0 + 292 : x0 - 8}" y="${y + 1}" font-size="10" font-weight="700" text-anchor="end" fill="${col[st]}">${esc(PLAY[st] === 'Let players decide' ? '?' : PLAY[st].toUpperCase())}</text>`;
-        y += rowH;
+        const st = playOf(br), sw = textW(stTxt(st), 10, 700) + 10;
+        const bl = wrapText(br.label, bw - ind - pad * 2 - sw, 11, 400, 4), bh = bl.length * 14 + 9;
+        boxes.push({kind, row:false, label:br.label, lines:bl, y, h:bh, st}); y += bh + gap;
+      }
+      y += 6;
+    }
+    return {boxes, h:y};
+  };
+  const L = layout(ths, 'threat'), R = layout(cons, 'cons');
+  const topLines = wrapText(b.topEvent || 'Top event', topW - 28, 12, 700, 5), topH = Math.max(52, topLines.length * 15 + 22);
+  const H = Math.max(L.h, R.h, topH + 24) + 8, cx = W / 2, cy = H / 2;
+  let out = '';
+  const draw = ({boxes}, left) => {
+    for (const x of boxes) {
+      const bx = left ? (x.row ? 8 : 8 + ind) : (x.row ? W - 8 - bw : W - 8 - bw);
+      const w = x.row ? bw : bw - ind;
+      const ty = x.y + (x.row ? 17 : 15);
+      const tip = `<title>${esc(x.label)}</title>`;
+      if (x.row) {
+        out += `<path d="M${left ? bx + w : bx} ${x.y + x.h / 2} L${left ? cx - topW / 2 : cx + topW / 2} ${cy}" stroke="#cfd4de" fill="none"/>`;
+        out += `<g>${tip}<rect x="${bx}" y="${x.y}" width="${w}" height="${x.h}" rx="6" fill="${x.kind === 'threat' ? '#eaf1ff' : '#ffeeee'}" stroke="${x.kind === 'threat' ? '#3b6cf6' : '#e0474c'}"/>` +
+          svgLines(x.lines, bx + pad, ty, 15, `font-size="12" font-weight="600" fill="#1d2433"`) + `</g>`;
+      } else {
+        const c = col[x.st], st = stTxt(x.st);
+        out += `<g>${tip}<rect x="${bx}" y="${x.y}" width="${w}" height="${x.h}" rx="5" fill="#fff" stroke="${c}" stroke-width="${x.st === 'fails' ? 2 : 1.2}"${x.st === 'fails' ? ' stroke-dasharray="5 3"' : ''}/>` +
+          svgLines(x.lines, bx + pad, ty, 14, `font-size="11" fill="#1d2433"`) +
+          `<text x="${bx + w - pad}" y="${ty}" font-size="10" font-weight="700" text-anchor="end" fill="${c}">${esc(st)}</text></g>`;
       }
     }
   };
-  side(ths, 10, 'start', 'threat'); side(cons, W - 10, 'end', 'cons');
-  out += `<rect x="${cx - 90}" y="${cy - 26}" width="180" height="52" rx="26" fill="#fff1e6" stroke="#ff8a3c" stroke-width="2"/><text x="${cx}" y="${cy - 3}" font-size="11.5" font-weight="700" text-anchor="middle" fill="#7a2e00">${esc(trim(b.topEvent || 'Top event', 30))}</text><text x="${cx}" y="${cy + 12}" font-size="10" text-anchor="middle" fill="#7a2e00">${esc(trim((b.topEvent || '').slice(30), 30))}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:520px" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Segoe UI, system-ui, sans-serif" role="img" aria-label="Threat path through the bowtie">${out}</svg>`;
+  draw(L, true); draw(R, false);
+  out += `<g><title>${esc(b.topEvent || 'Top event')}</title><rect x="${cx - topW / 2}" y="${cy - topH / 2}" width="${topW}" height="${topH}" rx="${Math.min(26, topH / 2)}" fill="#fff1e6" stroke="#ff8a3c" stroke-width="2"/>` +
+    svgLines(topLines, cx, cy - (topLines.length - 1) * 7.5 + 4, 15, `font-size="12" font-weight="700" text-anchor="middle" fill="#7a2e00"`) + `</g>`;
+  return `<svg id="pathsvg" viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="${SVG_FONT}" role="img" aria-label="Threat path through the bowtie">${out}</svg>`;
 }
+
+// Redraw the drawings at the new width when the window is resized.
+window.addEventListener('resize', () => { clearTimeout(drawW.t); drawW.t = setTimeout(() => { if ($('#tlsvg')) drawTimeline(); fitPath(); }, 150); });
 
 /* ----- 3. timeline ----- */
 function itemHTML(it, base, ctx = {}){
@@ -1325,26 +1385,39 @@ function drawTimeline(){
   const last = Math.max(60, ...items.map(x => x.t)), maxT = Math.max(last * 1.25, last + 60);
   const far = marks.filter(m => m.t > maxT);
   marks.splice(0, marks.length, ...marks.filter(m => m.t <= maxT).sort((a, b) => a.t - b.t));
-  const W = 1100, L = 190, R = 24, laneH = 46, top = 34, H = top + X.modules.length * laneH + 52;
+  // laid out at the width it is shown at; module names wrap (up to three lines) and their lane grows to fit
+  const W = drawW(svg.parentNode, 600, 1600), L = Math.min(240, Math.max(170, Math.round(W * 0.2))), R = 24, top = 34;
+  const lanes = []; let ly = top;
+  X.modules.forEach((m, i) => { const lines = wrapText((i + 1) + '. ' + (m.name || 'Module'), L - 22, 12, 600, 3), h = Math.max(46, lines.length * 15 + 18); lanes.push({y:ly, h, lines, mid:ly + h / 2}); ly += h; });
   const xOf = t => L + (W - L - R) * t / maxT;
+  // recovery target labels under the lanes: each goes on the first row where it does not touch the one before it,
+  // and flips to the left of its line near the right edge
+  const rowEnd = [];
+  const labs = marks.map(mk => {
+    const x = xOf(mk.t), text = mk.label + ' ' + fmtAt(mk.t), w = textW(text, 10, 400), left = x + 3 + w > W - 6;
+    const x0 = left ? x - 3 - w : x + 3, x1 = x0 + w;
+    let row = rowEnd.findIndex(e => e + 8 < x0); if (row < 0) { row = rowEnd.length; rowEnd.push(0); }
+    rowEnd[row] = x1; return {mk, x, text, left, row};
+  });
+  const H = ly + 28 + Math.max(1, rowEnd.length) * 13;
   const step = [15, 30, 60, 120, 240, 480, 720, 1440, 2880].find(s => maxT / s <= 12) || 2880;
   let g = '';
-  for (let t = 0; t <= maxT; t += step) g += `<line x1="${xOf(t)}" x2="${xOf(t)}" y1="${top - 6}" y2="${H - 44}" stroke="#eef0f4"/><text x="${xOf(t)}" y="${top - 12}" font-size="10.5" text-anchor="middle" fill="#6b7385">${esc(fmtAt(t))}</text>`;
+  for (let t = 0; t <= maxT; t += step) g += `<line x1="${xOf(t)}" x2="${xOf(t)}" y1="${top - 6}" y2="${ly}" stroke="#eef0f4"/><text x="${xOf(t)}" y="${top - 12}" font-size="10.5" text-anchor="middle" fill="#6b7385">${esc(fmtAt(t))}</text>`;
   X.modules.forEach((m, i) => {
-    const y = top + i * laneH + laneH / 2;
-    g += `<rect x="0" y="${top + i * laneH + 3}" width="${W}" height="${laneH - 6}" fill="${i % 2 ? '#fafbfc' : '#ffffff'}"/><text x="12" y="${y + 4}" font-size="12" font-weight="600" fill="#1d2433">${esc((i + 1) + '. ' + (m.name.length > 24 ? m.name.slice(0, 23) + '…' : m.name))}</text><line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#cfd4de"/>`;
+    const ln = lanes[i], y = ln.mid;
+    g += `<rect x="0" y="${ln.y + 3}" width="${W}" height="${ln.h - 6}" fill="${i % 2 ? '#fafbfc' : '#ffffff'}"/><g><title>${esc((i + 1) + '. ' + m.name)}</title>${svgLines(ln.lines, 12, y + 4 - (ln.lines.length - 1) * 7.5, 15, 'font-size="12" font-weight="600" fill="#1d2433"')}</g><line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#cfd4de"/>`;
   });
-  let row = 0, lastX = -1e9;
-  for (const mk of marks) { const x = xOf(mk.t); row = x - lastX < 170 ? (row + 1) % 3 : 0; lastX = x;
-    g += `<line x1="${x}" x2="${x}" y1="${top}" y2="${H - 40 + row * 12}" stroke="${mk.w === 'mtd' ? '#c4262e' : '#e0a100'}" stroke-dasharray="4 3"/><text x="${Math.min(x + 3, W - 160)}" y="${H - 30 + row * 12}" font-size="10" fill="${mk.w === 'mtd' ? '#c4262e' : '#a77a00'}">${esc(mk.label + ' ' + fmtAt(mk.t))}</text>`; }
+  for (const {mk, x, text, left, row} of labs) {
+    const ty = ly + 22 + row * 13;
+    g += `<line x1="${x}" x2="${x}" y1="${top}" y2="${ty + 2}" stroke="${mk.w === 'mtd' ? '#c4262e' : '#e0a100'}" stroke-dasharray="4 3"/><text x="${left ? x - 3 : x + 3}" y="${ty}" font-size="10"${left ? ' text-anchor="end"' : ''} fill="${mk.w === 'mtd' ? '#c4262e' : '#a77a00'}">${esc(text)}</text>`; }
   const fe = $('#tlfar'); if (fe) fe.textContent = far.length ? 'Later than this timeline: ' + far.map(m => m.label + ' at ' + fmtAt(m.t)).join(' · ') : '';
   for (const {e, t} of items) {
-    const mi = X.modules.indexOf(e.m), y = top + mi * laneH + laneH / 2 + (e.track ? 12 : 0), x = xOf(t), k = e.it.kind;
+    const mi = X.modules.indexOf(e.m), y = lanes[mi].mid + (e.track ? 12 : 0), x = xOf(t), k = e.it.kind;
     const tip = `<title>${esc(fmtAt(t) + '  ' + ITEM_KIND[k] + ': ' + (e.it.title || e.it.question || '') + (e.track ? '  (track: ' + e.track.name + ')' : ''))}</title>`;
     const sh = k === 'decision' ? `<path d="M${x} ${y - 7}l7 7l-7 7l-7 -7z" fill="#e0a100"/>` : k === 'branch' ? `<path d="M${x - 6} ${y}h6l5 -6M${x} ${y}l5 6" stroke="#8b5cf6" stroke-width="2.2" fill="none"/>` : `<circle cx="${x}" cy="${y}" r="${e.track ? 4 : 5.5}" fill="${e.track ? '#a78bfa' : '#3b6cf6'}"/>`;
     g += `<g class="tlm" data-item="${esc(e.it.id)}" style="cursor:pointer">${sh}${tip}</g>`;
   }
-  svg.setAttribute('viewBox', `0 0 ${W} ${H - 12}`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = g;
 }
 
