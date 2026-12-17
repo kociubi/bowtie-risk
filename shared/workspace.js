@@ -222,6 +222,7 @@ const RS = (() => {
   function init(c){
     cfg = Object.assign(cfg, c);
     renderBar(); announce();
+    const rb = document.getElementById('bRestoreLast'); if (rb) rb.style.display = hasLast() ? '' : 'none';
     const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
     if (mb) mb.onclick = chooseMode;
     if (bar) {
@@ -295,6 +296,48 @@ const RS = (() => {
       [{label:'Cancel'}, {label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) o.go(); else if (cfg.toast) cfg.toast('Not saved, so the open ' + o.what + ' was kept'); }},
        {label:'Replace', primary:true, go:o.go}]);
   }
+  // Standalone pages open BLANK in every new browser tab. What an earlier session left in browser storage is not loaded:
+  // the first page opened in a tab moves each page's draft to riskstudio.last.<kind> (a tab keeps reloading and moving
+  // between pages normally; sessionStorage marks the tab). File ▸ Restore last session brings a draft back on request.
+  // Opening a copy of the app from another folder or a fresh download therefore never shows old work (Chrome and Edge
+  // share one storage for all file:// pages). End-to-end scenarios are chosen work and are left alone.
+  const LAST = 'riskstudio.last.', TAB_KEY = 'riskstudio.tab';
+  (function stashDrafts(){
+    try { if (sessionStorage.getItem(TAB_KEY)) return; sessionStorage.setItem(TAB_KEY, '1'); } catch(err) { return; }
+    if (isOn() || sample()) return;
+    for (const kind of Object.keys(LEGACY)) { const v = get(LEGACY[kind]); if (v && v !== '{}') put(LAST + kind, v); del(LEGACY[kind]); del(LEGACY[kind] + '.unsaved'); }
+  })();
+  const hasLast = () => !isOn() && !!get(LAST + cfg.page);
+  function restoreLast(){
+    const v = get(LAST + cfg.page); if (!v) return;
+    if (put(LEGACY[cfg.page], v)) { del(LAST + cfg.page); location.reload(); } else if (cfg.toast) cfg.toast('Browser storage is full, so the last session could not be restored');
+  }
+  // File ▸ Clear data from this browser…: removes everything Risk Studio keeps in this browser (all three pages share it):
+  // the open documents and their unsaved marks, scenarios, settings, custom apps and owners, imported templates and the
+  // remembered templates folder. Keys are matched by Risk Studio's own prefixes, so other sites' data and other apps on the
+  // same address are not touched. Files you saved are not touched. o: {what, name, unsaved, save: async () => true when saved}.
+  const OWN_PREFIXES = ['bowtie-studio.', 'decision-trees.', 'tabletop.', 'riskstudio.', 'risk-studio.'];
+  const OWN_DBS = ['bowtie-studio-templates', 'decision-trees-templates', 'tabletop-templates', 'risk-studio-templates'];
+  function clearAll(){
+    let keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch(err) {}
+    keys.filter(k => k && OWN_PREFIXES.some(p => k.startsWith(p))).forEach(del);
+    try { sessionStorage.clear(); } catch(err) {}
+    OWN_DBS.forEach(n => { try { indexedDB.deleteDatabase(n); } catch(err) {} });
+  }
+  function clearData(o){
+    o = o || {};
+    const done = () => { clearAll(); location.href = location.pathname + location.search; };
+    if (!cfg.openModal) { done(); return; }
+    const btns = [{label:'Cancel'}];
+    if (o.unsaved) btns.push({label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) done(); else if (cfg.toast) cfg.toast('Not saved, so nothing was cleared'); }});
+    btns.push({label:'Clear data', primary:true, go:done});
+    ask('Clear Risk Studio data from this browser?',
+      '<p>This removes everything Risk Studio keeps in this browser, on every page (Bowtie, Decision trees and Tabletop):</p>' +
+      '<ul><li>the diagram, trees and exercise you have open, and your scenarios</li><li>settings, custom applications, owners, and imported templates</li></ul>' +
+      (o.unsaved ? `<p><b>${o.name ? e(o.name) : 'The open ' + e(o.what || 'document')} has changes that are not saved to a file</b>, and they will be lost.</p>` : '') +
+      '<p class="hint">Files you saved or downloaded are not touched. Other sites and apps in this browser are not touched. The page reloads blank afterward.</p>', btns);
+  }
   // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
   // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
   function setOf(bowtie){
@@ -302,5 +345,5 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, sample, guard, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, sample, guard, clearData, hasLast, restoreLast, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();

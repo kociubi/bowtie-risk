@@ -401,6 +401,9 @@ body.ws-on header{box-shadow:inset 0 3px 0 #7c3aed}
       <button id="bAI" class="edit-only" role="menuitem" title="Write a prompt for Copilot, ChatGPT, Gemini or Claude, then paste its answer back">Draft with AI…</button>
       <div class="fsep"></div>
       <label class="fcheck"><input type="checkbox" id="fAuto"> Auto-save every 5 minutes</label>
+      <button id="bRestoreLast" role="menuitem" style="display:none" title="Bring back what this page held when you last used it in this browser">Restore last session</button>
+      <div class="fsep"></div>
+      <button id="bClearData" role="menuitem" title="Remove everything Risk Studio keeps in this browser (saved files are not touched)">Clear data from this browser…</button>
     </div></div>
   <button id="bFileName" class="fname" title="Save (Ctrl+S)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 2.5h8.5l2.5 2.5v8.5h-11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 2.5v3.5h5v-3.5M4.8 13.5v-4h6.4v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
   <div class="sep edit-only"></div>
@@ -661,6 +664,7 @@ const RS = (() => {
   function init(c){
     cfg = Object.assign(cfg, c);
     renderBar(); announce();
+    const rb = document.getElementById('bRestoreLast'); if (rb) rb.style.display = hasLast() ? '' : 'none';
     const bar = document.getElementById('wsbar'), mb = document.getElementById('bWsMode');
     if (mb) mb.onclick = chooseMode;
     if (bar) {
@@ -734,6 +738,48 @@ const RS = (() => {
       [{label:'Cancel'}, {label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) o.go(); else if (cfg.toast) cfg.toast('Not saved, so the open ' + o.what + ' was kept'); }},
        {label:'Replace', primary:true, go:o.go}]);
   }
+  // Standalone pages open BLANK in every new browser tab. What an earlier session left in browser storage is not loaded:
+  // the first page opened in a tab moves each page's draft to riskstudio.last.<kind> (a tab keeps reloading and moving
+  // between pages normally; sessionStorage marks the tab). File ▸ Restore last session brings a draft back on request.
+  // Opening a copy of the app from another folder or a fresh download therefore never shows old work (Chrome and Edge
+  // share one storage for all file:// pages). End-to-end scenarios are chosen work and are left alone.
+  const LAST = 'riskstudio.last.', TAB_KEY = 'riskstudio.tab';
+  (function stashDrafts(){
+    try { if (sessionStorage.getItem(TAB_KEY)) return; sessionStorage.setItem(TAB_KEY, '1'); } catch(err) { return; }
+    if (isOn() || sample()) return;
+    for (const kind of Object.keys(LEGACY)) { const v = get(LEGACY[kind]); if (v && v !== '{}') put(LAST + kind, v); del(LEGACY[kind]); del(LEGACY[kind] + '.unsaved'); }
+  })();
+  const hasLast = () => !isOn() && !!get(LAST + cfg.page);
+  function restoreLast(){
+    const v = get(LAST + cfg.page); if (!v) return;
+    if (put(LEGACY[cfg.page], v)) { del(LAST + cfg.page); location.reload(); } else if (cfg.toast) cfg.toast('Browser storage is full, so the last session could not be restored');
+  }
+  // File ▸ Clear data from this browser…: removes everything Risk Studio keeps in this browser (all three pages share it):
+  // the open documents and their unsaved marks, scenarios, settings, custom apps and owners, imported templates and the
+  // remembered templates folder. Keys are matched by Risk Studio's own prefixes, so other sites' data and other apps on the
+  // same address are not touched. Files you saved are not touched. o: {what, name, unsaved, save: async () => true when saved}.
+  const OWN_PREFIXES = ['bowtie-studio.', 'decision-trees.', 'tabletop.', 'riskstudio.', 'risk-studio.'];
+  const OWN_DBS = ['bowtie-studio-templates', 'decision-trees-templates', 'tabletop-templates', 'risk-studio-templates'];
+  function clearAll(){
+    let keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch(err) {}
+    keys.filter(k => k && OWN_PREFIXES.some(p => k.startsWith(p))).forEach(del);
+    try { sessionStorage.clear(); } catch(err) {}
+    OWN_DBS.forEach(n => { try { indexedDB.deleteDatabase(n); } catch(err) {} });
+  }
+  function clearData(o){
+    o = o || {};
+    const done = () => { clearAll(); location.href = location.pathname + location.search; };
+    if (!cfg.openModal) { done(); return; }
+    const btns = [{label:'Cancel'}];
+    if (o.unsaved) btns.push({label:'Save first', go:async () => { let ok = false; try { ok = await o.save(); } catch(err) {} if (ok) done(); else if (cfg.toast) cfg.toast('Not saved, so nothing was cleared'); }});
+    btns.push({label:'Clear data', primary:true, go:done});
+    ask('Clear Risk Studio data from this browser?',
+      '<p>This removes everything Risk Studio keeps in this browser, on every page (Bowtie, Decision trees and Tabletop):</p>' +
+      '<ul><li>the diagram, trees and exercise you have open, and your scenarios</li><li>settings, custom applications, owners, and imported templates</li></ul>' +
+      (o.unsaved ? `<p><b>${o.name ? e(o.name) : 'The open ' + e(o.what || 'document')} has changes that are not saved to a file</b>, and they will be lost.</p>` : '') +
+      '<p class="hint">Files you saved or downloaded are not touched. Other sites and apps in this browser are not touched. The page reloads blank afterward.</p>', btns);
+  }
   // The set a scenario's bowtie belongs to: the set with the same top event (this also covers scenarios adopted from
   // standalone mode, a bowtie replaced by another set's, and scenario files), else the set it was started from.
   function setOf(bowtie){
@@ -741,7 +787,7 @@ const RS = (() => {
     for (const [id, s] of Object.entries(SETS)) if (top && s.top.toLowerCase() === top) return id;
     const w = active(); return w && own(SETS, w.seed) ? w.seed : '';
   }
-  return {HELP, setOf, sample, guard, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
+  return {HELP, setOf, sample, guard, clearData, hasLast, restoreLast, markOn, init, adoptCurrent, edited, isOn, active, key, read, save, create, switchTo, turnOn, turnOff, bundle, isBundle, importBundle, saveFile, openFile, renderBar, chooseMode, list:() => readList().list, remove, rename, SETS, LEGACY, PAGES};
 })();
 /*RS-SHARED-END*/
 'use strict';
@@ -4501,7 +4547,7 @@ const HELP = {
 <li><b>Right-click</b> a box (long press on a touch screen, or <kbd>Shift</kbd>+<kbd>F10</kbd> for the selected box) for a quick menu: implementation status, effectiveness, barrier type and owner on barriers; likelihood or severity and type on threats and consequences; add, move, duplicate, delete and edit text. Text, descriptions, references and applications stay in the side panel.</li>
 <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>\\</kbd> show or hide the panel · <kbd>?</kbd> this help</li></ul>
 <h4>Tips</h4>
-<ul><li>Your work saves automatically in this browser. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead. In Firefox, turn on <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b> to choose where each copy goes.</li>
+<ul><li>Your work is kept in this browser as you edit, but a new browser tab always opens blank (so a fresh download or another folder never shows old work). <b>File ▸ Restore last session</b> brings the last draft back. Use the disk button next to <b>File</b> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) to save a .json file you can share, and <b>File ▸ Open…</b> to load one. In Chrome and Edge, saving writes straight back to the file you opened or saved, <b>Save As…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) picks a new file, and <b>Auto-save every 5 minutes</b> in the File menu keeps that file up to date. Hover over the disk button to see the file name; an orange dot means unsaved changes. Other browsers download a copy instead. In Firefox, turn on <b>Settings ▸ General ▸ Files and Applications ▸ Always ask you where to save files</b> to choose where each copy goes. To start over, use <b>File ▸ Clear data from this browser…</b>: it removes what Risk Studio keeps in this browser (open documents, scenarios, settings, custom apps, owners, imported templates) after asking, offers <b>Save first</b> when there are unsaved changes, and reloads blank. Saved files are not touched.</li>
 <li>The <b>Show</b> section controls what appears on the boxes (and which columns appear in Table mode).</li>
 <li>Set where each application is hosted with its dropdown under <b>Applications</b> (shown when no box is selected). Options include the utility data center, the on-premise OT network, corporate or vendor cloud on Azure, AWS or Google Cloud, and SaaS. Vendor-operated apps get a dashed tag, cloud-hosted apps a cloud mark.</li>
 <li>On narrower screens the toolbar shortens its labels; hover a button for its full name.</li>
@@ -4845,6 +4891,8 @@ $('#file').addEventListener('change', e => {
 /* toolbar */
 // In end-to-end mode, File > New starts a new blank scenario (its trees and tabletop start empty too); the current
 // scenario is kept and stays in the scenario list.
+$('#bRestoreLast').onclick = () => RS.guard({what:'bowtie', name:D.title, unsaved:FILELINK.state.dirty, save:async () => { await FILELINK.save(); return !FILELINK.state.dirty; }, go:RS.restoreLast});
+$('#bClearData').onclick = () => RS.clearData({what:'bowtie', name:D.title, unsaved:FILELINK.state.dirty, save:async () => { await FILELINK.save(); return !FILELINK.state.dirty; }});
 $('#bNew').onclick = () => { const d = blankDiagram(); if (RS.isOn()) { startScenario(d, ''); return; } guardReplace(() => { mutate(() => { D = d; sel = null; }); FILELINK.detach(); fit(); toast('New diagram (Undo to get the old one back)'); }); };
 $('#bTemplates').onclick = openTemplates;
 $('#bSaveTpl').onclick = openSaveTemplate;
