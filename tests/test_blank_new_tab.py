@@ -21,7 +21,7 @@ async def main():
             assert stored[1] and 'Old' not in (stored[0] or ''), stored
             await pg.reload(); await pg.wait_for_timeout(300)   # reload keeps the tab's own work (blank here)
             await pg.click('#bFile'); assert await pg.is_visible('#bRestoreLast')
-            await pg.click('#bRestoreLast'); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(500)
+            await pg.click('#bRestoreLast'); await pg.wait_for_function("() => !localStorage.getItem('riskstudio.last.%s')" % last); await pg.wait_for_timeout(500)
             after = await pg.evaluate("[localStorage.getItem('%s') || '', localStorage.getItem('riskstudio.last.%s')]" % (key, last))
             print(name, 'restored', after[0][:40]); assert title in after[0] and after[1] is None, after
             await pg.click('#bFile'); assert not await pg.is_visible('#bRestoreLast')
