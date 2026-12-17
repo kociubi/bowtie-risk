@@ -10,8 +10,8 @@ async def main():
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1280, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        for url, items in [(APP_URL, ['New blank diagram', 'New from template…', 'Guided builder…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save as template…', 'Draft with AI…']),
-                           (DTREE_URL, ['New blank file', 'New from starter tree…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save tree as template…', 'Draft a tree with AI…'])]:
+        for url, items in [(APP_URL, ['New blank diagram', 'New from template…', 'Guided builder…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save as template…', 'Draft with AI…', 'Clear data from this browser…']),
+                           (DTREE_URL, ['New blank file', 'New from starter tree…', 'Open…', 'Download a copy…Ctrl+Shift+S', 'Save tree as template…', 'Draft a tree with AI…', 'Clear data from this browser…'])]:
             await pg.goto(url); await pg.wait_for_timeout(300)
             await pg.evaluate("localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(300)
             shown = lambda: pg.evaluate("!document.querySelector('#fileMenu .fpop').hidden")
@@ -28,7 +28,7 @@ async def main():
             async with pg.expect_download() as d: await pg.click('#bFileName')
             print('saved', (await d.value).suggested_filename)
             await pg.click('#editSeg [data-edit="0"]'); await pg.wait_for_timeout(200)
-            await pg.click('#bFile'); v = await visible(); print('view items', v); assert v == ['Open…', 'Download a copy…Ctrl+Shift+S']
+            await pg.click('#bFile'); v = await visible(); print('view items', v); assert v == ['Open…', 'Download a copy…Ctrl+Shift+S', 'Clear data from this browser…']
             await pg.keyboard.press('Escape')
             await pg.click('#editSeg [data-edit="1"]'); await pg.wait_for_timeout(200)
             over = await pg.evaluate("document.querySelector('header').scrollWidth - document.querySelector('header').clientWidth")

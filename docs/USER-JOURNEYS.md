@@ -13,13 +13,27 @@ Two rules hold on every page:
 flowchart TD
   O["Open a page<br/>(index.html, decision-tree.html, tabletop.html)"] --> M{"End-to-end<br/>mode on?"}
   M -- yes --> S["Show the open scenario's document<br/>(built from the bowtie on first visit)"]
-  M -- no --> A{"Saved in this browser?"}
-  A -- yes --> R["Reopen what you were working on"]
-  A -- "no (fresh browser)" --> B["Blank document:<br/>Untitled bowtie / one blank tree /<br/>New tabletop exercise"]
+  M -- no --> A{"New browser tab?"}
+  A -- "no (reload, or moving between pages)" --> R["Reopen what you were working on"]
+  A -- "yes" --> B["Blank document:<br/>Untitled bowtie / one blank tree /<br/>New tabletop exercise"]
   B --> C["File ▸ New from template… /<br/>New from starter tree… /<br/>New from starter exercise…, the builder, or Open…"]
 ```
 
 A fresh browser no longer shows three unrelated samples (a ransomware bowtie, a ransomware tree and the MDMS exercise). Every page starts blank, so what is on screen is always something you chose. The samples are one click away in each page's File menu.
+
+### Starting over: File ▸ Clear data from this browser…
+
+Every new browser tab opens blank in standalone mode, even when an earlier session left a draft (Chrome and Edge share one storage for every `file://` page, so a fresh download or a copy in another folder would otherwise show old work). The draft is kept: **File ▸ Restore last session** brings it back (it asks first if the page has unsaved changes). **File ▸ Clear data from this browser…** removes it for good. End-to-end scenarios are left alone.
+
+```mermaid
+flowchart TD
+  C["File ▸ Clear data from this browser…"] --> U{"Unsaved changes?"}
+  U -- yes --> W["Warn: Cancel / Save first / Clear data"]
+  U -- no --> W2["Confirm: Cancel / Clear data"]
+  W --> X
+  W2 --> X["Remove Risk Studio's keys and imported templates<br/>(other sites' data and saved files untouched)"]
+  X --> R["Reload: every page opens blank"]
+```
 
 ## 2. Replacing the document on a page
 
