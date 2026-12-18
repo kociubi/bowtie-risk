@@ -2,7 +2,7 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import *
 import asyncio, json
 from playwright.async_api import async_playwright
-# Experimental "Draft with AI" (copy and paste): prompt, reply parsing, building, and hostile replies on both pages.
+# "Draft with AI" (copy and paste): prompt, reply parsing, building, and hostile replies on both pages.
 EVIL = '<img src=x onerror=__pwn("ai")>'
 async def open_ai(pg, desc):
     await pg.click('#bFile'); await pg.click('#bAI'); await pg.wait_for_timeout(150)

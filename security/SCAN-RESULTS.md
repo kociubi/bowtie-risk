@@ -52,7 +52,7 @@ Same design as `index.html`: one file, the same Content Security Policy (no netw
 - Diagrams in local storage are not encrypted, so anyone using the same browser profile can read them. Don't store secrets in a diagram.
 - The two pages read each other's local storage to show links (the Bowtie page lists the response actions linked to a barrier; the decision tree page can link the bowtie open on the Bowtie page). Both treat that data as untrusted and check and escape it like an opened file.
 
-## 5. Tabletop planner (`tabletop.html`, experimental)
+## 5. Tabletop planner (`tabletop.html`)
 
 Same design as the other two pages: one file, the same Content Security Policy (no network access), no third-party code, data kept in local storage and saved `.tabletop.json` files. Scan of 2026-12-13 (ESLint as above, `build/tabletop.js`); the full browser suite (43 tests) passes.
 

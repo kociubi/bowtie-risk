@@ -42,7 +42,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | custom_templates | Custom templates on both pages: connect a (fake) folder, list only valid templates, save as template without name clashes, use one, decision tree actions merged by key, import and remove in browser storage, hostile names stay text |
 | save_and_autosave | Save, Save As, the file icon and auto-save on both pages (File System Access API faked), and the download fallback in other browsers |
 | global_search | Global search on both pages: grouped results, type chips, jump to item (diagram, table, another tree), highlight in diagram, library and starter adds, hostile text stays text |
-| ai_draft | Experimental copy-paste AI drafting on both pages: prompt content, replies with no or bad JSON, fenced replies, size caps, improve mode keeps settings and ratings, hostile replies stay text, Undo |
+| ai_draft | Copy-paste AI drafting on both pages: prompt content, replies with no or bad JSON, fenced replies, size caps, improve mode keeps settings and ratings, hostile replies stay text, Undo |
 | context_menu | Right-click menu on both pages: only in Diagram Edit, submenus set status/effectiveness/owner/likelihood and disruption/approval, add/delete with Undo, Shift+F10 and arrow keys, long press, hostile owner names stay text |
 | zoom_and_desc_toggle | Both pages: View / Edit keeps the zoom (Table fits again); the description Edit / Preview switch, remembered, double-click to edit, hostile Markdown stays inert |
 | download_fallback | Browsers without the save dialog (Firefox): "Download a copy…" label, a one-time note with the Firefox "Always ask" tip, on all three pages; Chrome keeps "Save As…" |

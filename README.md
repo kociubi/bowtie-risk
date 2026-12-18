@@ -1,6 +1,6 @@
 # Risk Studio
 
-Browser-based tools for analyzing risk and planning the response: **bowtie diagrams**, **incident decision trees** and (experimental) **tabletop exercise planning**. No install, no server, no dependencies and no network access: open `index.html` in a browser.
+Browser-based tools for analyzing risk and planning the response: **bowtie diagrams**, **incident decision trees** and **tabletop exercise planning**. No install, no server, no dependencies and no network access: open `index.html` in a browser.
 
 The tools share one look, one File menu and a switch at the top left of every page, and they link to each other: decision trees start from a bowtie's threats and consequences, and their response actions point back to the bowtie's barriers.
 
@@ -8,7 +8,7 @@ The tools share one look, one File menu and a switch at the top left of every pa
 |---|---|---|
 | **Bowtie** | `index.html` | Map how a risk event happens and how it is prevented and mitigated |
 | **Decision trees** | `decision-tree.html` | Decide which response measures to take during an incident, and in what order |
-| **Tabletop** (experimental) | `tabletop.html` | Plan a tabletop exercise for a cyber incident or a business continuity event from a bowtie and decision trees |
+| **Tabletop** | `tabletop.html` | Plan a tabletop exercise for a cyber incident or a business continuity event from a bowtie and decision trees |
 
 ## Standalone or end to end
 
@@ -80,7 +80,7 @@ For deciding which response measures to take during an incident and in what orde
 - Edit, View (filter actions, for example reversible and under 1 hour), Table (the action library as an editable register, with Excel export) and Walk through (step through a tree in an incident or tabletop exercise and export a timestamped decision log)
 - Save and open JSON (several trees per file), SVG and PNG export, light, dark and print themes
 
-## Tabletop exercise planner (experimental)
+## Tabletop exercise planner
 
 `tabletop.html` is for a facilitator who plans a tabletop exercise, for a cyber incident or business continuity, from a bowtie and its decision trees. It plans the exercise; running it live comes later, and the page may still change. The spec is in [docs/tabletop-planner-spec.md](docs/tabletop-planner-spec.md).
 
@@ -927,7 +927,7 @@ Each set links a bowtie to decision trees and a tabletop exercise (Risk Studio e
 
 ## Shared features
 
-- **Draft with AI** (experimental): the page writes a prompt for any chat AI (Copilot, ChatGPT, Gemini, Claude) and builds a bowtie, a decision tree or a whole tabletop exercise plan (from the linked bowtie's threat path and the linked trees' actions) from the pasted answer. The page itself stays offline.
+- **Draft with AI**: the page writes a prompt for any chat AI (Copilot, ChatGPT, Gemini, Claude) and builds a bowtie, a decision tree or a whole tabletop exercise plan (from the linked bowtie's threat path and the linked trees' actions) from the pasted answer. The page itself stays offline.
 - **Custom templates**: File ▸ Save as template, and a connected templates folder (see [custom-templates/README.md](custom-templates/README.md)) whose templates appear next to the built-in ones
 - Autosave in the browser, undo and redo, and in-app Help (`?`) on every page
 - Every new browser tab opens blank. **File ▸ Restore last session** brings back the draft that tab's page held last time; **File ▸ Clear data from this browser…** removes everything Risk Studio keeps in the browser (saved files are not touched)
