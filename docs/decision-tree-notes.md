@@ -84,7 +84,7 @@ Nothing below has been agreed with Ben as next work. The first group is from the
 - [ ] Confirm the approval levels (Responder, Incident lead, IT or OT manager, Executive, Executive plus regulator or legal) match how decisions escalate in Ben's organization. The spec raised this; it is ticked in the doc but no answer is recorded
 - [ ] The weighted score, if wanted after using the scales on real trees (decision 6)
 - [ ] PowerPoint export has been checked with python-pptx and a LibreOffice render, not in PowerPoint itself
-- [ ] `security/SCAN-RESULTS.md` header still says commit `d93bbd6` and "All 28 tests pass"; the suite now has 60 test files. Rerun the scan and refresh the header
+- [x] `security/SCAN-RESULTS.md` was rescanned on 2026-12-18 (section 8). Follow-up: two behavior tests (`e2e_mode`, `e2e_new_blank`) are intermittent; see that section
 - [ ] Two utility trees (remote disconnects, firmware rollout) rest on common practice, not a published playbook. Worth a review by someone in AMI operations
 
 ## How the tests work

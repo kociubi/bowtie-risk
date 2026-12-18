@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-16 (section 7: one document per page and cross-page hand-overs) · earlier: 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
+**Date:** 2026-12-18 (section 8: rescan and full test run at commit `f7180f7`) · earlier: 2026-12-16 (section 7: one document per page and cross-page hand-overs), 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -115,3 +115,21 @@ Design points checked by hand:
 |---|---|
 | test_tabletop_open_tree | A hand-over file with hostile strings in its title, actions, links and tree, a `__proto__` current tree and a non-object hand-over: **0 scripts executed**, the file is cleaned and the step is selected by id. **Pass.** |
 | test_blank_and_replace | Behavior test for blank start and the replace guard on all three pages. **Pass.** |
+
+## 8. Rescan and full test run (2026-12-18)
+
+Commit `f7180f7` (after the "Open blank in new tabs, Restore last session, Clear data" change). Same tools and versions as section 1; `npm audit` on `security/package-lock.json`: **0 known vulnerabilities**.
+
+| Page | Before | After | New findings, triaged |
+|---|---|---|---|
+| index.html | 336 | 339 | +3 detect-object-injection in the shared workspace code (`LEGACY[kind]`): keys come from `Object.keys(LEGACY)`, a constant table in the page. **No issue.** |
+| decision-tree.html | 104 | 107 | The same +3 in the shared code. **No issue.** |
+| tabletop.html | 106 | 111 | The same +3, plus +1 no-unsanitized/property (`fitPath()` sets `outerHTML` to the Path view drawing: every label and title in `pathSVG()` goes through `esc()` or `svgLines()`, which escapes; numbers are computed). +4 detect-object-injection: the `PLAY` constant table and numeric lane and row indexes in the Path view and timeline. **No issue.** |
+
+Also noted for completeness, present in earlier scans but not listed above: 2 `detect-non-literal-regexp` (index.html and decision-tree.html, the search highlighter). The pattern is a join of search terms that pass through `reEsc()` first, so it is a list of literal strings. **No issue.**
+
+**Tests:** the three full runs that opened the pages as `file://` URLs passed 58, 58 and 57 of the 60 tests, and which tests failed changed from run to run (`e2e_mode`, `e2e_new_blank`, `blank_new_tab`, `tabletop_open_tree`, `e2e_fresh_start`, `tabletop_handoff`, and once the security test `tabletop_security`, when a tampered-storage value did not arrive). None of these failures was a security finding.
+
+**Cause:** headless Chromium on `file://` pages. A minimal pair of pages with no Risk Studio code, one writing to `localStorage` and then navigating to the other, found the write missing or the storage empty on the next page in 6 of 80 navigations (2 to 8 of 60 or 80 in other configurations, with delays of 0 to 500 ms, a persistent profile and site isolation off), and 0 of 80 over `http://127.0.0.1`. The app already works around this with a short pause before it navigates (see `go()` in `shared/workspace.js`), which narrows the window but does not close it in headless Chromium. Whether a person using Chrome from disk can hit the same loss was not tested.
+
+**Fix, in a separate pull request:** the test suite serves the repository from a throwaway local server (`tests/_common.py`; `RS_TEST_FILE=1` restores `file://`). With it, two consecutive full runs passed 60 of 60, including all security tests; the two tests that count network requests ignore the local server's own address and still fail on any other.
