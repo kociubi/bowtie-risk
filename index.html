@@ -706,7 +706,14 @@ const RS = (() => {
     gm_derms:{top:'Unsafe or failed DER dispatch', area:'Grid modernization', trees:['derms_dispatch']},
     grid_scada:{top:'Loss of SCADA communications', area:'Grid modernization', trees:['scada_comms', 'ot']},
     grid_substation:{top:'Physical intrusion at a substation', area:'Grid modernization', trees:['grid_substation']},
-    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']}
+    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']},
+    dp_exfil:{top:'Sensitive data exfiltrated or exposed from the data platform', area:'Data platform', trees:['dp_exfil', 'pii']},
+    dp_misconfig:{top:'Misconfigured storage or access exposes lake data', area:'Data platform', trees:['dp_misconfig']},
+    dp_classification:{top:'Sensitive data held without classification or handling controls', area:'Data platform', trees:['dp_classification']},
+    dp_insider:{top:'Insider or compromised account misuses platform access', area:'Data platform', trees:['dp_insider', 'priv']},
+    dp_integrity:{top:'Corrupted or poisoned data drives wrong decisions', area:'Data platform', trees:['dp_integrity']},
+    dp_ransomware:{top:'Ransomware or destruction takes the data platform offline', area:'Data platform', trees:['dp_ransomware', 'ransomware']},
+    dp_privacy:{top:'Privacy or CEII regulatory violation from the data platform', area:'Data platform', trees:['dp_privacy']}
   };
   // Help tab text, shown on all three pages.
   const HELP = `
@@ -720,7 +727,7 @@ const RS = (() => {
 <li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
 <li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
 <li>Where the bowtie says systems are hosted (from the guided builder) shapes the exercise: a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject.</li>
-<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0 and grid modernization scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
+<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0, grid modernization and data platform scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
 <h4>Scenarios</h4>
 <ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
 <li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>

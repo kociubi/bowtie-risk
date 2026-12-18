@@ -22,7 +22,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | e2e_fresh_start | Turning end-to-end on in a fresh browser, from each page: the bowtie on screen becomes the first scenario, the bar and a toast show, the trees and the tabletop follow it |
 | e2e_menus_clickable | With the scenario bar showing, every File menu item and Scenario menu item is on top and clickable on all three pages |
 | e2e_new_blank | A new blank scenario (File > New on the Bowtie page, or Scenario > New scenario > Blank from any page) starts with a blank bowtie, one empty tree and an empty tabletop; replacing a bowtie renames its scenario; the unedited sample ransomware scenario is dropped when a real one starts, an edited one is kept |
-| e2e_sets | The sixteen end-to-end sets: templates, trees and exercises exist and agree, building blocks complete, every set builds a full exercise with player outputs free of facilitator-only text |
+| e2e_sets | The end-to-end sets (23, including the data platform ones): templates, trees and exercises exist and agree, building blocks complete, every set builds a full exercise with player outputs free of facilitator-only text |
 | e2e_security | Tampered scenario list and mode keys, hostile scenario names and scenario files; no script runs on any page |
 | security_xss | Opens a diagram with 400+ hostile strings in every field and walks every mode; no script may run |
 | security_csp_and_bad_files | Content Security Policy blocks network access; malformed and malicious files are rejected or cleaned |
