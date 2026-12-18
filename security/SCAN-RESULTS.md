@@ -128,11 +128,11 @@ Commit `f7180f7` (after the "Open blank in new tabs, Restore last session, Clear
 
 Also noted for completeness, present in earlier scans but not listed above: 2 `detect-non-literal-regexp` (index.html and decision-tree.html, the search highlighter). The pattern is a join of search terms that pass through `reEsc()` first, so it is a list of literal strings. **No issue.**
 
-**Tests:** 58 of 60 pass, including every security test above (`security_xss`, `security_csp_and_bad_files`, `security_tampered_storage`, `custom_apps_and_malicious_file`, `dtree_security`, `tabletop_security`, `e2e_security`, `tabletop_open_tree`). Two behavior tests fail and need a decision, not a security fix:
+**Tests:** 58 of 60 pass in a single full run, including every security test above (`security_xss`, `security_csp_and_bad_files`, `security_tampered_storage`, `custom_apps_and_malicious_file`, `dtree_security`, `tabletop_security`, `e2e_security`, `tabletop_open_tree`). Two behavior tests are intermittent, not security issues:
 
-| Test | Failure |
+| Test | What was seen |
 |---|---|
-| test_e2e_mode | Passes at `772bb6b`, fails after `4d378bf`. After starting an end-to-end scenario from a ransomware bowtie and renaming a tree, the Tabletop page opens the default MDMS exercise ("MDMS compromise: unauthorized remote disconnects") instead of the scenario's "Ransomware in corporate IT". |
-| test_e2e_new_blank | Fails at `772bb6b` as well (a click times out in the test), so it predates the 2026-12-17 change. |
+| test_e2e_mode | Repeated runs on a headless Chromium: 4 of 8 pass at `772bb6b` (before the 2026-12-17 change) and 0 of 8 at `f7180f7`; a later group of runs mixed passes and failures. It fails at a different step from run to run (the "Start a new scenario?" dialog, the Tabletop page showing the starter MDMS exercise with empty browser storage, a later bowtie label check). |
+| test_e2e_new_blank | 3 of 8 pass at `772bb6b` and 2 of 8 at `f7180f7`; a click times out. |
 
-The cause of both is not yet known; the test or the page may need to change.
+Both tests use fixed pauses after page loads and clicks, and Chromium can drop a storage write made as a `file://` page unloads (see the note on `go()` in `shared/workspace.js`). Waiting for the exercise to build, or pausing before navigating, did not make `test_e2e_mode` reliable, so the cause is not a single timing gap and no app bug has been confirmed. Treat both as unreliable until they are rewritten to wait on app state.
