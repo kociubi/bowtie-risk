@@ -1317,6 +1317,7 @@ for (const g of Object.keys(UTIL)) Object.assign(LIB[g], UTIL[g]);
 let KEY_DOM = null;
 const domainOf = key => {
   if (key.startsWith('h_')) return 'hosting';
+  if (key.startsWith('dp_')) return 'dataplat';
   if (!key.startsWith('u_')) return 'cyber';
   if (key.startsWith('u_gm_')) return 'gridmod';
   if (!KEY_DOM) { KEY_DOM = {}; const seen = {};
@@ -1326,8 +1327,8 @@ const domainOf = key => {
   }
   const d = KEY_DOM[key]; return d === 'gridmod' || d === 'util_other' ? d : 'ami';
 };
-const DOMAINS = {all:'All categories', cyber:'Cybersecurity', ami:'Electric Utility - AMI', gridmod:'Electric Utility - Grid Modernization', util_other:'Electric Utility - Other', hosting:'Hosting & cloud'};
-const CAT_DOM = {'Cybersecurity':'cyber', 'Electric Utility - AMI':'ami', 'Electric Utility - Grid Modernization':'gridmod', 'Electric Utility - Other':'util_other'};
+const DOMAINS = {all:'All categories', cyber:'Cybersecurity', ami:'Electric Utility - AMI', gridmod:'Electric Utility - Grid Modernization', util_other:'Electric Utility - Other', dataplat:'Enterprise Data Platform', hosting:'Hosting & cloud'};
+const CAT_DOM = {'Cybersecurity':'cyber', 'Electric Utility - AMI':'ami', 'Electric Utility - Grid Modernization':'gridmod', 'Electric Utility - Other':'util_other', 'Enterprise Data Platform':'dataplat'};
 const tplDom = t => CAT_DOM[t.cat] || 'other';
 const isUtilDom = dm => dm === 'ami' || dm === 'gridmod' || dm === 'util_other';
 /* ---------- AMI 2.0 / distributed intelligence & field interaction (keys u_) ---------- */
@@ -1509,7 +1510,7 @@ const ownerFor = (sys, h) => isVendor(h) ? (h === 'public_cell' ? 'Carrier (cont
 // Which system a barrier concerns, so its owner and wording follow that system's hosting.
 const BARRIER_SYS = {
   u_hes_ha:'hes', u_hes_monitor:'hes', u_ami_dr:'hes', u_offline_backup:'hes', u_staging_env:'hes', u_rollback_plan:'hes', u_ami_segmentation:'hes', u_vendor_sla:'hes',
-  u_edp_masking:'edp',
+  u_edp_masking:'edp', dp_storage_policy:'edp', dp_private_endpoints:'edp', dp_rbac_abac:'edp', dp_row_col_security:'edp', dp_query_guardrails:'edp', dp_auto_classify:'edp', dp_immutable_backup:'edp', dp_control_plane_protect:'edp', dp_kms_governance:'edp',
   u_dual_carrier:'backhaul', u_carrier_sla:'backhaul', u_carrier_priority:'backhaul', u_sim_mgmt:'backhaul', u_private_lte:'backhaul', u_backhaul_monitor:'backhaul', u_sunset_plan:'backhaul',
   u_mesh_redundancy:'nan', u_rf_design:'nan', u_range_extender:'nan', u_noncomm_report:'nan', u_device_health:'nan',
   u_di_sandbox:'apps', u_di_least_priv_api:'apps', u_di_canary:'apps', u_di_monitor:'apps', u_di_kill:'apps', u_di_rollback:'apps', u_di_signed_deploy:'apps', u_di_resource_monitor:'apps', u_di_license_mgmt:'apps',
@@ -1530,6 +1531,9 @@ const BARRIER_VARIANTS = {
   vuln_mgmt:{vendor:['Vendor vulnerability disclosure & pentest reports','O','ID.RA']},
   edr:{vendor:['Vendor-attested EDR coverage on hosted servers','O','DE.CM']},
   logging:{vendor:['Vendor logs streamed to utility SIEM','T','CIS 8 · DE.CM']},
+  dp_immutable_backup:{vendor:['Vendor-held immutable backups with utility-verified restore tests','O','CIS 11 · RC.RP']},
+  dp_private_endpoints:{vendor:['Private connectivity to the vendor data platform (no public path)','T','PR.IR']},
+  dp_control_plane_protect:{vendor:['Vendor admin access controls, break-glass and audit reports','O','PR.AA · GV.SC']},
   u_edp_masking:{cloud:['Purview / row-level security & masking in the data platform','T','PR.DS'], vendor:['Vendor data-platform masking & access reviews','O','PR.DS']},
   u_dual_carrier:{self:['Redundant private LTE core & spare radios','H','']},
   u_carrier_sla:{self:['Private LTE operations & maintenance contract','O','']},
@@ -1891,6 +1895,148 @@ const GM_LIKELY = {u_gm_connectivity:'likely', u_gm_missing_interval:'likely', u
   u_gm_theft_bypass:'likely', u_gm_billing_setup:'likely', u_gm_unbilled_premise:'likely', u_gm_analytics_fp:'possible', u_gm_settlement_data:'possible',
   u_gm_switch_error:'likely', u_gm_edi_failure:'possible', u_gm_profile_error:'possible', u_gm_supplier_data_breach:'unlikely', u_gm_lr_sample:'possible', u_gm_lr_data:'likely', u_gm_lr_method:'unlikely'};
 
+/* ---------- Enterprise data platform: data lake, lakehouse, data warehouse (keys dp_) ---------- */
+// Informed by CSA Cloud Controls Matrix (data security), NIST SP 800-53 / 800-188 (de-identification), NIST CSF 2.0,
+// CIS Controls v8 (3 data protection), NERC CIP-011 (BCSI) and common utility privacy practice. Hosting follows the "data platform" system.
+const DP = {
+  threats:{
+    dp_public_storage:['Misconfigured storage exposes lake data publicly','Public container, open bucket, anonymous endpoint or over-shared link',['dp_storage_policy','cspm','dp_private_endpoints','dp_access_logs']],
+    dp_overbroad_access:['Over-broad access to lake, lakehouse or warehouse tables','Broad groups, inherited grants or "everyone" roles on raw and curated zones',['dp_rbac_abac','dp_access_review','least_priv','dp_row_col_security']],
+    dp_service_principal:['Stolen service principal, access key or token','Pipeline, BI or notebook credential found in code, logs or a compromised host',['vault','key_rotation','secrets_scan','dp_managed_identity','cond_access']],
+    dp_analyst_cred:['Compromised analyst or admin account','Phished or password-sprayed user reaches query tools and storage',['mfa_phish','cond_access','pam','dp_session_controls']],
+    dp_bulk_export:['Bulk query or export of sensitive data','Mass SELECT, COPY, unload or download to a personal location',['dp_query_guardrails','dlp','dp_egress_control','dp_activity_monitoring']],
+    dp_insider_misuse:['Insider misuse of data platform access','Authorized user browses, copies or sells customer or usage data',['dp_activity_monitoring','dp_access_review','dp_purpose_limits','jml']],
+    dp_unclassified_data:['Sensitive data lands in the platform unclassified','PII, payment data, CEII or BCSI ingested without labels or masking',['dp_auto_classify','dp_classification_policy','dp_ingest_gates','u_edp_masking']],
+    dp_shadow_copies:['Uncontrolled copies of sensitive data (sandboxes, extracts, notebooks)','Data copied to dev, personal workspaces, spreadsheets or partner shares',['dp_sandbox_controls','dp_lineage','dlp','dp_data_sharing_governance']],
+    dp_pipeline_compromise:['Compromised ingestion pipeline or ETL / ELT job','Attacker changes job code, connectors or orchestrator to read or alter data',['dp_pipeline_cicd','change_mgmt','dp_managed_identity','dp_activity_monitoring']],
+    dp_data_poisoning:['Data poisoning or tampered source feed','Malicious or erroneous records in AMI, CIS or partner feeds corrupt analytics and models',['dp_source_validation','dp_data_quality','dp_immutable_raw','u_vee_est']],
+    dp_ml_abuse:['Model or notebook abuse (training-data leakage, prompt or code injection)','Analytics and ML tools expose or are steered into disclosing data',['dp_ml_governance','dp_sandbox_controls','dp_query_guardrails']],
+    dp_platform_vuln:['Unpatched query engine, connector or platform component','Vulnerable Spark / SQL engine, driver, JDBC / ODBC gateway or open-source library',['vuln_mgmt','patch','dp_platform_hardening','sbom']],
+    dp_ransomware:['Ransomware or destructive attack on the platform and its storage','Storage, metastore, catalog or cloud control plane encrypted or wiped',['dp_immutable_backup','dp_control_plane_protect','pam','edr']],
+    dp_vendor_platform:['Compromise at the platform vendor or a data-sharing partner','Managed-service operator, marketplace share or partner tenant is breached',['vendor_risk','dp_data_sharing_governance','dp_private_endpoints','dp_contract_security']],
+    dp_key_loss:['Encryption key lost, expired or exposed','Customer-managed key deleted, rotated badly or accessible to too many admins',['dp_kms_governance','key_rotation','dp_key_backup']],
+    dp_retention:['Data kept beyond retention or purpose','Old raw data, deleted-customer data and logs never purged',['dp_retention_policy','dp_catalog_inventory','dp_deletion_workflow']],
+    dp_crossborder:['Data stored or processed in the wrong region or by unapproved parties','Replication, backups or support access cross residency or contract limits',['dp_residency_controls','dp_contract_security','dp_catalog_inventory']],
+    dp_ceii:['Grid-sensitive data (CEII / BCSI) mixed with general analytics','Network topology, SCADA or substation data reachable by broad analytics users',['dp_ceii_zone','dp_classification_policy','dp_rbac_abac','u_ami_segmentation']]
+  },
+  prev:{
+    dp_storage_policy:['Block public access & storage account / bucket policy guardrails','T','CIS 3 · PR.DS'],
+    dp_private_endpoints:['Private endpoints only; no public network path to storage','T','PR.IR'],
+    dp_access_logs:['Storage and query access logging with alerting','T','CIS 8 · DE.CM'],
+    dp_rbac_abac:['Role- and attribute-based access control tied to classification','T','CIS 6 · PR.AA'],
+    dp_access_review:['Periodic access recertification for datasets and groups','P','PR.AA'],
+    dp_row_col_security:['Row-level security, column masking & dynamic data masking','T','PR.DS'],
+    dp_managed_identity:['Managed identities and short-lived tokens for pipelines','T','PR.AA'],
+    dp_session_controls:['Privileged session controls and just-in-time admin access','T','CIS 5 · PR.AA'],
+    dp_query_guardrails:['Query guardrails (row limits, approval for large exports, no direct download)','T','PR.DS'],
+    dp_egress_control:['Egress controls: restricted outbound endpoints and approved export paths','T','CIS 13 · PR.IR'],
+    dp_purpose_limits:['Purpose-based access and documented business justification','P','GV.PO'],
+    dp_auto_classify:['Automated data discovery and classification (PII, CEII, payment)','T','CIS 3 · ID.AM'],
+    dp_classification_policy:['Data classification policy and handling standard','O','GV.PO · CIS 3'],
+    dp_ingest_gates:['Ingestion gates: classify, mask or quarantine before landing','T','PR.DS'],
+    dp_sandbox_controls:['Governed sandboxes: no raw sensitive data, time-boxed, monitored','P','PR.DS'],
+    dp_lineage:['Data lineage and catalog tracking of copies','T','ID.AM'],
+    dp_data_sharing_governance:['Data-sharing governance: approvals, contracts, share inventory','O','GV.SC · PR.DS'],
+    dp_pipeline_cicd:['Pipeline code in version control with reviewed CI / CD','P','PR.PS'],
+    dp_source_validation:['Source authentication and schema / range validation at ingest','T','PR.DS'],
+    dp_data_quality:['Data-quality rules, anomaly detection and reconciliation','T','DE.AE'],
+    dp_immutable_raw:['Immutable raw zone (versioned, write-once) for replay','T','PR.DS · RC.RP'],
+    dp_ml_governance:['Model and notebook governance (approved libraries, data use review)','O','GV.OV'],
+    dp_platform_hardening:['Platform hardening baseline and network isolation of engines','P','CIS 4 · PR.PS'],
+    dp_control_plane_protect:['Protected cloud control plane (separate admin accounts, deletion locks)','T','PR.AA · PR.PS'],
+    dp_contract_security:['Contractual security, breach notice and audit rights','O','GV.SC'],
+    dp_kms_governance:['Key management governance: HSM / KMS, separation of duties','T','CIS 3 · PR.DS'],
+    dp_key_backup:['Protected key backup and recovery procedure','P','RC.RP'],
+    dp_retention_policy:['Retention schedule enforced by lifecycle rules','P','GV.PO'],
+    dp_catalog_inventory:['Data catalog and inventory of datasets, owners and regions','T','ID.AM'],
+    dp_deletion_workflow:['Verified deletion workflow (customer request and expiry)','P','PR.DS'],
+    dp_residency_controls:['Region and residency policy enforced by platform controls','T','GV.PO · PR.IR'],
+    dp_ceii_zone:['Separate CEII / BCSI zone with named-user access','T','CIP-011 · CIP-004']
+  },
+  mit:{
+    dp_activity_monitoring:['User and data-activity monitoring (UEBA on queries and exports)','T','CIS 8 · DE.CM'],
+    dp_immutable_backup:['Immutable, isolated backups of data, catalog and metastore','T','CIS 11 · RC.RP'],
+    dp_revoke_contain:['Rapid credential revoke, key rotation and access freeze playbook','P','RS.MI'],
+    dp_exposure_triage:['Data exposure triage: what, whose, how long (access log review)','P','RS.AN'],
+    dp_notification_playbook:['Breach / privacy notification playbook (customers, regulators, E-ISAC)','P','RS.CO'],
+    dp_reload_replay:['Replay from raw zone and rebuild of curated layers','P','RC.RP'],
+    dp_restatement:['Restate and notify consumers of corrected data','P','RC.CO'],
+    dp_model_rollback:['Model and report rollback / quarantine of affected outputs','P','RC.RP'],
+    dp_legal_hold:['Legal hold and forensic preservation of platform logs','P','RS.AN']
+  },
+  cons:{
+    dp_customer_breach:['Customer or usage data breach (PII, interval data)','critical',['dp_exposure_triage','dp_notification_playbook','credit_monitoring']],
+    dp_ceii_exposure:['Exposure of CEII / BCSI (grid-sensitive data)','critical',['dp_revoke_contain','dp_notification_playbook','dp_legal_hold']],
+    dp_privacy_penalty:['Privacy regulator fines and state AG actions','high',['dp_notification_playbook','legal','u_privacy_response']],
+    dp_reg_ceii:['NERC CIP / E-ISAC reporting and compliance findings','high',['u_reg_report','dp_legal_hold']],
+    dp_wrong_decisions:['Wrong operational or financial decisions from bad data','high',['dp_restatement','dp_model_rollback']],
+    dp_bill_impact:['Billing, settlement or regulatory reports based on bad data','high',['dp_restatement','u_billing_hold','u_reg_report']],
+    dp_platform_down:['Analytics, reporting and data feeds unavailable','high',['dp_reload_replay','dp_immutable_backup','bcp']],
+    dp_data_loss:['Permanent loss of historical data','critical',['dp_immutable_backup','dp_reload_replay']],
+    dp_contract_breach:['Contract breach with partners, customers or regulators','medium',['legal','dp_notification_playbook']],
+    dp_trust_loss:['Loss of customer and regulator trust','high',['comms_plan','dp_notification_playbook']]
+  },
+  esc:{
+    dp_shadow_data:['Unknown datasets and orphaned shares',['dp_catalog_inventory','dp_data_sharing_governance'],[['Quarterly share and dataset inventory review','P']]],
+    dp_admin_sprawl:['Too many platform and storage administrators',['dp_session_controls','pam','dp_access_review'],[['Break-glass only for storage admin','P']]],
+    dp_log_gap:['Platform logs not retained or not monitored',['dp_access_logs','dp_activity_monitoring'],[['Central SIEM onboarding for data platform logs','T']]],
+    dp_classification_drift:['Classification labels stale or inconsistent',['dp_auto_classify','dp_classification_policy'],[['Data owner attestation each year','P']]],
+    dp_team_turnover:['Data engineering staff turnover and tribal knowledge',['dp_pipeline_cicd','dp_catalog_inventory'],[['Runbooks and documented pipelines','P']]],
+    dp_speed_pressure:['Analytics delivery pressure bypasses controls',['dp_ingest_gates','dp_sandbox_controls'],[['Fast-lane approved patterns for new datasets','O']]],
+    dp_multi_cloud:['Multi-cloud and multi-tool sprawl',['dp_catalog_inventory','cspm'],[['Single policy layer across platforms','T']]]
+  }
+};
+for (const g of Object.keys(DP)) Object.assign(LIB[g], DP[g]);
+LIB_PRESETS.push(
+  ['Enterprise data platform (data lake / lakehouse / warehouse) holding AMI, customer and operational data','Sensitive data exfiltrated or exposed from the data platform','dataplat'],
+  ['Customer and meter data stored in the enterprise data lake','Misconfigured storage or access exposes lake data','dataplat'],
+  ['Sensitive data stored in the lakehouse and warehouse','Sensitive data held without classification or handling controls','dataplat'],
+  ['Analytics platform used by many analysts, engineers and vendors','Insider or compromised account misuses platform access','dataplat'],
+  ['Data platform ingesting AMI, MDMS, CIS and operational feeds','Corrupted or poisoned data drives wrong decisions','dataplat'],
+  ['Data platform running on cloud or vendor-managed infrastructure','Ransomware or destruction takes the data platform offline','dataplat'],
+  ['Customer and grid-sensitive data subject to privacy and CIP rules','Privacy or CEII regulatory violation from the data platform','dataplat']
+);
+const DP_TEMPLATES = (() => {
+  const P = i => LIB_PRESETS.length - 7 + i;
+  const cat = 'Enterprise Data Platform';
+  const sys = {edp:'ACI', mdms:'I', cis:'I'};
+  return [
+    {id:'dp_exfil', systems:sys, cat, name:'Bulk data exfiltration from the data platform', source:'Common practice; CSA CCM data security; MITRE ATT&CK Exfiltration tactic', preset:P(0),
+      threats:[['dp_service_principal',['vault','key_rotation','dp_managed_identity']],['dp_analyst_cred',['mfa_phish','cond_access','dp_session_controls']],['dp_bulk_export',['dp_query_guardrails','dp_egress_control','dlp']],['dp_insider_misuse',['dp_purpose_limits','dp_activity_monitoring']],['dp_pipeline_compromise',['dp_pipeline_cicd','dp_managed_identity']]],
+      cons:[['dp_customer_breach',['dp_exposure_triage','dp_notification_playbook','credit_monitoring']],['dp_ceii_exposure',['dp_revoke_contain','dp_legal_hold']],['dp_privacy_penalty',['dp_notification_playbook','legal']],['dp_trust_loss',['comms_plan']]],
+      esc:{dp_activity_monitoring:['dp_log_gap'],dp_session_controls:['dp_admin_sprawl']}},
+    {id:'dp_misconfig', systems:sys, cat, name:'Misconfigured storage or access exposes lake data', source:'Common cloud breach pattern; CSA Top Threats (misconfiguration); CIS cloud benchmarks', preset:P(1),
+      threats:[['dp_public_storage',['dp_storage_policy','dp_private_endpoints','dp_access_logs']],['dp_overbroad_access',['dp_rbac_abac','dp_access_review','dp_row_col_security']],['dp_shadow_copies',['dp_lineage','dp_data_sharing_governance','dp_sandbox_controls']],['dp_platform_vuln',['vuln_mgmt','dp_platform_hardening']]],
+      cons:[['dp_customer_breach',['dp_exposure_triage','dp_notification_playbook']],['dp_ceii_exposure',['dp_revoke_contain']],['dp_privacy_penalty',['dp_notification_playbook','legal']],['dp_contract_breach',['legal']]],
+      esc:{dp_storage_policy:['dp_multi_cloud'],dp_data_sharing_governance:['dp_shadow_data'],dp_access_review:['dp_admin_sprawl']}},
+    {id:'dp_classification', systems:sys, cat, name:'Sensitive data held without classification', source:'NIST SP 800-60 / CIS Control 3; common utility data governance practice', preset:P(2),
+      threats:[['dp_unclassified_data',['dp_auto_classify','dp_ingest_gates','u_edp_masking']],['dp_ceii',['dp_ceii_zone','dp_classification_policy']],['dp_shadow_copies',['dp_lineage','dp_sandbox_controls']],['dp_retention',['dp_retention_policy','dp_catalog_inventory','dp_deletion_workflow']],['dp_ml_abuse',['dp_ml_governance','dp_sandbox_controls']]],
+      cons:[['dp_customer_breach',['dp_exposure_triage','dp_notification_playbook']],['dp_ceii_exposure',['dp_revoke_contain','dp_notification_playbook']],['dp_privacy_penalty',['u_privacy_response','legal']],['dp_reg_ceii',['u_reg_report']]],
+      esc:{dp_auto_classify:['dp_classification_drift'],dp_ingest_gates:['dp_speed_pressure']}},
+    {id:'dp_insider', systems:sys, cat, name:'Insider or compromised account misuses platform access', source:'CERT insider threat guide; common practice', preset:P(3),
+      threats:[['dp_insider_misuse',['dp_purpose_limits','dp_activity_monitoring','jml']],['dp_analyst_cred',['mfa_phish','cond_access','dp_session_controls']],['dp_overbroad_access',['dp_access_review','dp_row_col_security','least_priv']],['dp_ml_abuse',['dp_ml_governance','dp_query_guardrails']]],
+      cons:[['dp_customer_breach',['dp_exposure_triage','dp_notification_playbook']],['dp_ceii_exposure',['dp_revoke_contain','dp_legal_hold']],['dp_privacy_penalty',['legal','dp_notification_playbook']],['dp_trust_loss',['comms_plan']]],
+      esc:{dp_access_review:['dp_admin_sprawl'],dp_activity_monitoring:['dp_log_gap']}},
+    {id:'dp_integrity', systems:sys, cat, name:'Corrupted or poisoned data drives wrong decisions', source:'Common data engineering practice; NIST AI RMF (data integrity themes)', preset:P(4),
+      threats:[['dp_data_poisoning',['dp_source_validation','dp_data_quality','dp_immutable_raw']],['dp_pipeline_compromise',['dp_pipeline_cicd','change_mgmt']],['dp_ml_abuse',['dp_ml_governance']],['dp_key_loss',['dp_kms_governance','dp_key_backup']]],
+      cons:[['dp_wrong_decisions',['dp_restatement','dp_model_rollback']],['dp_bill_impact',['dp_restatement','u_billing_hold']],['dp_data_loss',['dp_immutable_backup','dp_reload_replay']],['dp_trust_loss',['comms_plan']]],
+      esc:{dp_data_quality:['dp_team_turnover'],dp_pipeline_cicd:['dp_speed_pressure']}},
+    {id:'dp_ransomware', systems:sys, cat, name:'Ransomware or destruction of the data platform', source:'Common practice; ransomware on cloud data stores; CISA #StopRansomware guidance', preset:P(5),
+      threats:[['dp_ransomware',['dp_immutable_backup','dp_control_plane_protect','edr']],['dp_service_principal',['vault','dp_managed_identity']],['dp_analyst_cred',['mfa_phish','pam']],['dp_vendor_platform',['vendor_risk','dp_contract_security']],['dp_key_loss',['dp_kms_governance','dp_key_backup']]],
+      cons:[['dp_platform_down',['dp_reload_replay','dp_immutable_backup','bcp']],['dp_data_loss',['dp_immutable_backup']],['extortion',['ir_retainer','legal','insurance']],['dp_customer_breach',['dp_notification_playbook']]],
+      esc:{dp_immutable_backup:['backup_creds'],dp_control_plane_protect:['dp_admin_sprawl']}},
+    {id:'dp_privacy', systems:sys, cat, name:'Privacy or CEII violation from the data platform', source:'State privacy laws (e.g. CCPA / CPRA), NERC CIP-011, NISTIR 7628; common utility practice', preset:P(6),
+      threats:[['dp_unclassified_data',['dp_classification_policy','dp_auto_classify']],['dp_retention',['dp_retention_policy','dp_deletion_workflow']],['dp_crossborder',['dp_residency_controls','dp_contract_security']],['dp_vendor_platform',['dp_data_sharing_governance','vendor_risk']],['dp_ceii',['dp_ceii_zone','dp_rbac_abac']]],
+      cons:[['dp_privacy_penalty',['u_privacy_response','legal']],['dp_reg_ceii',['u_reg_report','dp_legal_hold']],['dp_contract_breach',['legal']],['dp_trust_loss',['comms_plan','dp_notification_playbook']]],
+      esc:{dp_catalog_inventory:['dp_shadow_data'],dp_classification_policy:['dp_classification_drift']}}
+  ];
+})();
+const DP_TCAT = {dp_public_storage:'process', dp_overbroad_access:'process', dp_service_principal:'people', dp_analyst_cred:'people', dp_bulk_export:'people', dp_insider_misuse:'people', dp_unclassified_data:'process', dp_shadow_copies:'process', dp_pipeline_compromise:'software', dp_data_poisoning:'software', dp_ml_abuse:'software', dp_platform_vuln:'software', dp_ransomware:'software', dp_vendor_platform:'third_party', dp_key_loss:'process', dp_retention:'process', dp_crossborder:'process', dp_ceii:'process'};
+const DP_CCAT = {dp_customer_breach:'privacy', dp_ceii_exposure:'privacy', dp_privacy_penalty:'legal', dp_reg_ceii:'legal', dp_wrong_decisions:'operational', dp_bill_impact:'financial', dp_platform_down:'operational', dp_data_loss:'operational', dp_contract_breach:'legal', dp_trust_loss:'reputational'};
+const DP_LIKELY = {dp_public_storage:'possible', dp_overbroad_access:'likely', dp_service_principal:'likely', dp_analyst_cred:'almost_certain', dp_bulk_export:'possible', dp_insider_misuse:'possible', dp_unclassified_data:'likely', dp_shadow_copies:'likely', dp_pipeline_compromise:'unlikely', dp_data_poisoning:'possible', dp_ml_abuse:'unlikely', dp_platform_vuln:'likely', dp_ransomware:'possible', dp_vendor_platform:'possible', dp_key_loss:'unlikely', dp_retention:'likely', dp_crossborder:'unlikely', dp_ceii:'possible'};
+for (const [k,c] of Object.entries(DP_TCAT)) LABEL_CAT.L[DP.threats[k][0]] = c;
+for (const [k,c] of Object.entries(DP_CCAT)) LABEL_CAT.R[DP.cons[k][0]] = c;
+
 const TEMPLATES = [
   {id:'ransomware', cat:'Cybersecurity', name:'Ransomware', source:'Common practice; consequences after the OSIsoft/Dragos bow-tie white paper',
     title:'Ransomware attack on corporate IT', hazard:LIB_PRESETS[0][0], top:LIB_PRESETS[0][1],
@@ -1996,7 +2142,7 @@ const TEMPLATES = [
     esc:{u_intrusion_detect:['u_alarm_flood'],u_spare_transformer:['u_vendor_lockin']}},
   {id:'pipeline', cat:'Process safety', name:'Pipeline loss of containment', source:'Generic process-safety example', builtin:'example'}
 ];
-TEMPLATES.push(...GM_TEMPLATES);
+TEMPLATES.push(...GM_TEMPLATES, ...DP_TEMPLATES);
 for (const t of TEMPLATES) for (const pr of LIB_PRESETS) if (pr[2] === 'util' && (LIB_PRESETS[t.preset] === pr || t.hazard === pr[0])) pr[2] = tplDom(t);
 for (const pr of LIB_PRESETS) if (pr[2] === 'util') pr[2] = 'ami';
 
@@ -2027,7 +2173,7 @@ const LIKELY = {
   u_di_malicious_app:'unlikely', u_di_marketplace_supply:'unlikely', u_di_app_manager:'unlikely', u_di_control_action:'unlikely', u_di_p2p:'unlikely', u_han_attack:'unlikely',
   u_ballistic:'rare'
 };
-Object.assign(LIKELY, GM_LIKELY);
+Object.assign(LIKELY, GM_LIKELY, DP_LIKELY);
 function libThreat(key){ const v = LIB.threats[key]; const t = mkThreat(v ? v[0] : key, v ? (LIKELY[key] || 'possible') : ''); if (v) { t.desc = describe('threats', key); t.key = key; } return t; }
 function libCons(key){ const v = LIB.cons[key]; const c = v ? mkCons(v[0], v[1]) : mkCons(key); if (v) { c.desc = describe('cons', key); c.key = key; } return c; }
 
@@ -2470,7 +2616,9 @@ const TEMPLATE_APPS = {
   supply:['saas','dev','remote','endpoint'], insider:['files','custdb','iam','siem'], ot:['hist','net','remote','scada','endpoint'],
   pipeline:[], ami_mdms_disconnect:['mdms','hes','cis'],
   gm_tlm:['mdms','gis','edp','oms'], gm_vvo:['oms','griddev','scada','mdms'], gm_ee:['eem','mdms','edp','cis'], gm_dr:['drms','aggregator','cis'],
-  gm_derms:['derms','aggregator','oms','scada'], gm_revenue:['mdms','cis','edp','meter'], gm_settlement:['settlement','mdms','cis'], gm_load_research:['lr','mdms','edp']
+  gm_derms:['derms','aggregator','oms','scada'], gm_revenue:['mdms','cis','edp','meter'], gm_settlement:['settlement','mdms','cis'], gm_load_research:['lr','mdms','edp'],
+  dp_exfil:['edp','iam','siem'], dp_misconfig:['edp','cloud','iam'], dp_classification:['edp','custdb','mdms'], dp_insider:['edp','iam','siem'],
+  dp_integrity:['edp','mdms','cis'], dp_ransomware:['edp','backup','cloud'], dp_privacy:['edp','custdb','cloud']
 };
 // Fill in tags for boxes that have none yet (apps undefined). Barriers inherit their row's tags when their own label says nothing.
 function tagApps(d, tplId){
@@ -4537,7 +4685,7 @@ const HELP = {
 <li>Switching between <b>View</b> and <b>Edit</b> keeps your zoom and position. Coming back from Table fits the diagram to the screen (or press <kbd>F</kbd> any time).</li>
 <li>Descriptions use Markdown. The <b>Edit</b> / <b>Preview</b> switch above the description box shows the formatted text instead of the editor, and it remembers your choice. Double-click the preview to edit again.</li><li>The <b>Bowtie / Decision trees / Tabletop</b> switch at the top left moves between the three tools. <b>Open in Bowtie</b> in the tabletop planner opens the exercise's bowtie here; if a different bowtie is open, you are asked first: Cancel, Save first or Replace.</li></ul>
 <h4>Build the diagram</h4>
-<ul><li><b>Start fast:</b> the page opens with a blank bowtie (or the one you were working on). Open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization and Electric Utility - Other.</li><li><b>One bowtie at a time:</b> New, a template, the builder and <b>Open…</b> replace the bowtie on screen (Undo brings it back). If it has changes that are not saved to a file, you are asked first: <b>Cancel</b>, <b>Save first</b> or <b>Replace</b>. Nothing is asked when there is nothing to lose: a blank bowtie, or one unchanged since you opened or saved it.</li>
+<ul><li><b>Start fast:</b> the page opens with a blank bowtie (or the one you were working on). Open the <b>File</b> menu. <b>New from template…</b> opens a ready-made bowtie. <b>Guided builder…</b> walks you through a scenario, where its systems are hosted, and which threats and consequences to include. Both are grouped by category: Cybersecurity, Electric Utility - AMI, Electric Utility - Grid Modernization, Electric Utility - Other and Enterprise Data Platform (data lake, lakehouse and warehouse: exfiltration, misconfiguration, data classification, insider misuse, data integrity, ransomware, privacy and CEII).</li><li><b>One bowtie at a time:</b> New, a template, the builder and <b>Open…</b> replace the bowtie on screen (Undo brings it back). If it has changes that are not saved to a file, you are asked first: <b>Cancel</b>, <b>Save first</b> or <b>Replace</b>. Nothing is asked when there is nothing to lose: a blank bowtie, or one unchanged since you opened or saved it.</li>
 <li><b>Your own templates:</b> <b>File ▸ Save as template…</b> saves the diagram as a reusable template. In the Templates list, <b>Connect templates folder…</b> (Chrome and Edge) lists every template in a folder you choose, such as the <code>custom-templates</code> folder in the repo or a shared team folder; <b>Import template files…</b> works in any browser. Built-in templates stay as they are.</li>
 <li><b>Add boxes:</b> use <b>+ Threat</b> and <b>+ Consequence</b> in the toolbar, or the dashed <b>+</b> buttons on the canvas. Select a box and the colored buttons at the top of the panel add a barrier (green), an escalation factor (amber), or another threat (blue) or consequence (red), and move, duplicate or delete it. The panel scrolls back to the top each time you pick a different box.</li>
 <li><b>Edit text:</b> double-click a box, or select it and press <kbd>Enter</kbd>. Every other field (description, likelihood, severity, type, owner, effectiveness, status, apps) is in the side panel.</li>
