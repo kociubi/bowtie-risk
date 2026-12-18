@@ -59,7 +59,7 @@ PRs 3 to 5 and the page-number commit change the Bowtie page, not the decision t
 
 ## What the page does today
 
-- **Trees:** 14 starter trees, grouped as Cybersecurity (ransomware, BEC or account takeover, customer data breach, privileged or cloud admin takeover, DDoS, compromised software update, insider data theft, public cloud storage exposure, OT compromise) and Electric Utility (AMI head-end outage, loss of SCADA comms, unauthorized remote disconnects, defective firmware rollout, substation physical intrusion). Only the BEC tree is prevention-side; the other 13 are mitigation-side.
+- **Trees:** 24 starter trees (this list was written for the first 14 and has not been updated), grouped as Cybersecurity (ransomware, BEC or account takeover, customer data breach, privileged or cloud admin takeover, DDoS, compromised software update, insider data theft, public cloud storage exposure, OT compromise) and Electric Utility (AMI head-end outage, loss of SCADA comms, unauthorized remote disconnects, defective firmware rollout, substation physical intrusion). Only the BEC tree is prevention-side; the other 13 are mitigation-side.
 - **Library:** 80 starter actions in `LIB`, pre-linked to Bowtie library barriers through `LIB_LINKS`. The bowtie library labels are embedded as `BT` (barriers, threats, consequences).
 - **Trees store:** name, side, domain (cyber or outage), root threat or consequence, linked bowtie, MTD, RTO, owner, description. Action nodes can carry a time box ("re-assess after 30 min").
 - **Modes:** Edit; View (filters by disruption, time, reversibility, approval, phase, evidence impact, bowtie barrier and a text search; non-matching actions dim); Table (the library as an editable register, with a read-only linked-barriers column); Walk through (step through a tree, export a timestamped decision log).
@@ -80,11 +80,11 @@ Nothing below has been agreed with Ben as next work. The first group is from the
 - [ ] Comparing an action's time to implement against the tree's RTO and MTD. Both are stored and mentioned in Help, but nothing compares them automatically *(inferred from the code)*
 
 **Open questions and follow-ups** *(inferred)*
-- [ ] More prevention-side trees: 13 of 14 starter trees are mitigation-side
+- [ ] More prevention-side trees: the split was last counted at 14 starter trees (13 mitigation-side); recount for the 24 now in the library
 - [ ] Confirm the approval levels (Responder, Incident lead, IT or OT manager, Executive, Executive plus regulator or legal) match how decisions escalate in Ben's organization. The spec raised this; it is ticked in the doc but no answer is recorded
 - [ ] The weighted score, if wanted after using the scales on real trees (decision 6)
 - [ ] PowerPoint export has been checked with python-pptx and a LibreOffice render, not in PowerPoint itself
-- [ ] `security/SCAN-RESULTS.md` header still says commit `d93bbd6` and "All 28 tests pass"; the suite now has 31 test files. Rerun the scan and refresh the header
+- [ ] `security/SCAN-RESULTS.md` header still says commit `d93bbd6` and "All 28 tests pass"; the suite now has 60 test files. Rerun the scan and refresh the header
 - [ ] Two utility trees (remote disconnects, firmware rollout) rest on common practice, not a published playbook. Worth a review by someone in AMI operations
 
 ## How the tests work

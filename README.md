@@ -40,7 +40,7 @@ The exercises adapt to where the bowtie says systems are hosted (set in the guid
    Each page shows one document at a time: New, a template and Open replace it, and ask first (Cancel, Save first or Replace) if it has changes that are not saved to a file.
 4. To keep all three pages on one scenario, click the mode button (Standalone) and turn on **End-to-end**, or pick **Start end-to-end →** on a template marked End-to-end set.
 
-Work autosaves in the browser. Use **File ▸ Save** to keep a JSON copy. `examples/` has sample screenshots and a sample presentation PDF. The key user journeys, with diagrams, are in [docs/USER-JOURNEYS.md](docs/USER-JOURNEYS.md).
+Work autosaves in the browser. Use the disk button next to **File** (or Ctrl+S) to save to a file, and **File ▸ Save As…** (Ctrl+Shift+S) to save a new copy. `examples/` has sample screenshots and a sample presentation PDF. The key user journeys, with diagrams, are in [docs/USER-JOURNEYS.md](docs/USER-JOURNEYS.md).
 
 ## Bowtie
 
@@ -94,6 +94,7 @@ For deciding which response measures to take during an incident and in what orde
 - **Draft with AI** (experimental): the page writes a prompt for any chat AI (Copilot, ChatGPT, Gemini, Claude) and builds a bowtie, a decision tree or a whole tabletop exercise plan (from the linked bowtie's threat path and the linked trees' actions) from the pasted answer. The page itself stays offline.
 - **Custom templates**: File ▸ Save as template, and a connected templates folder (see [custom-templates/README.md](custom-templates/README.md)) whose templates appear next to the built-in ones
 - Autosave in the browser, undo and redo, and in-app Help (`?`) on every page
+- Every new browser tab opens blank. **File ▸ Restore last session** brings back the draft that tab's page held last time; **File ▸ Clear data from this browser…** removes everything Risk Studio keeps in the browser (saved files are not touched)
 
 ## AI edition (Claude app)
 
