@@ -1,6 +1,6 @@
 # Tabletop exercise planner: spec
 
-Dec 13, 2026 · Status: version 1 built on the `experimental/tabletop-planner` branch (`tabletop.html`)
+Dec 13, 2026 · Status: version 1 built on the `experimental/tabletop-planner` branch (`tabletop.html`) · Design record: the open questions at the end were not all answered in the build
 
 A third page, `tabletop.html`, lets a facilitator plan a discussion-based tabletop exercise (cyber incident or business continuity) from a bowtie and its decision trees, and export the full exercise package. Live run comes later.
 
@@ -175,7 +175,7 @@ One exercise per file, saved as `*.tabletop.json` with `format: "tabletop"`, `ve
 | **Autosave, undo / redo, themes** (light, dark, print), Help (`?`) per area, global search (Ctrl+K) | Same. Autosave key `tabletop.v1`; search covers injects, questions and notes |
 | **Security**: strict Content Security Policy with no network, `esc()` / `md()` for all text, `normalize()` on every file read | Same. Every new field joins the hostile-string tests; the facilitator-only ground truth and notes are never written to player outputs, with a test that checks it |
 
-The AI edition can add "Ask Claude to draft injects" later; v1 stays offline like the other pages.
+The AI edition now adds Ask Claude for tabletop exercise plans (see the README); v1 itself stays offline like the other pages.
 
 ## Outputs
 

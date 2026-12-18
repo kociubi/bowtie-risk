@@ -91,7 +91,7 @@ The libraries and templates are constants in the page, so they work offline:
 | Bowtie (`index.html`) | Decision trees (`decision-tree.html`) |
 |---|---|
 | `LIB` (cyber threats, barriers with CIS v8 and NIST CSF 2.0 references, consequences, escalation factors) | `LIB` (rated response actions) and `LIB_LINKS` (which bowtie barriers each action supports) |
-| `UTIL`, `GM` (electric utility, AMI and grid modernization libraries) | `TEMPLATES` (fourteen starter trees) |
+| `UTIL`, `GM` (electric utility, AMI and grid modernization libraries) | `TEMPLATES` (the starter decision trees) |
 | `TEMPLATES`, `GM_TEMPLATES` (starter bowties) | `BT` (a copy of the bowtie library keys and labels, so links work with no bowtie open) |
 | `SYSTEMS`, `HOSTING_OPTS`, `BARRIER_VARIANTS`, `H_RULES` (hosting tailoring) | Rating scales: `DISR`, `TIME`, `REV`, `EVID`, `TIP`, `APPR`, `EFFORT`, `EFFECT`, `COST` |
 
@@ -317,7 +317,7 @@ flowchart LR
   T1 --> OUT["tests/out/<br/>screenshots, exports<br/>(git-ignored)"]
 ```
 
-- About forty-five tests cover layout, templates, the guided builder, hosting, filters, table mode, exports (SVG well-formedness, PNG, PDF, PowerPoint, Excel), save and autosave, the File menu, the decision tree page and its links, the tabletop planner (starter exercise, links, handoff, outputs), and the AI edition with a fake Claude runtime.
+- The 60 test files cover layout, templates, the guided builder, hosting, filters, table mode, exports (SVG well-formedness, PNG, PDF, PowerPoint, Excel), save and autosave, the File menu, the decision tree page and its links, the tabletop planner (starter exercise, links, handoff, outputs), and the AI edition with a fake Claude runtime.
 - End-to-end tests: `test_e2e_mode` (default standalone, adoption, new scenario versus replace, pages following the bowtie, switching, scenario files, back to standalone untouched, hosting additions, drafts, start links, shared code copies in step), `test_e2e_sets` (every set's template, trees and exercise exist and agree; building blocks complete; every set builds a full exercise whose objectives are all exercised and whose player outputs never carry the ground truth) and `test_e2e_security` (tampered scenario list and mode, hostile names, hostile scenario files).
 - Security tests put hostile strings in every field, open malicious files, tamper with localStorage and confirm that no script runs and the CSP blocks network requests.
 - Run everything with `python tests/run_all.py`, or name tests: `python tests/run_all.py dtree_link security_xss`. Set `CHROME_PATH` to use a specific Chromium. See [tests/README.md](../tests/README.md).
