@@ -2431,8 +2431,8 @@ const HELP = {
 <li><b>Back one step</b> undoes the last choice. <b>← Back to tree</b> or <kbd>Esc</kbd> returns to editing.</li></ul>`},
   'end-to-end':{title:'Standalone and end-to-end scenarios', body:RS.HELP}
 };
-const AI_HELP = `<h4>Draft a tree with AI (experimental)</h4><ul><li><b>File ▸ Draft a tree with AI…</b> writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI. This page never contacts the AI itself.</li><li>Copy the prompt, paste it into your AI, then paste its whole answer back and click <b>Add tree</b>. The answer is checked like an opened file and added as a new tree. Starter actions it names are reused from the library. Undo removes it.</li><li>Only paste what your organization allows in that AI tool.</li></ul>`;
-const GS_HELP = `<h4>Search (experimental)</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search every tree in this file (questions, answers, outcomes and notes), the action library, the starter actions and the starter trees.</li><li>Results are grouped: <b>In this file</b>, <b>Starter library</b>, <b>Starter trees</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a step opens its tree and flashes it. An action goes to where it is used, or to its Table row if no tree uses it. A starter action is added to this file's library. A starter tree opens the dialog at that card.</li></ul>`;
+const AI_HELP = `<h4>Draft a tree with AI</h4><ul><li><b>File ▸ Draft a tree with AI…</b> writes a prompt from your description for Copilot, ChatGPT, Gemini, Claude or any other chat AI. This page never contacts the AI itself.</li><li>Copy the prompt, paste it into your AI, then paste its whole answer back and click <b>Add tree</b>. The answer is checked like an opened file and added as a new tree. Starter actions it names are reused from the library. Undo removes it.</li><li>Only paste what your organization allows in that AI tool.</li></ul>`;
+const GS_HELP = `<h4>Search</h4><ul><li>Click <b>🔍</b> or press <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd> to search every tree in this file (questions, answers, outcomes and notes), the action library, the starter actions and the starter trees.</li><li>Results are grouped: <b>In this file</b>, <b>Starter library</b>, <b>Starter trees</b>, then by type. Click a type chip to see only that type.</li><li>Choosing a step opens its tree and flashes it. An action goes to where it is used, or to its Table row if no tree uses it. A starter action is added to this file's library. A starter tree opens the dialog at that card.</li></ul>`;
 function openHelp(which){
   let cur = which || (!$('#walk').hidden ? 'present' : mode);
   if (!own(HELP, cur)) cur = 'edit';
@@ -3138,7 +3138,7 @@ function takeHandoff(p){
 applyHash();
 window.addEventListener('hashchange', applyHash);
 window.__dtree = { get data(){ return D; }, exportSVGString, select, doAct, setMode, togglePanel, openWalk, addTemplate, TEMPLATES };
-/* ============================== global search (experimental) ============================== */
+/* ============================== global search ============================== */
 // A search popup (🔍 button, Ctrl+K or /). The page supplies the items; results are grouped by section, then by type.
 // cfg: collect() -> [{sec, kind, color, label, crumb, fields:[[name, text], ...], go, pick()}], kinds: {kind: plural title}, secs: [section order],
 //      footer(results) -> html, onFooter(el), placeholder

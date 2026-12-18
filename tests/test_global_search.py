@@ -2,7 +2,7 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import *
 import asyncio
 from playwright.async_api import async_playwright
-# Experimental global search (🔍 / Ctrl+K / '/') on both pages: grouped results, chips, jumping, highlight, hostile text.
+# global search (🔍 / Ctrl+K / '/') on both pages: grouped results, chips, jumping, highlight, hostile text.
 EVIL = '<img src=x onerror=__pwn("gs")>'
 async def main():
     async with async_playwright() as p:

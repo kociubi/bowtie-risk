@@ -11,7 +11,7 @@ flowchart LR
   subgraph Repo["Repository"]
     IDX["index.html<br/>Bowtie page"]
     DT["decision-tree.html<br/>Decision trees page"]
-    TT["tabletop.html<br/>Tabletop planner<br/>(experimental)"]
+    TT["tabletop.html<br/>Tabletop planner"]
     AIE["ai-edition/<br/>build.py + src/"]
     TESTS["tests/<br/>Playwright suite"]
     SEC["security/<br/>ESLint security scan"]
@@ -47,7 +47,7 @@ flowchart LR
 |---|---|---|---|
 | Bowtie | `index.html` | about 4,800 lines | Bowtie diagrams: templates, guided builder, hosting tailoring, table register, presentation |
 | Decision trees | `decision-tree.html` | about 2,600 lines | Incident response trees built from a shared, rated action library |
-| Tabletop (experimental) | `tabletop.html` | about 2,000 lines | Plans a tabletop exercise from a bowtie and decision trees: setup, scenario, inject timeline, decision points, return to operations, evaluation, outputs |
+| Tabletop | `tabletop.html` | about 2,000 lines | Plans a tabletop exercise from a bowtie and decision trees: setup, scenario, inject timeline, decision points, return to operations, evaluation, outputs |
 
 The scenario workspace code (`RS`, section 4) is the one piece all three pages share. It lives in `shared/workspace.js` and `shared/workspace.css`, and `python tools/sync_shared.py` copies it into each page between `RS-SHARED` and `RS-CSS` markers, so the pages stay single files. `tests/test_e2e_mode.py` fails if a copy is out of date.
 
