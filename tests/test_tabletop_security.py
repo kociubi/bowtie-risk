@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, CHROME, out, SAMPLE
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import LOCAL_BASE, NO_FS_API, TABLETOP_URL, CHROME, out, SAMPLE
 import asyncio, json, zipfile, re
 from playwright.async_api import async_playwright
 # Tabletop planner: hostile strings in every field (exercise file, linked bowtie and trees), hostile ids and paths,
@@ -16,7 +16,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1400, 'height':900}); await ctx.add_init_script(SAMPLE); await ctx.add_init_script(NO_FS_API); pg = await ctx.new_page(); errs = []; reqs = []; msgs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(('file:', 'data:', 'blob:')) else None); pg.on('console', lambda m: msgs.append(m.text))
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(('file:', 'data:', 'blob:') + ((LOCAL_BASE,) if LOCAL_BASE else ())) else None); pg.on('console', lambda m: msgs.append(m.text))
         await pg.add_init_script(INIT)
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(300)
         boot = await pg.evaluate("() => [window.__hits, __tabletop.X.title]"); print('tampered storage boot', boot); assert boot[0] == [] and boot[1].startswith('MDMS')

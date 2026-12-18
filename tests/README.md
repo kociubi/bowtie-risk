@@ -12,6 +12,7 @@ python tests/run_all.py table_mode security_xss   # just these
 
 A test fails if it raises, exits non-zero, reports page errors, or (XSS test) any injected script runs.
 The pages open blank when nothing is saved. Tests that expect the samples (the ransomware bowtie and tree, the MDMS exercise) add `SAMPLE` from `_common.py` as an init script; it sets `localStorage riskstudio.start = 'sample'`.
+The tests serve the pages over `http://127.0.0.1` from a throwaway local server (`_common.py`), because headless Chromium lost a localStorage write in about 5% of `file://` page changes (0 of 80 over http), which made tests that change pages pass only some of the time. The two security tests that count network requests ignore the local server's own address and still fail on a request to anywhere else. Set `RS_TEST_FILE=1` to open the pages as `file://` URLs, as people do; expect an occasional failure in the tests that change pages.
 Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP` (or `DTREE_APP` for the decision tree page, `TABLETOP_APP` for the tabletop planner) to test another copy of the app.
 
 | Test | What it covers |

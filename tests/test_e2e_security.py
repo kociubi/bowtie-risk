@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import LOCAL_BASE, NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out
 import asyncio, json
 from playwright.async_api import async_playwright
 # End-to-end mode security: tampered scenario list and mode keys, hostile scenario names, hostile documents inside a
@@ -11,7 +11,7 @@ async def main():
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1500, 'height':900}); await ctx.add_init_script(NO_FS_API); await ctx.add_init_script(INIT)
         pg = await ctx.new_page(); errs = []; reqs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(('file:', 'data:', 'blob:')) else None)
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(('file:', 'data:', 'blob:') + ((LOCAL_BASE,) if LOCAL_BASE else ())) else None)
         await pg.goto(APP_URL); await pg.wait_for_timeout(200)
         # tampered list: hostile names and seeds, bad ids, a prototype key, duplicates, wrong types
         good = 'wabcdef12345'
