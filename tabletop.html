@@ -801,7 +801,14 @@ const RS = (() => {
     gm_derms:{top:'Unsafe or failed DER dispatch', area:'Grid modernization', trees:['derms_dispatch']},
     grid_scada:{top:'Loss of SCADA communications', area:'Grid modernization', trees:['scada_comms', 'ot']},
     grid_substation:{top:'Physical intrusion at a substation', area:'Grid modernization', trees:['grid_substation']},
-    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']}
+    gm_dr:{top:'DR event fails to deliver the load reduction', area:'Grid modernization', trees:['dr_event']},
+    dp_exfil:{top:'Sensitive data exfiltrated or exposed from the data platform', area:'Data platform', trees:['dp_exfil', 'pii']},
+    dp_misconfig:{top:'Misconfigured storage or access exposes lake data', area:'Data platform', trees:['dp_misconfig']},
+    dp_classification:{top:'Sensitive data held without classification or handling controls', area:'Data platform', trees:['dp_classification']},
+    dp_insider:{top:'Insider or compromised account misuses platform access', area:'Data platform', trees:['dp_insider', 'priv']},
+    dp_integrity:{top:'Corrupted or poisoned data drives wrong decisions', area:'Data platform', trees:['dp_integrity']},
+    dp_ransomware:{top:'Ransomware or destruction takes the data platform offline', area:'Data platform', trees:['dp_ransomware', 'ransomware']},
+    dp_privacy:{top:'Privacy or CEII regulatory violation from the data platform', area:'Data platform', trees:['dp_privacy']}
   };
   // Help tab text, shown on all three pages.
   const HELP = `
@@ -815,7 +822,7 @@ const RS = (() => {
 <li><b>Decision trees</b> always link the scenario's bowtie. The first time you open them, they are built for you: the set's trees for an end-to-end set, otherwise the starter trees whose root is a threat or consequence in the bowtie.</li>
 <li><b>Tabletop</b> always uses the scenario's bowtie and trees. The first time you open it, the exercise is built for you: the set's ready-made exercise, otherwise a draft with objectives, roles, modules, draft injects along the threat path, decision points from the trees and return-to-operations gates. Change the bowtie or trees and the exercise follows; the threat path, barrier play states and decision point links are kept by key.</li>
 <li>Where the bowtie says systems are hosted (from the guided builder) shapes the exercise: a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject.</li>
-<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0 and grid modernization scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
+<li><b>End-to-end sets</b> are marked in the Bowtie page's templates: cybersecurity, AMI, AMI 2.0, grid modernization and data platform scenarios, each with its bowtie, decision trees and a ready-made exercise.</li></ul>
 <h4>Scenarios</h4>
 <ul><li>Switch scenarios with the list in the bar; all pages follow, including other open tabs.</li>
 <li><b>Scenario ▾</b> also has Rename, <b>Save scenario file…</b> (one <code>.scenario.json</code> file with all three documents), <b>Open scenario file…</b>, Delete and Switch to standalone. Each page's own File menu still saves just that page's document.</li>
@@ -2606,6 +2613,171 @@ const EXERCISES = {
         {at:'T+2:30', t:'Six weeks of changes', x:'Forensics finds changes going back six weeks, affecting about 2,000 accounts. Some customers paid inflated bills.', to:['billing', 'legal', 'comms'], exp:'Players plan re-billing, refunds and customer notices.', obj:['data', 'public'], link:['u_complaints']},
         {dec:'return', at:'T+3:00'}]}],
     rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['30d', 'HES-to-MDMS reconciliation, integration account activity', 'Containment (module 2)'], customer:'Affected customers get corrected bills, refunds and an explanation.', exit:'Reconciliation alarms in place; integration account rebuilt with least privilege; corrections complete.'}},
+
+  dp_exfil:{title:'Bulk data exfiltration from the enterprise data platform', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how security, the data platform team, privacy and legal respond when large amounts of customer and meter data leave the data platform: spotting the export, cutting access, scoping what was taken and deciding who must be told.',
+    apps:'Enterprise data platform (lake, lakehouse, warehouse), MDMS and CIS feeds, identity provider, SIEM', notes:'Out of scope: the source systems themselves (MDMS, CIS).',
+    narrative:'The cloud provider sends an automated alert about unusually large data transfers out of the data platform\'s storage account overnight.',
+    truth:'A pipeline service principal key leaked in a code repository two weeks ago. The attacker used it to copy raw customer, interval and billing tables to an external cloud account, over four nights, in chunks small enough to stay under export alerts. Customer names, addresses, account numbers and interval data are in the copied tables.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'privacy', 'legal', 'comms', 'billing', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'public', 'gates'],
+    targets:[['Data platform access control', 'edp', '1d', '', '7d', 'ciso']],
+    path:{threats:['dp_service_principal', 'dp_bulk_export'], consequences:['dp_customer_breach', 'dp_privacy_penalty']}, play:{dp_managed_identity:'fails', dp_egress_control:'fails', dp_activity_monitoring:'degraded', dp_query_guardrails:'degraded'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Large transfers out of storage', x:'An automated cloud alert reports 2 TB copied from the data lake storage account to an unknown destination over the past four nights.', to:['cloud_admin', 'ir_lead'], exp:'Team checks which identity made the copies and whether the transfers were approved.', obj:['detect'], d:'ticket', link:['dp_customer_breach']},
+        {at:'T+0:30', t:'The identity is a pipeline service principal', x:'The copies were made by a service principal used by a nightly pipeline. The pipeline itself ran normally. The copies came from an address outside the utility.', to:['ir_lead', 'ciso'], exp:'Team treats the credential as compromised and starts an incident.', obj:['detect', 'evidence'], d:'document'},
+        {dec:'declare', at:'T+0:45', tree:'dp_exfil'}]},
+      {name:'Containment and scoping', start:'T+1:00', items:[
+        {at:'T+1:00', q:'How do we cut access without breaking the nightly feeds?', auth:'ciso', tree:'dp_exfil', factors:[[0, 'rto']], free:'Pipelines that use the same identity; billing feeds due tonight; whether the attacker will notice', obj:['contain']},
+        {at:'T+1:30', q:'How do we preserve logs and work out what was taken?', auth:'ir_lead', tree:'dp_exfil', free:'Storage and query logs retention; who can read them; legal hold', obj:['evidence']},
+        {at:'T+2:00', t:'What was in the tables', x:'The copied tables hold names, service addresses, account numbers and 15-minute interval data for about 600,000 customers. Some tables include payment-assistance flags.', to:['privacy', 'legal', 'ciso'], exp:'Players name the notification duties and the data that raises the stakes.', obj:['report'], d:'document', link:['dp_privacy_penalty']},
+        {dec:'report', at:'T+2:15'}]},
+      {name:'Notification and prevention', start:'T+2:45', items:[
+        {inj:'media', at:'T+2:45', x:'A reporter asks whether customer usage data has been stolen, citing a post on a data-leak forum.'},
+        {at:'T+3:15', q:'What do we change so a leaked key cannot do this again?', auth:'exec', free:'Managed identities; egress controls; secret scanning; export guardrails', opts:[['Move pipelines to managed identities and restrict outbound destinations'], ['Rotate keys more often and add alerting']], obj:['gates', 'public']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['90d', 'Storage and query logs, outbound transfers, identity sign-ins', 'Containment (module 2)'], customer:'Affected customers get a notice, credit monitoring where required and a contact line.', exit:'All exposed credentials rotated; egress controls in place; notifications complete.'}},
+
+  dp_misconfig:{title:'Misconfigured storage exposes data lake contents', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how the data platform team, security and privacy respond when a storage container or shared dataset turns out to be open to the internet: closing it, finding who accessed it and deciding on notification.',
+    apps:'Enterprise data platform, cloud storage, data sharing, CSPM, SIEM', notes:'Out of scope: the cloud provider\'s own platform security.',
+    narrative:'A security researcher emails the utility\'s security mailbox saying a storage URL returns customer files without a login.',
+    truth:'A data engineer enabled anonymous read on a container while testing a partner extract eleven weeks ago and never turned it off. The container holds raw meter reads, customer contact files and a partner export. Access logs are kept for only 30 days.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'privacy', 'legal', 'comms', 'vendor_mgr', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'public', 'gates'],
+    targets:[['Data platform storage', 'edp', '1d', '', '7d', 'cloud_admin']],
+    path:{threats:['dp_public_storage', 'dp_shadow_copies'], consequences:['dp_customer_breach', 'dp_privacy_penalty']}, play:{dp_storage_policy:'fails', dp_access_logs:'degraded', dp_lineage:'fails', dp_data_sharing_governance:'degraded'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Researcher report', x:'A researcher says a link returns files from the utility\'s storage account with no sign-in, and includes a list of file names.', to:['ir_lead', 'cloud_admin'], exp:'Team verifies the report and finds the container before replying.', obj:['detect'], d:'email', link:['dp_customer_breach']},
+        {at:'T+0:20', t:'The container is open to everyone', x:'The container allows anonymous read. It holds raw meter reads, customer contact files and a partner export.', to:['cloud_admin', 'ciso'], exp:'Team closes public access and starts an incident.', obj:['detect', 'contain'], d:'ticket'},
+        {dec:'declare', at:'T+0:45', tree:'dp_misconfig'}]},
+      {name:'Scoping', start:'T+1:00', items:[
+        {at:'T+1:00', q:'Do we close the container now, and how do we keep the evidence?', auth:'ciso', tree:'dp_misconfig', free:'Snapshot first or close first; who depends on the container; log retention', obj:['contain', 'evidence']},
+        {at:'T+1:40', t:'Logs only go back 30 days', x:'The container has been open for eleven weeks but access logs only cover the last 30 days. Thirty-one unknown addresses read files in that window.', to:['ir_lead', 'privacy'], exp:'Players decide how to treat the period with no logs.', obj:['evidence', 'report'], d:'document', link:['dp_privacy_penalty']},
+        {dec:'report', at:'T+2:15'}]},
+      {name:'Prevention', start:'T+2:45', items:[
+        {inj:'regulator', at:'T+2:45'},
+        {at:'T+3:15', q:'What guardrail stops this from happening again?', auth:'exec', tree:'dp_misconfig', free:'Block public access at the account level; policy as code; sharing approvals', opts:[['Block public access by policy for all storage accounts'], ['Review containers quarterly']], obj:['gates', 'public']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['90d', 'Storage access logs, public-access policy alerts, researcher mailbox', 'Containment (module 2)'], customer:'Affected customers are notified as the law requires.', exit:'Public access blocked by policy; log retention extended; sharing inventory complete.'}},
+
+  dp_classification:{title:'Sensitive data found in the platform without classification', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how data owners, privacy, security and legal respond when an audit finds sensitive data (payment data, CEII or personal data) sitting unlabeled in the data platform and open to many users.',
+    apps:'Enterprise data platform, data catalog, classification tooling, MDMS and CIS feeds', notes:'Out of scope: how the data was originally collected.',
+    narrative:'An internal audit reports that a lakehouse sandbox contains files that look like payment data and substation network diagrams.',
+    truth:'A project team loaded a vendor extract that included full payment card numbers, and an engineer copied substation one-line diagrams into the same workspace for a modeling project. Neither dataset was classified. About 120 users have read access.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'privacy', 'legal', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'data', 'gates'],
+    targets:[['Sensitive datasets', 'edp', '3d', '', '14d', 'privacy']],
+    path:{threats:['dp_unclassified_data', 'dp_ceii'], consequences:['dp_ceii_exposure', 'dp_privacy_penalty']}, play:{dp_auto_classify:'fails', dp_ingest_gates:'fails', dp_ceii_zone:'fails', dp_classification_policy:'degraded'},
+    modules:[
+      {name:'Finding', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Audit finding', x:'Internal audit lists two datasets in a sandbox: files with 16-digit numbers and diagrams labeled with substation names.', to:['privacy', 'ciso'], exp:'Team confirms what the datasets contain before deciding how serious this is.', obj:['detect'], d:'document', link:['dp_ceii_exposure']},
+        {at:'T+0:30', t:'Who can read them', x:'About 120 users and three service accounts can read the workspace. Query logs show 14 users opened the files in the last month.', to:['cloud_admin', 'ir_lead'], exp:'Team treats this as a possible incident.', obj:['detect', 'evidence'], d:'ticket'},
+        {dec:'declare', at:'T+1:00', tree:'dp_classification'}]},
+      {name:'Containment', start:'T+1:15', items:[
+        {at:'T+1:15', q:'How do we lock down the data without deleting evidence?', auth:'ciso', tree:'dp_classification', free:'Quarantine versus delete; whether the sandbox users need the rest of the workspace; legal hold', obj:['contain', 'evidence']},
+        {at:'T+1:45', q:'Who needs to know about the substation diagrams?', auth:'legal', tree:'dp_classification', free:'CEII and BCSI handling duties; the compliance team; the people who opened the files', obj:['report']},
+        {dec:'report', at:'T+2:15'}]},
+      {name:'Fix', start:'T+2:45', items:[
+        {at:'T+2:45', t:'Scan finds more', x:'A classification scan of the whole lakehouse finds 40 more tables with unlabeled personal data and one more with grid topology.', to:['privacy', 'cloud_admin'], exp:'Players plan labeling, masking and ownership for the rest.', obj:['data'], d:'document'},
+        {at:'T+3:15', q:'What gate stops unclassified data from landing again?', auth:'exec', free:'Ingest gates; mandatory data owner; fast lane for approved patterns', opts:[['Scan and label at ingest; quarantine unknown data'], ['Rely on data owners to classify after loading']], obj:['gates']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['90d', 'Classification scan results, access to sensitive zones', 'Containment (module 2)'], customer:'If personal data was misused, affected people are notified as the law requires.', exit:'Sensitive data labeled, masked or moved; ingest gate in place; owners named.'}},
+
+  dp_insider:{title:'Insider or compromised account misuses data platform access', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how security, HR, legal and the data platform team respond when an analyst account is pulling far more data than its job needs, and it is not clear whether the person or an attacker is behind it.',
+    apps:'Enterprise data platform, identity provider, UEBA, HR systems', notes:'Out of scope: criminal investigation procedures.',
+    narrative:'The behavior analytics tool flags an analyst who queried every customer\'s interval data in one evening.',
+    truth:'The analyst\'s account was phished three days ago, and the attacker is querying data with a legitimate session. The analyst was also about to leave for a competitor, so the first reaction inside the team is that the person is stealing data.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'hr', 'legal', 'privacy', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'public', 'gates'],
+    targets:[['Data platform access', 'edp', '1d', '', '7d', 'ciso']],
+    path:{threats:['dp_insider_misuse', 'dp_analyst_cred'], consequences:['dp_customer_breach', 'dp_trust_loss']}, play:{dp_purpose_limits:'fails', dp_activity_monitoring:'holds', dp_session_controls:'fails', dp_access_review:'degraded'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Unusual query volume', x:'Behavior analytics shows one analyst ran queries over all interval tables between 8 and 11 pm and exported results to a personal storage link.', to:['ir_lead', 'cloud_admin'], exp:'Team checks the session and the export path before contacting the analyst.', obj:['detect'], d:'ticket', link:['dp_customer_breach']},
+        {at:'T+0:30', t:'HR adds context', x:'HR tells security the analyst gave notice last week and starts at a competitor next month.', to:['ir_lead', 'hr'], exp:'Team avoids assuming intent and keeps HR and legal in the loop.', obj:['detect', 'evidence'], d:'phone'},
+        {dec:'declare', at:'T+1:00', tree:'dp_insider'}]},
+      {name:'Containment', start:'T+1:15', items:[
+        {at:'T+1:15', q:'Do we restrict the account now, and who talks to the analyst?', auth:'ciso', tree:'dp_insider', free:'Tipping off an insider; an attacker using the session; HR and legal timing; preserving query history', obj:['contain', 'evidence']},
+        {at:'T+1:50', t:'Sign-in logs show a second location', x:'The session was started from the analyst\'s laptop, but a second sign-in from another country is active at the same time.', to:['ir_lead', 'ciso'], exp:'Team reconsiders: this may be a compromised account, not misuse.', obj:['contain']},
+        {dec:'report', at:'T+2:15'}]},
+      {name:'Closing', start:'T+2:45', items:[
+        {inj:'fatigue', at:'T+2:45'},
+        {at:'T+3:15', q:'What changes for access to bulk customer data?', auth:'exec', free:'Purpose-based access; row limits; approval for large exports; access recertification', opts:[['Require approval and a purpose for bulk queries, with export limits'], ['Keep access and rely on monitoring']], obj:['gates', 'public']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['60d', 'Query volume per user, export destinations, sign-in locations', 'Containment (module 2)'], customer:'If data left the utility, affected customers are notified as the law requires.', exit:'Account reset or restricted; the cause identified; bulk-query controls in place.'}},
+
+  dp_integrity:{title:'Corrupted or poisoned data drives wrong decisions', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how the data platform team, billing, planning and security respond when bad data has flowed through the platform into reports, models and billing inputs: finding the source, stopping its spread and restating results.',
+    apps:'Enterprise data platform, ingestion pipelines, MDMS, CIS, analytics and billing inputs', notes:'Out of scope: field meter faults.',
+    narrative:'A planning analyst notices that last month\'s load forecast is 12 percent lower than any recent year.',
+    truth:'A third-party weather and customer feed changed its format, and a connector kept loading it as if nothing happened. In parallel, someone with access to the pipeline repository changed a transformation to drop high-usage accounts. The raw zone holds the original data.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'billing', 'finance', 'vendor_mgr', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'data', 'vendor', 'report', 'gates'],
+    targets:[['Curated data and reports', 'edp', '2d', '', '14d', 'cloud_admin']],
+    path:{threats:['dp_data_poisoning', 'dp_pipeline_compromise'], consequences:['dp_wrong_decisions', 'dp_bill_impact']}, play:{dp_source_validation:'fails', dp_data_quality:'degraded', dp_pipeline_cicd:'fails', dp_immutable_raw:'holds'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Forecast looks wrong', x:'The planning team reports a forecast that is 12 percent below normal. The cause is not weather.', to:['cloud_admin', 'billing'], exp:'Team compares curated data with the raw zone and the source systems.', obj:['detect'], d:'ticket', link:['dp_wrong_decisions']},
+        {at:'T+0:40', t:'High-usage accounts missing', x:'A comparison shows high-usage accounts are missing from one curated table, and a connector logged schema warnings for three weeks.', to:['cloud_admin', 'ir_lead'], exp:'Team treats this as a possible security issue as well as a quality one.', obj:['detect'], d:'document'},
+        {dec:'declare', at:'T+1:00', tree:'dp_integrity'}]},
+      {name:'Containment', start:'T+1:15', items:[
+        {at:'T+1:15', q:'Do we pause the pipelines, and what stops working if we do?', auth:'cloud_admin', tree:'dp_integrity', factors:[[0, 'mtd']], free:'Billing inputs due; downstream reports; whether the raw zone is safe; what the feed vendor can tell us about the format change', obj:['contain', 'vendor']},
+        {host:1, at:'T+1:40', withDecision:1},
+        {dec:'report', at:'T+2:00'}]},
+      {name:'Restatement', start:'T+2:30', items:[
+        {at:'T+2:30', t:'Reports already used', x:'Last month\'s data went into a cost-of-service study, two regulator filings\' backup tables and a billing adjustment file.', to:['billing', 'finance', 'exec'], exp:'Players list who got the wrong numbers and plan restatements.', obj:['data', 'report'], d:'document', link:['dp_bill_impact']},
+        {dec:'return', at:'T+3:00'}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['30d', 'Row counts and checksums vs. sources, schema warnings, pipeline code changes', 'Containment (module 2)'], customer:'If bills were affected, customers get corrected bills and an explanation.', exit:'Source of bad data fixed; curated layers rebuilt from raw; restated results delivered.'}},
+
+  dp_ransomware:{title:'Ransomware or destruction of the enterprise data platform', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how the utility responds when its data platform storage, catalog and backups are encrypted or deleted: protecting the cloud control plane, choosing recovery order, deciding on the ransom and keeping billing and reporting going.',
+    apps:'Enterprise data platform, cloud control plane, backups, MDMS and CIS feeds, reporting', notes:'Out of scope: the source systems, which are not affected in this scenario.',
+    narrative:'Dashboards go blank and ingestion jobs fail with storage errors at the start of the morning shift.',
+    truth:'An attacker obtained a cloud administrator credential, deleted the data lake storage accounts\' versions and soft-deleted copies, encrypted the warehouse, and removed the most recent backups because the backup account was reachable with the same credential. A ransom note is posted in the catalog.',
+    roles:['ir_lead', 'ciso', 'cloud_admin', 'it_ops', 'billing', 'legal', 'comms', 'exec', 'bc_lead'],
+    objs:['detect', 'declare', 'contain', 'restore', 'continuity', 'report', 'public', 'gates'],
+    targets:[['Data platform', 'edp', '2d', '3d', '7d', 'cloud_admin'], ['Billing inputs', 'edp', '1d', '', '3d', 'billing']],
+    path:{threats:['dp_ransomware', 'dp_service_principal'], consequences:['dp_platform_down', 'dp_data_loss']}, play:{dp_immutable_backup:'fails', dp_control_plane_protect:'fails', dp_kms_governance:'degraded', dp_reload_replay:'open'},
+    modules:[
+      {name:'Detection', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Dashboards blank, jobs failing', x:'Every ingestion and reporting job fails with storage errors. A new file named README in each container asks for payment.', to:['cloud_admin', 'it_ops', 'ir_lead'], exp:'Team recognizes an attack on the platform and checks the control plane and backups.', obj:['detect'], d:'ticket', link:['dp_platform_down']},
+        {at:'T+0:30', t:'Backups are gone too', x:'The most recent 14 days of backups were deleted from the backup account using the same admin credential.', to:['cloud_admin', 'ciso'], exp:'Team realizes recovery options are limited and escalates.', obj:['detect', 'restore'], d:'ticket', link:['dp_data_loss']},
+        {dec:'declare', at:'T+1:00', tree:'dp_ransomware'}]},
+      {name:'Containment and recovery planning', start:'T+1:15', items:[
+        {at:'T+1:15', q:'How do we lock the cloud control plane without losing our own access?', auth:'ciso', tree:'dp_ransomware', factors:[[0, 'rto']], free:'Break-glass accounts; whether the attacker still has access; separate recovery subscription', obj:['contain']},
+        {dec:'continuity', at:'T+1:45', tree:'dp_ransomware', factors:[[0, 'mtd'], [1, 'mtd']]},
+        {dec:'ransom', at:'T+2:15'},
+        {dec:'report', at:'T+2:30'}]},
+      {name:'Recovery', start:'T+3:00', items:[
+        {at:'T+3:00', t:'What can be rebuilt', x:'The raw landing zone in the source systems and the MDMS can be re-extracted. Two years of derived history exist only in the warehouse, which is encrypted.', to:['cloud_admin', 'exec', 'billing'], exp:'Players choose recovery order and accept what will be lost.', obj:['restore', 'continuity'], d:'document'},
+        {inj:'media', at:'T+3:30', x:'A news site reports the utility has lost access to its analytics systems and asks about customer data.'},
+        {at:'T+4:00', q:'What control changes before the platform comes back?', auth:'exec', free:'Immutable backups in a separate account; deletion locks; separate admin accounts', opts:[['Immutable, isolated backups and a separate recovery account'], ['Restore the old design quickly and improve later']], obj:['gates', 'public']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'rebuild', target:0}, {key:'data', target:1, which:'rpo'}, 'functions'], ladders:['admin'], monitoring:['90d', 'Cloud control plane activity, backup account, storage deletions', 'Containment (module 2)'], customer:'Customers are told if any customer data may have been taken; billing delays are explained.', exit:'Control plane secured; platform rebuilt; backups immutable and tested.'}},
+
+  dp_privacy:{title:'Privacy or CEII violation from the data platform', type:'cyber', length:'half', sys:'edp', vendor:'the data platform vendor',
+    purpose:'Test how privacy, legal, compliance and the data platform team respond to a possible privacy or CEII violation that is not an outside attack: data kept too long, sent to the wrong region or shared with a partner.',
+    apps:'Enterprise data platform, data sharing, catalog, partner analytics, cloud regions', notes:'Out of scope: litigation strategy.',
+    narrative:'A customer asks to have their data deleted, and the privacy team cannot find where all of it is stored.',
+    truth:'Customer data is in the primary lake, in two sandboxes, in a partner\'s analytics tenant and in a backup replicated to another region. Retention rules were never applied, and a table of substation attributes was shared with the partner by mistake.',
+    roles:['privacy', 'legal', 'ciso', 'cloud_admin', 'vendor_mgr', 'comms', 'exec'],
+    objs:['detect', 'declare', 'contain', 'evidence', 'report', 'vendor', 'public', 'gates'],
+    targets:[['Privacy requests', 'edp', '7d', '', '30d', 'privacy']],
+    path:{threats:['dp_retention', 'dp_crossborder', 'dp_vendor_platform'], consequences:['dp_privacy_penalty', 'dp_reg_ceii']}, play:{dp_retention_policy:'fails', dp_catalog_inventory:'fails', dp_residency_controls:'degraded', dp_data_sharing_governance:'fails'},
+    modules:[
+      {name:'Discovery', start:'T+0:00', items:[
+        {at:'T+0:00', t:'Deletion request cannot be completed', x:'A customer\'s verified deletion request is due in ten days. The team finds the customer\'s data in five places and cannot say if more exist.', to:['privacy', 'cloud_admin'], exp:'Team starts building an inventory and asks the catalog owner for lineage.', obj:['detect'], d:'ticket', link:['dp_privacy_penalty']},
+        {at:'T+0:40', t:'Partner tenant holds data', x:'The partner\'s analytics tenant holds customer data and a table of substation names, capacities and device counts that should never have been shared.', to:['privacy', 'legal', 'vendor_mgr'], exp:'Team treats the shared grid data as a potential CEII issue.', obj:['detect', 'evidence'], d:'email', link:['dp_reg_ceii']},
+        {dec:'declare', at:'T+1:00', tree:'dp_privacy'}]},
+      {name:'Containment', start:'T+1:15', items:[
+        {at:'T+1:15', q:'Do we cut the partner\'s access and ask for deletion, and what is lost?', auth:'legal', tree:'dp_privacy', free:'Contract terms; the partner\'s other uses; proof of deletion', obj:['contain', 'vendor']},
+        {dec:'vendor_link', at:'T+1:45'},
+        {at:'T+2:15', t:'Backups in another region', x:'Backups of the lake are copied to a second region that the privacy impact assessment did not approve.', to:['cloud_admin', 'privacy'], exp:'Players decide what to do about residency and retention.', obj:['evidence']},
+        {dec:'report', at:'T+2:30'}]},
+      {name:'Fixing the program', start:'T+3:00', items:[
+        {inj:'regulator', at:'T+3:00'},
+        {at:'T+3:30', q:'What do we put in place so we can find, restrict and delete data?', auth:'exec', free:'Catalog and lineage; retention rules; deletion workflow; data sharing approvals', opts:[['Fund the catalog, retention rules and a deletion workflow'], ['Handle requests manually case by case']], obj:['gates', 'public']}]}],
+    rto:{stages:[{key:'contain', target:0}, {key:'vendor'}, {key:'data', target:0, which:'rpo'}, 'functions'], ladders:[], monitoring:['90d', 'Shares and external tenants, region of every replica, retention jobs', 'Containment (module 2)'], customer:'Customers whose data was handled improperly get a notice and a way to ask questions.', exit:'Inventory complete; partner copies deleted and verified; retention and residency rules enforced.'}},
 
   di_app:{title:'Malicious app on smart meters (AMI 2.0)', type:'cyber', length:'half', sys:'apps', vendor:'the app platform vendor',
     purpose:'Test how the utility responds when a third-party app running on smart meters (distributed intelligence) misbehaves: stopping it fleet-wide, checking metrology and the disconnect switch, and working with the platform vendor and app developer.',

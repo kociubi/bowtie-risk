@@ -21,13 +21,14 @@ Switching modes never deletes anything: standalone documents and scenarios are s
 
 ### End-to-end sets
 
-Sixteen ready-made scenarios, each a bowtie, its decision trees and a tabletop exercise built from reusable building blocks (roles, objectives, injects, decision points, return-to-operations stages and gates, re-enable ladders). They are marked **End-to-end set** in the Bowtie page's templates and listed in the Tabletop page's starter exercises.
+Twenty-three ready-made scenarios, each a bowtie, its decision trees and a tabletop exercise built from reusable building blocks (roles, objectives, injects, decision points, return-to-operations stages and gates, re-enable ladders). They are marked **End-to-end set** in the Bowtie page's templates and listed in the Tabletop page's starter exercises.
 
 | Area | Scenarios |
 |---|---|
 | Cybersecurity | Ransomware in corporate IT; business email compromise and payment fraud; cloud administrator account takeover; compromised software update from a trusted supplier; intrusion reaching the operations network |
 | AMI | MDMS compromise with bulk remote disconnects; ransomware taking down the head-end; tampered meter firmware; regional collector backhaul outage; manipulated meter data reaching billing |
 | AMI 2.0 | Malicious app on smart meters; unauthorized meter changes through the optical port |
+| Data platform | Bulk data exfiltration; misconfigured storage or access; sensitive data without classification; insider or compromised account misuse; corrupted or poisoned data; ransomware or destruction of the platform; privacy or CEII violation |
 | Grid modernization | Unsafe DER dispatch through an aggregator; loss of SCADA communications; physical attack on a substation; demand response platform failing before a peak |
 
 The exercises adapt to where the bowtie says systems are hosted (set in the guided builder): a vendor-hosted system adds a vendor inject, a decision on the vendor connection and a vendor assurance gate; a cloud-hosted one adds a cloud tenant inject; on premises adds shared-infrastructure and backup questions. A bowtie with no set still gets a draft exercise built from its threat path and trees. Content is generic, written from public guidance (FEMA HSEEP, CISA Tabletop Exercise Packages, NIST SP 800-61r3, 800-84 and 800-34, NERC GridEx lessons, NERC CIP-008 and EOP-004); recovery target values are placeholders for your business impact analysis.
@@ -167,7 +168,7 @@ Everything built into the Bowtie page: the templates, the end-to-end scenario se
 | Ransomware or destruction of the data platform | Ransomware or destruction takes the data platform offline | 5 | 4 | data platform, MDMS, CIS |
 | Privacy or CEII violation from the data platform | Privacy or CEII regulatory violation from the data platform | 5 | 4 | data platform, MDMS, CIS |
 
-### End-to-end scenario sets (16)
+### End-to-end scenario sets (23)
 
 Each set links a bowtie to decision trees and a tabletop exercise (Risk Studio end-to-end mode).
 
@@ -189,6 +190,13 @@ Each set links a bowtie to decision trees and a tabletop exercise (Risk Studio e
 | `grid_scada` | Loss of SCADA communications | Grid modernization | 2 |
 | `grid_substation` | Physical intrusion at a substation | Grid modernization | 1 |
 | `gm_dr` | DR event fails to deliver the load reduction | Grid modernization | 1 |
+| `dp_exfil` | Sensitive data exfiltrated or exposed from the data platform | Data platform | 2 |
+| `dp_misconfig` | Misconfigured storage or access exposes lake data | Data platform | 1 |
+| `dp_classification` | Sensitive data held without classification or handling controls | Data platform | 1 |
+| `dp_insider` | Insider or compromised account misuses platform access | Data platform | 2 |
+| `dp_integrity` | Corrupted or poisoned data drives wrong decisions | Data platform | 1 |
+| `dp_ransomware` | Ransomware or destruction takes the data platform offline | Data platform | 2 |
+| `dp_privacy` | Privacy or CEII regulatory violation from the data platform | Data platform | 1 |
 
 ### Building blocks (library)
 
