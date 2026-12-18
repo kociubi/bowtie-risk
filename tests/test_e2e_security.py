@@ -1,4 +1,4 @@
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from _common import LOCAL_URLS, NO_FS_API, TABLETOP_URL, APP_URL, DTREE_URL, CHROME, out
 import asyncio, json
 from playwright.async_api import async_playwright
 # End-to-end mode security: tampered scenario list and mode keys, hostile scenario names, hostile documents inside a
@@ -6,12 +6,15 @@ from playwright.async_api import async_playwright
 # still blocks the network, and hostile text from a scenario file stays text on all three pages.
 X = lambda tag: f'"><img src=x onerror=window.__pwn("{tag}")>'
 INIT = """window.__hits=[]; window.__pwn=t=>window.__hits.push(t);"""
+async def settle(pg):
+    # the page reloads or navigates a moment after the click (it lets a storage write land first), so let that start, then wait for the load
+    await pg.wait_for_timeout(350); await pg.wait_for_load_state('load')
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
         ctx = await b.new_context(accept_downloads=True, viewport={'width':1500, 'height':900}); await ctx.add_init_script(NO_FS_API); await ctx.add_init_script(INIT)
         pg = await ctx.new_page(); errs = []; reqs = []
-        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(('file:', 'data:', 'blob:')) else None)
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('requestfinished', lambda r: reqs.append(r.url) if not r.url.startswith(LOCAL_URLS) else None)
         await pg.goto(APP_URL); await pg.wait_for_timeout(200)
         # tampered list: hostile names and seeds, bad ids, a prototype key, duplicates, wrong types
         good = 'wabcdef12345'
@@ -38,7 +41,7 @@ async def main():
             const poison = o => { if (Array.isArray(o)) o.forEach(poison); else if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (typeof o[k] === 'string' && !/^(id|key|type|eff|status|cat|likelihood|severity)$/.test(k)) o[k] += x; else poison(o[k]); } };
             poison(d); return {format:'risk-studio-scenario', version:1, name:x, seed:x, bowtie:d, trees:{title:x, actions:[{id:'a1', key:'brief', name:x}], trees:[{id:'t1', key:x, name:x, node:{id:'n1', type:'trigger', label:x, children:[{id:'n2', type:'action', actionId:'a1', children:[]}]}}]},
               tabletop:{format:'tabletop', title:x, narrative:x, groundTruth:x, objectives:[{id:'o1', text:x, csf:x}], modules:[{id:'m1', name:x, items:[{kind:'inject', id:'i1', at:x, title:x, text:x, links:[{key:x, label:x}]}]}]}}; }""", X('bundle'))
-        await pg.evaluate("t => openText(t, 'evil.scenario.json')", json.dumps(bundle)); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(400)
+        await pg.evaluate("t => openText(t, 'evil.scenario.json')", json.dumps(bundle)); await settle(pg); await pg.wait_for_timeout(400)
         assert await pg.evaluate("() => RS.active().seed") == '', 'hostile seed kept'
         for url in (APP_URL, DTREE_URL, TABLETOP_URL):
             await pg.goto(url); await pg.wait_for_timeout(400)

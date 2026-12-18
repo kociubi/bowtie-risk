@@ -3136,7 +3136,9 @@ function goTo(url){ setTimeout(() => { location.href = url; }, 120); }
 // Open the exercise's bowtie on the Bowtie page. The Bowtie page asks before it replaces the bowtie open there.
 function openInStudio(){
   const b = X.bowtie; if (!b || !(b.template || b.file)) return;
-  try { localStorage.setItem('tabletop.handoff', JSON.stringify(b.template ? {template:b.template, label:b.label} : {file:b.file, label:b.label})); }
+  // A starter bowtie goes in the link itself (no storage write to lose); only a whole bowtie file goes through storage.
+  if (b.template) { goTo('index.html#open=tabletop&tpl=' + encodeURIComponent(b.template) + '&label=' + encodeURIComponent(b.label || '')); return; }
+  try { localStorage.setItem('tabletop.handoff', JSON.stringify({file:b.file, label:b.label})); }
   catch (e) { toast('This bowtie is too large to hand over; open its file on the Bowtie page instead'); return; }
   goTo('index.html#open=tabletop');
 }

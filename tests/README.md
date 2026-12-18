@@ -68,3 +68,7 @@ Screenshots, PDFs and exports go to `tests/out/` (git-ignored). Set `BOWTIE_APP`
 | blank_new_tab | A new browser tab opens every page blank, even when an earlier session left a draft; File ▸ Restore last session brings it back; reloading or moving between pages keeps the work |
 | clear_data | File ▸ Clear data from this browser… on all three pages: confirms first, offers Save first only with unsaved changes, removes only Risk Studio's own keys, reloads blank; saved files untouched |
 | tabletop_drawings | Tabletop Path view and timeline stay readable: with long module names, long bowtie labels and two targets at the same time, every label wraps inside its box or column, no labels overlap, and the drawings are laid out at the width they are shown at (also after a window resize) |
+
+## http by default
+
+The tests serve the repo over `http://127.0.0.1` (see `_common.py`). In headless Chromium, a `localStorage` write made on one `file://` page is often not yet visible to the next `file://` page, which made the end-to-end and tabletop handoff tests fail at random (and more often when tests ran in parallel). Set `FILE_URLS=1` to run on `file://` URLs, the way the app is normally opened. Network checks use `LOCAL_URLS` so the local server does not count as a network request.

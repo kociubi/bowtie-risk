@@ -19,10 +19,11 @@ async def main():
         await pg.wait_for_url('**/index.html*'); await pg.wait_for_timeout(350)
         q = await pg.evaluate("() => [document.getElementById('modal').hidden, __bowtie.data.topEvent.label]"); print('unchanged bowtie ->', q)
         assert q[0] and q[1].startswith('Unauthorized remote disconnect'), q
-        await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(100); assert await pg.evaluate("__bowtie.data.topEvent.label") == first
+        await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(500); assert await pg.evaluate("__bowtie.data.topEvent.label") == first
         # from here on the open bowtie has changes that are not saved to a file (the Undo above is a change)
         top = lambda: pg.evaluate("__bowtie.data.topEvent.label")
         async def open_from_planner():
+            await pg.wait_for_timeout(500)  # let the 'unsaved' mark reach storage before leaving (Chromium on file:// can drop a write made as the page navigates)
             await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(250)
             await pg.evaluate("__tabletop.setStep('scenario')"); await pg.click('[data-act="bt-open"]')
             await pg.wait_for_url('**/index.html*'); await pg.wait_for_timeout(350)

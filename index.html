@@ -5246,9 +5246,11 @@ RS.init({page:'bowtie', openModal, closeModal, toast, current:() => { D.customAp
 // It is a template id or a whole bowtie file; a file goes through normalize() like any opened file. Before it replaces
 // a different bowtie, ask: Cancel, Save first, or Replace (Undo also brings the old one back).
 function takeHandoff(){
-  if (location.hash !== '#open=tabletop') return;
+  const hp = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (hp.get('open') !== 'tabletop') return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
   let h = null; try { h = JSON.parse(localStorage.getItem('tabletop.handoff')); localStorage.removeItem('tabletop.handoff'); } catch(e) {}
+  if (!h && hp.get('tpl')) h = {template:hp.get('tpl').slice(0, 80), label:(hp.get('label') || '').slice(0, 200)};
   if (!h || typeof h !== 'object' || Array.isArray(h)) return;
   let d = null;
   try {

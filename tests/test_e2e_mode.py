@@ -6,6 +6,9 @@ from playwright.async_api import async_playwright
 # the trees and the tabletop follow the scenario's bowtie; switching scenarios; scenario files; back to standalone
 # leaves the standalone documents untouched; hosting shapes the exercise; the shared code copies are in step.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+async def settle(pg):
+    # the page reloads or navigates a moment after the click (it lets a storage write land first), so let that start, then wait for the load
+    await pg.wait_for_timeout(350); await pg.wait_for_load_state('load')
 async def main():
     r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'sync_shared.py'), '--check'], capture_output=True, text=True)
     print('shared copies', r.stdout.strip()); assert r.returncode == 0, r.stdout
@@ -21,17 +24,17 @@ async def main():
         print('standalone default ok')
         # standalone documents: the MDMS bowtie + matching trees, and a tabletop about something else
         await pg.goto(APP_URL); await pg.wait_for_timeout(200)
-        await pg.evaluate("""() => { const d = buildFromSpec(TEMPLATES.find(t => t.id === 'ami_mdms_disconnect')); localStorage.setItem('bowtie-studio.v1', JSON.stringify(d)); }""")
+        await pg.evaluate("""() => { const d = buildFromSpec(TEMPLATES.find(t => t.id === 'ami_mdms_disconnect')); localStorage.setItem('bowtie-studio.v1', JSON.stringify(d)); }"""); await pg.wait_for_timeout(250)  # Chromium on file:// can drop a localStorage write made right before navigating
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(200)
         await pg.evaluate("""() => { const d = {title:'My trees', settings:defaultSettings(), actions:[], trees:[], cur:''}; __dtree.addTemplate(d, __dtree.TEMPLATES.find(t => t.id === 'mdms_contain'));
-            d.btLink = bowtieSnapshot(JSON.parse(localStorage.getItem('bowtie-studio.v1'))); localStorage.setItem('decision-trees.v1', JSON.stringify(d)); }""")
+            d.btLink = bowtieSnapshot(JSON.parse(localStorage.getItem('bowtie-studio.v1'))); localStorage.setItem('decision-trees.v1', JSON.stringify(d)); }"""); await pg.wait_for_timeout(250)
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(200)
-        await pg.evaluate("""() => { const x = __tabletop.X; x.title = 'Old standalone exercise'; x.bowtie.topEvent = 'Something else entirely'; localStorage.setItem('tabletop.v1', JSON.stringify(x)); }""")
+        await pg.evaluate("""() => { const x = __tabletop.X; x.title = 'Old standalone exercise'; x.bowtie.topEvent = 'Something else entirely'; localStorage.setItem('tabletop.v1', JSON.stringify(x)); }"""); await pg.wait_for_timeout(250)
         legacy = await pg.evaluate("() => ['bowtie-studio.v1', 'decision-trees.v1', 'tabletop.v1'].map(k => localStorage.getItem(k))")
         # 2. turn end-to-end on from the tabletop page: the mode dialog, then adoption
         await pg.click('#bWsMode'); await pg.wait_for_timeout(100)
         assert 'End-to-end or standalone?' in await pg.text_content('#mTitle')
-        await pg.click('#mFoot [data-wsb="2"]'); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(400)
+        await pg.click('#mFoot [data-wsb="2"]'); await settle(pg); await pg.wait_for_timeout(400)
         st = await pg.evaluate("""() => { const w = RS.active(), X = __tabletop.X; return [RS.isOn(), w.name, X.title, X.bowtie.topEvent, !!X.trees, document.getElementById('wsbar').hidden, document.querySelector('#wsbar .wsstep.on').textContent,
             !!localStorage.getItem('riskstudio.ws.' + w.id + '.trees')]; }""")
         print('adopted', st)
@@ -44,7 +47,7 @@ async def main():
         await pg.goto(APP_URL); await pg.wait_for_timeout(300)
         await pg.evaluate("() => { const t = TEMPLATES.find(t => t.id === 'ransomware'); loadDiagram(buildFromSpec(Object.assign({}, t)), t.id); }"); await pg.wait_for_timeout(100)
         assert 'Start a new scenario?' in await pg.text_content('#mTitle')
-        await pg.click('#e2eNew'); await pg.wait_for_timeout(200)
+        await pg.click('#e2eNew'); await pg.wait_for_timeout(700)
         sc = await pg.evaluate("() => [RS.list().length, RS.active().seed, D.title, document.querySelector('#wsSel').selectedOptions[0].textContent]")
         print('new scenario', sc); assert sc == [2, 'ransomware', 'Ransomware attack on corporate IT', 'Ransomware attack on corporate IT'], sc
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(300)
@@ -68,7 +71,7 @@ async def main():
         await pg.goto(APP_URL); await pg.wait_for_timeout(200)
         # 5. switching scenarios: all pages follow
         first = await pg.evaluate("() => RS.list().find(w => w.seed !== 'ransomware').id")
-        await pg.select_option('#wsSel', first); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(300)
+        await pg.select_option('#wsSel', first); await settle(pg); await pg.wait_for_timeout(300)
         assert (await pg.evaluate("() => D.title")).startswith('MDMS'), 'switch'
         await pg.goto(TABLETOP_URL); await pg.wait_for_timeout(300)
         assert (await pg.evaluate("() => __tabletop.X.bowtie.label")).startswith('MDMS')
@@ -80,20 +83,20 @@ async def main():
         bundle = json.load(open(path)); print('scenario file', d.suggested_filename, sorted(bundle)); assert bundle['format'] == 'risk-studio-scenario' and bundle['bowtie'] and bundle['trees'] and bundle['tabletop']
         await pg.goto(DTREE_URL); await pg.wait_for_timeout(200)
         bundle['name'] = 'Imported copy'
-        await pg.evaluate("t => openText(t, 'x.scenario.json')", json.dumps(bundle)); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(300)
+        await pg.evaluate("t => openText(t, 'x.scenario.json')", json.dumps(bundle)); await settle(pg); await pg.wait_for_timeout(300)
         imp = await pg.evaluate("() => [RS.list().length, RS.active().name, D.btLink.title]"); print('imported', imp); assert imp[0] == 3 and imp[1] == 'Imported copy', imp
         # damaged scenario files are refused and change nothing
         bad = await pg.evaluate("""() => [RS.importBundle({format:'risk-studio-scenario', bowtie:{threats:'x'}}), RS.importBundle({format:'risk-studio-scenario'}), RS.importBundle({format:'risk-studio-scenario', bowtie:{threats:[], consequences:[]}, trees:[1]}), RS.list().length]""")
         print('bad files', bad); assert all(isinstance(m, str) and m for m in bad[:3]) and bad[3] == 3, bad
         # 7. delete the imported scenario
         await pg.click('#wsMore'); await pg.click('[data-ws="delete"]'); await pg.wait_for_timeout(80)
-        await pg.click('#mFoot [data-wsb="2"]'); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(300)
+        await pg.click('#mFoot [data-wsb="2"]'); await settle(pg); await pg.wait_for_timeout(300)
         assert await pg.evaluate("() => RS.list().length") == 2
         # 8. back to standalone: the standalone documents are exactly as they were
-        await pg.click('#wsMore'); await pg.click('[data-ws="off"]'); await pg.wait_for_load_state('load'); await pg.wait_for_timeout(300)
+        await pg.click('#wsMore'); await pg.click('[data-ws="off"]'); await settle(pg); await pg.wait_for_timeout(300)
         now = await pg.evaluate("() => ['bowtie-studio.v1', 'decision-trees.v1', 'tabletop.v1'].map(k => localStorage.getItem(k))")
         assert await pg.evaluate("() => [RS.isOn(), document.getElementById('wsbar').hidden]") == [False, True]
-        assert now == legacy, 'standalone documents changed'
+        assert now == legacy, ['standalone documents changed', [i for i in range(3) if now[i] != legacy[i]], [(len(now[i] or ''), len(legacy[i] or '')) for i in range(3)]]
         print('standalone documents untouched')
         # 9. hosting shapes the exercise: a vendor-hosted head-end adds the vendor inject, decision and gate
         await pg.goto(APP_URL); await pg.wait_for_timeout(200)
