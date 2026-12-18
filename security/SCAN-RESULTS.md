@@ -1,6 +1,6 @@
 # Security scan results
 
-**Date:** 2026-12-16 (section 7: one document per page and cross-page hand-overs) · earlier: 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
+**Date:** 2026-12-18 (section 8: rescan and full test run at commit `f7180f7`) · earlier: 2026-12-16 (section 7: one document per page and cross-page hand-overs), 2026-12-14 · **App version:** end-to-end mode and exercise templates (index.html, decision-tree.html and tabletop.html); sections 1 to 4 are from the 2026-12-12 scan after commit `edd2bbe`, section 5 covers the tabletop page (2026-12-13) and section 6 the end-to-end changes, rescanned on all three pages · **Result:** no exploitable issues found
 
 Three kinds of checks were run: a static scan of the code, automated browser security tests, and a manual review.
 
@@ -115,3 +115,24 @@ Design points checked by hand:
 |---|---|
 | test_tabletop_open_tree | A hand-over file with hostile strings in its title, actions, links and tree, a `__proto__` current tree and a non-object hand-over: **0 scripts executed**, the file is cleaned and the step is selected by id. **Pass.** |
 | test_blank_and_replace | Behavior test for blank start and the replace guard on all three pages. **Pass.** |
+
+## 8. Rescan and full test run (2026-12-18)
+
+Commit `f7180f7` (after the "Open blank in new tabs, Restore last session, Clear data" change). Same tools and versions as section 1; `npm audit` on `security/package-lock.json`: **0 known vulnerabilities**.
+
+| Page | Before | After | New findings, triaged |
+|---|---|---|---|
+| index.html | 336 | 339 | +3 detect-object-injection in the shared workspace code (`LEGACY[kind]`): keys come from `Object.keys(LEGACY)`, a constant table in the page. **No issue.** |
+| decision-tree.html | 104 | 107 | The same +3 in the shared code. **No issue.** |
+| tabletop.html | 106 | 111 | The same +3, plus +1 no-unsanitized/property (`fitPath()` sets `outerHTML` to the Path view drawing: every label and title in `pathSVG()` goes through `esc()` or `svgLines()`, which escapes; numbers are computed). +4 detect-object-injection: the `PLAY` constant table and numeric lane and row indexes in the Path view and timeline. **No issue.** |
+
+Also noted for completeness, present in earlier scans but not listed above: 2 `detect-non-literal-regexp` (index.html and decision-tree.html, the search highlighter). The pattern is a join of search terms that pass through `reEsc()` first, so it is a list of literal strings. **No issue.**
+
+**Tests:** 58 of 60 pass, including every security test above (`security_xss`, `security_csp_and_bad_files`, `security_tampered_storage`, `custom_apps_and_malicious_file`, `dtree_security`, `tabletop_security`, `e2e_security`, `tabletop_open_tree`). Two behavior tests fail and need a decision, not a security fix:
+
+| Test | Failure |
+|---|---|
+| test_e2e_mode | Passes at `772bb6b`, fails after `4d378bf`. After starting an end-to-end scenario from a ransomware bowtie and renaming a tree, the Tabletop page opens the default MDMS exercise ("MDMS compromise: unauthorized remote disconnects") instead of the scenario's "Ransomware in corporate IT". |
+| test_e2e_new_blank | Fails at `772bb6b` as well (a click times out in the test), so it predates the 2026-12-17 change. |
+
+The cause of both is not yet known; the test or the page may need to change.
